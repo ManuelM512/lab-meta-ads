@@ -15,6 +15,7 @@
         <a href="deep-dive-3-industrias.html">01 · 3 Industrias</a>
         <a href="deep-dive-agro.html">02 · Agro</a>
         <a href="economia-pricing-y-proyecciones.html">03 · Pricing &amp; SOM</a>
+        <a href="ad-spy-4-industrias.html">04 · Ad Spy</a>
       </nav>
     </div>
   </header>
@@ -31,28 +32,28 @@
     </p>
 
     <div class="meta-bar">
-      <span><strong>Reportes activos:</strong> 3 dossiers interactivos</span>
+      <span><strong>Reportes activos:</strong> 4 dossiers interactivos</span>
       <span><strong>Industrias catalogadas:</strong> 15 verticales</span>
-      <span><strong>Skills compartidas:</strong> youtube-transcribe, pain-hunter (v2)</span>
+      <span><strong>Skills compartidas:</strong> youtube-transcribe, pain-hunter, ad-spy</span>
       <span><strong>Base agentes:</strong> notas/ &amp; transcripts/</span>
     </div>
 
-    <!-- FEATURED DOSSIERS -->
+    <!-- FEATURED DOSSIERS (2x2 GRID) -->
     <div class="dossier-grid">
       <article class="dossier-card">
         <div>
           <div class="dossier-kicker">DOSSIER 01 · DEEP DIVE</div>
           <h3>3 Industrias: InDesign, Contabilidad y CAD/BIM</h3>
-          <p>Flujos visuales Antes/Después, citas literales de Reddit, videos de referencia y brechas de precios reales (EasyCatalog, DiRootsOne, AppSource).</p>
+          <p>Flujos visuales Antes/Después, citas literales de Reddit, videos directos de YouTube y brechas de precios reales (EasyCatalog, DiRootsOne, AppSource).</p>
         </div>
         <a class="dossier-link" href="deep-dive-3-industrias.html">Abrir reporte →</a>
       </article>
 
       <article class="dossier-card">
         <div>
-          <div class="dossier-kicker teal">DOSSIER 02 · NUEVO RUBRO</div>
+          <div class="dossier-kicker teal">DOSSIER 02 · AGRO &amp; GIS</div>
           <h3>Agro &amp; Agricultura de Precisión (Score 22/25)</h3>
-          <p>El flujo agronómico explicado desde afuera: PDFs de suelos hacia prescripciones VRA en QGIS/Ag Leader SMS ($995–$2.995) y contexto Cono Sur.</p>
+          <p>El flujo agronómico explicado desde afuera: PDFs de suelos hacia prescripciones VRA en QGIS/Ag Leader SMS ($995–$2.995), videos reales y contexto Cono Sur.</p>
         </div>
         <a class="dossier-link" href="deep-dive-agro.html">Abrir reporte →</a>
       </article>
@@ -64,6 +65,15 @@
           <p>Casos reales de monetización MCP (dotMCP), estructura de costos API Claude + Caching, SOM por vertical y proyecciones interactivas.</p>
         </div>
         <a class="dossier-link" href="economia-pricing-y-proyecciones.html">Abrir simulador →</a>
+      </article>
+
+      <article class="dossier-card">
+        <div>
+          <div class="dossier-kicker teal">DOSSIER 04 · AD SPY &amp; ARBITRAJE</div>
+          <h3>Espionaje de Anuncios (4 Industrias) y Arbitraje USA → LATAM</h3>
+          <p>Fórmulas forenses UE/DSA con calculadora de gasto, competidores activos, hooks, precios, links en vivo a Meta/LinkedIn Ad Library y brechas hacia español.</p>
+        </div>
+        <a class="dossier-link" href="ad-spy-4-industrias.html">Abrir Ad Spy →</a>
       </article>
     </div>
 
@@ -258,24 +268,32 @@
         <span class="sec-num">05</span>
         <h2>Skills Compartidas y Reglas Operativas del Repositorio</h2>
       </div>
-      <div class="grid-2">
+      <div class="grid-3">
         <div class="box top-accent">
           <div class="dossier-kicker">skills/pain-hunter/SKILL.md · v2</div>
-          <h4>Pain Hunter (Investigador Visual de Industrias)</h4>
+          <h4>Pain Hunter (Dolores Vivos)</h4>
           <ul>
-            <li>Explica el flujo diario del trabajador desde afuera (diagramas Antes/Después + videos YouTube).</li>
-            <li>Audita marketplaces de plugins pagos y guarda <strong>citas literales + links directos</strong> de Reddit/foros.</li>
-            <li>Cruza demanda en Upwork y Meta Ad Library + estima pricing, costos y SOM.</li>
-            <li>Entrega reporte HTML bajo el sistema <code>theme.css</code> y resumen liviano en <code>notas/</code>.</li>
+            <li>Explica el flujo del rubro desde afuera (Antes/Después + videos directos YouTube).</li>
+            <li>Audita tiendas de plugins pagos y guarda citas literales + links de Reddit/foros.</li>
+            <li>Entrega reporte HTML bajo <code>theme.css</code> y resumen en <code>notas/</code>.</li>
           </ul>
         </div>
         <div class="box top-teal">
-          <div class="dossier-kicker teal">skills/youtube-transcribe/SKILL.md</div>
+          <div class="dossier-kicker teal">skills/ad-spy/SKILL.md</div>
+          <h4>Ad Spy (Anuncios &amp; Arbitraje)</h4>
+          <ul>
+            <li>Aplica las 5 señales forenses + fórmulas UE/DSA (Meta y LinkedIn Ad Library).</li>
+            <li>Detecta brechas de arbitraje USA/EN → España/LATAM y puntúa 0–25.</li>
+            <li>Incluye URL builders directos, keywords EN/ES y guía Playwright/Apify.</li>
+          </ul>
+        </div>
+        <div class="box top-accent">
+          <div class="dossier-kicker">skills/youtube-transcribe/SKILL.md</div>
           <h4>YouTube Transcribe</h4>
           <ul>
-            <li>Convierte videos y cursos de YouTube en Markdown estructurado con capítulos, links y timestamps en <code>transcripts/</code>.</li>
-            <li>Extrae capturas de pantalla en timestamps exactos (<code>--frame-at</code> o <code>--frames</code>).</li>
-            <li>Requiere <code>yt-transcribe</code> disponible en el PATH local.</li>
+            <li>Convierte videos/cursos de YouTube en Markdown estructurado en <code>transcripts/</code>.</li>
+            <li>Extrae capturas cuadro a cuadro en timestamps exactos (<code>--frame-at</code> / <code>--frames</code>).</li>
+            <li>Requiere <code>yt-transcribe</code> en el PATH local.</li>
           </ul>
         </div>
       </div>

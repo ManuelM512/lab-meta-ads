@@ -15,8 +15,9 @@
 - **Nunca** incluir acuerdos privados entre socios, repartos de equity/capital, credenciales, tokens (`.env`) ni audios crudos (`.ogg`).
 
 ## 3. Skills disponibles en el repo
-- `skills/youtube-transcribe/SKILL.md` — Transcripción de videos de YouTube a `./transcripts/`.
-- `skills/pain-hunter/SKILL.md` — Protocolo de 6 pasos para investigar dolores vivos en industrias tradicionales (visuales Antes/Después, citas literales, links reales, plugins pagos y economía/SOM) y generar un reporte HTML con `reportes/theme.css`.
+- `skills/youtube-transcribe/SKILL.md` — Transcripción de videos de YouTube y extracción de capturas (`--frames`) a `./transcripts/`.
+- `skills/pain-hunter/SKILL.md` — Protocolo de 6 pasos para investigar dolores vivos en industrias tradicionales (visuales Antes/Después, videos directos `watch?v=`, citas literales, links reales, plugins pagos y economía/SOM) y generar un reporte HTML con `reportes/theme.css`.
+- `skills/ad-spy/SKILL.md` — Protocolo forense para espiar anuncios (Meta/LinkedIn/Google Ad Library), inferir gasto/rentabilidad con transparencia UE/DSA y detectar arbitraje USA/EN → ES/LATAM.
 
 ## 4. Filosofía de Producto
 - Priorizar la **"Fórmula AutoCAD"**: conectar Claude al software que el trabajador ya usa todos los días (MCP, scripting embebido o formatos abiertos), validando el dolor antes de escribir código.

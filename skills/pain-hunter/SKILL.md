@@ -21,7 +21,7 @@ Esta skill convierte la intuición ("¿qué pasa si le doy Claude a un trabajado
 Antes de hablar de IA, documentá el día a día del trabajador como si se lo explicaras a alguien que nunca abrió ese software:
 - **Software exacto** que abre cada mañana y qué archivos entran/salen (`.dwg`, `.idml`, `.shp`, `.pdf`, `.xlsx`, etc.).
 - **Diagrama visual / Mockup SVG "Antes vs. Después"** embebido en el HTML mostrando literalmente qué ve en pantalla hoy (dónde se traba, qué se rompe, cuántos pasos manuales hace) vs. cómo queda con Claude operando adentro.
-- **Videos de referencia reales (YouTube):** buscar y enlazar tutoriales/demos reales del proceso manual o del plugin caro actual para que el equipo pueda ver en 2 minutos el dolor real en pantalla.
+- **Videos de referencia reales (YouTube):** buscar y enlazar **URLs directas a videos verificados (`https://www.youtube.com/watch?v=...`)** con duración y canal reales (NUNCA links a resultados de búsqueda `youtube.com/results?...`) para que el equipo pueda ver el dolor o la herramienta actual en acción con 1 clic.
 
 ### Paso 2 — Auditoría de Tiendas de Plugins Viejos (Evidencia de Pago + Links Oficiales)
 Buscá en el marketplace o ecosistema del software y registrá **nombres reales, precios verificados, links directos a las páginas oficiales y quejas recientes (2024–2026)**:
