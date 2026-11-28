@@ -3,273 +3,200 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Economía, Pricing de Skills/MCPs, Costos, SOM y Proyecciones</title>
-  <style>
-    :root {
-      --bg: #0b0e14; --surface: #131823; --surface-2: #1a2130; --border: #263147;
-      --text: #e6ecf7; --muted: #9aa7bf; --accent: #6ee7b7; --blue: #60a5fa;
-      --warn: #fbbf24; --danger: #f87171; --purple: #c084fc;
-    }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
-      background: var(--bg); color: var(--text); line-height: 1.6; padding: 28px 18px 80px;
-    }
-    .container { max-width: 1160px; margin: 0 auto; }
-    .topbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 22px; }
-    .back-link {
-      color: var(--blue); text-decoration: none; font-size: 14px; font-weight: 600;
-      padding: 8px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
-    }
-    .back-link:hover { border-color: var(--blue); }
-    .badge {
-      display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 700;
-      letter-spacing: .04em; text-transform: uppercase; padding: 5px 10px; border-radius: 999px;
-      background: rgba(110, 231, 183, .12); color: var(--accent); border: 1px solid rgba(110, 231, 183, .3);
-    }
-    .badge.blue { background: rgba(96, 165, 250, .12); color: var(--blue); border-color: rgba(96, 165, 250, .3); }
-    .badge.warn { background: rgba(251, 191, 36, .12); color: var(--warn); border-color: rgba(251, 191, 36, .3); }
-    .badge.purple { background: rgba(192, 132, 252, .12); color: var(--purple); border-color: rgba(192, 132, 252, .3); }
-
-    .hero {
-      background: linear-gradient(135deg, #131c2e 0%, #0f1622 100%);
-      border: 1px solid var(--border); border-radius: 18px; padding: 32px; margin-bottom: 24px;
-    }
-    .hero h1 { font-size: clamp(24px, 3.6vw, 36px); line-height: 1.18; margin: 12px 0 10px; }
-    .hero p { color: var(--muted); max-width: 840px; font-size: 15.5px; }
-
-    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 24px; margin-bottom: 20px; }
-    .card h2 { font-size: 20px; margin-bottom: 12px; }
-    .card h3 { font-size: 16px; margin: 14px 0 8px; color: var(--blue); }
-    .card ul { padding-left: 18px; }
-    .card li { margin-bottom: 7px; font-size: 14.5px; }
-    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 18px; margin-bottom: 18px; }
-    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-bottom: 18px; }
-    .muted { color: var(--muted); }
-
-    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
-    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
-    th { color: var(--muted); font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; background: var(--surface-2); }
-    tr:last-child td { border-bottom: none; }
-
-    .callout {
-      background: rgba(110, 231, 183, .08); border-left: 4px solid var(--accent);
-      padding: 14px 16px; border-radius: 0 12px 12px 0; margin: 14px 0; font-size: 14.5px;
-    }
-    .callout.warn { background: rgba(251, 191, 36, .08); border-left-color: var(--warn); }
-
-    /* SIMULATOR */
-    .preset-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
-    .preset-btn {
-      background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
-      padding: 8px 14px; border-radius: 10px; font-size: 13px; font-weight: 700; cursor: pointer;
-    }
-    .preset-btn:hover, .preset-btn.active { border-color: var(--accent); color: var(--accent); background: rgba(110,231,183,.1); }
-
-    .sim-layout { display: grid; grid-template-columns: 350px 1fr; gap: 22px; align-items: start; }
-    @media (max-width: 880px) { .sim-layout { grid-template-columns: 1fr; } }
-    .controls { background: var(--surface-2); border: 1px solid var(--border); border-radius: 14px; padding: 18px; }
-    .ctrl { margin-bottom: 14px; }
-    .ctrl label { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); margin-bottom: 5px; }
-    .ctrl label strong { color: var(--accent); font-size: 14px; }
-    .ctrl input[type=range] { width: 100%; accent-color: #6ee7b7; cursor: pointer; }
-
-    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 18px; }
-    .kpi { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
-    .kpi .lbl { font-size: 11.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
-    .kpi .val { font-size: 21px; font-weight: 800; color: var(--accent); margin-top: 3px; }
-    .kpi .val.blue { color: var(--blue); }
-    .kpi .val.warn { color: var(--warn); }
-    .kpi .val.danger { color: var(--danger); }
-
-    .chart-wrap {
-      background: #0d121c; border: 1px solid var(--border); border-radius: 14px; padding: 16px; margin-bottom: 16px;
-    }
-    .bars { display: flex; align-items: flex-end; gap: 8px; height: 190px; padding-top: 20px; }
-    .bar-col { flex: 1; display: flex; flex-direction: column; align-items: center; height: 100%; justify-content: flex-end; }
-    .bar-pair { display: flex; gap: 3px; align-items: flex-end; width: 100%; justify-content: center; height: 155px; }
-    .bar-rev { width: 42%; background: linear-gradient(180deg, #60a5fa, #2563eb); border-radius: 4px 4px 0 0; min-height: 2px; transition: height .2s; }
-    .bar-net { width: 42%; background: linear-gradient(180deg, #6ee7b7, #10b981); border-radius: 4px 4px 0 0; min-height: 2px; transition: height .2s; }
-    .bar-net.neg { background: linear-gradient(180deg, #fca5a5, #ef4444); }
-    .bar-lbl { font-size: 11px; color: var(--muted); margin-top: 6px; }
-    .legend { display: flex; gap: 16px; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
-    .dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; }
-
-    .ext-link { color: var(--blue); text-decoration: none; font-weight: 600; }
-    .ext-link:hover { text-decoration: underline; }
-    .links-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
-    .link-pill {
-      display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 9px;
-      background: var(--surface-2); border: 1px solid var(--border); color: var(--text);
-      text-decoration: none; font-size: 12.5px; font-weight: 600;
-    }
-    .link-pill:hover { border-color: var(--accent); color: var(--accent); }
-  </style>
+  <title>Dossier 03 — Economía, Pricing de Skills/MCPs, Costos, SOM y Proyecciones</title>
+  <link rel="stylesheet" href="theme.css" />
 </head>
 <body>
-  <div class="container">
-    <div class="topbar">
-      <a class="back-link" href="index.html">← Volver al Hub del Proyecto</a>
-      <div style="display:flex; gap:8px; flex-wrap:wrap;">
-        <a class="back-link" href="deep-dive-3-industrias.html">📊 Deep Dive 3 Industrias</a>
-        <a class="back-link" href="deep-dive-agro.html">🌾 Deep Dive Agro</a>
-      </div>
+  <header class="masthead">
+    <div class="masthead-inner">
+      <a class="brand" href="index.html">LAB <span>//</span> META ADS &amp; AI RESEARCH</a>
+      <nav class="top-nav">
+        <a href="index.html">Índice</a>
+        <a href="deep-dive-3-industrias.html">01 · 3 Industrias</a>
+        <a href="deep-dive-agro.html">02 · Agro</a>
+        <a class="active" href="economia-pricing-y-proyecciones.html">03 · Pricing &amp; SOM</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="page">
+    <div class="kicker-row">
+      <span><span class="kicker-tag">DOSSIER 03</span> &nbsp;/&nbsp; UNIT ECONOMICS, PRICING &amp; MODELO FINANCIERO</span>
+      <span>BENCHMARKS 2025–2026</span>
     </div>
 
-    <div class="hero">
-      <span class="badge">💰 Business Model · Benchmarks 2025–2026</span>
-      <h1>Pricing de Skills &amp; MCPs, Relatos Reales, Costos, SOM y Proyecciones</h1>
-      <p>
-        Cuánto se cobra hoy en el mercado real por MCPs/Skills y mini-soluciones verticales, qué costos reales implica operarlos (API de Claude + Prompt Caching + Hosting + Meta Ads), cuál es un <strong>SOM alcanzable</strong> por industria y un <strong>simulador interactivo a 12 meses</strong> para modelar escenarios.
+    <h1>Economía de Skills y MCPs: Pricing Real, Costos, SOM y Proyecciones a 12 Meses</h1>
+    <p class="dek">
+      Cuánto cobra el mercado hoy por servidores MCP y mini-soluciones verticales sobre software de escritorio, estructura real de costos en 2026 (API Claude + Prompt Caching + Hosting + Meta Ads), dimensionamiento conservador de SOM y simulador cuantitativo interactivo.
+    </p>
+
+    <div class="meta-bar">
+      <span><strong>Fuentes:</strong> dotMCP, MCP Marketplace, Anthropic API 2026, Cloudflare/Railway, datos SMB</span>
+      <span><strong>Margen bruto software:</strong> 85% – 95%</span>
+      <span><strong>Objetivo Golden Ratio:</strong> LTV / CPA ≥ 3.0x</span>
+    </div>
+
+    <!-- SECTION 01: PRICING BENCHMARKS & MARKET STORIES -->
+    <section>
+      <div class="sec-head">
+        <span class="sec-num">01</span>
+        <h2>Relatos del mercado 2025–2026 y niveles de pricing</h2>
+      </div>
+      <p class="lead-p">
+        En el primer año de MCP casi todos los servidores eran open-source gratuitos. El quiebre económico ocurrió cuando el tráfico agéntico rompió las cuotas humanas: un agente autónomo puede disparar 500 llamadas en 10 segundos y quemar APIs externas. De esa fricción nacieron marketplaces pagos (<a target="_blank" href="https://dotmcp.io/">dotMCP</a>, <a target="_blank" href="https://mcp-marketplace.io/">MCP Marketplace</a>) y tres bandas claras de precio.
       </p>
-    </div>
 
-    <!-- SECTION 1: REAL MARKET STORIES & PRICING -->
-    <div class="card">
-      <h2>1. ¿Ya hay relatos reales vendiendo Skills / MCPs? ¿Cuánto se cobran?</h2>
-      <div class="callout">
-        <strong>Qué pasó en 2025–2026:</strong> Al principio casi todos los servidores MCP eran open-source gratis, pero los indie hackers se chocaron con un muro económico: <strong>un agente IA puede disparar 500 llamadas en 10 segundos</strong> y quemar cientos de dólares de APIs. De ahí nacieron marketplaces monetizados (<a class="ext-link" target="_blank" href="https://dotmcp.io/">dotMCP</a>, <a class="ext-link" target="_blank" href="https://mcp-marketplace.io/">MCP Marketplace</a>) y proxies de cobro por uso, junto con 3 modelos que ya facturan.
-      </div>
-
-      <div class="grid-3" style="margin-top:14px;">
-        <div class="card" style="background:var(--surface-2); margin-bottom:0;">
-          <span class="badge blue">Tier 1 · Indie / Dev</span>
-          <h3 style="margin-top:10px;">$19 – $29 / mes</h3>
-          <p class="muted" style="font-size:13.5px; margin-bottom:8px;">Marketplaces MCP (dotMCP, MCP Marketplace — cobran ~20% comisión).</p>
+      <div class="grid-3">
+        <div class="box top-teal">
+          <div class="dossier-kicker teal">TIER 01 · INDIE / DEVELOPER</div>
+          <h4>$19 – $29 / mes</h4>
           <ul>
-            <li>Público técnico/power users de Claude Code.</li>
-            <li>Compran por <strong>conveniencia "No-GitHub"</strong> (instalar en 1 clic sin debuggear) y cuota mensual (2k–5k requests).</li>
+            <li>Marketplaces MCP (comisión típica de plataforma ~20%).</li>
+            <li>Público técnico de Claude Code que paga por conveniencia "No-GitHub" (instalación en 1 clic) y cuota mensual (2.000–5.000 requests).</li>
           </ul>
         </div>
-
-        <div class="card" style="background:var(--surface-2); margin-bottom:0;">
-          <span class="badge">Tier 2 · Vertical B2B (Tu foco)</span>
-          <h3 style="margin-top:10px;">$39 – $99 / mes</h3>
-          <p class="muted" style="font-size:13.5px; margin-bottom:8px;">O licencia anual <strong>$390 – $990/año</strong> por estudio/empresa.</p>
+        <div class="box top-accent">
+          <div class="dossier-kicker">TIER 02 · VERTICAL B2B (FOCO PRINCIPAL)</div>
+          <h4>$39 – $99 / mes</h4>
           <ul>
-            <li><strong>Anclaje imbatible:</strong> EasyCatalog cuesta $300–$2.000, Ag Leader SMS $995–$2.995, Ideate $150–$500/asiento.</li>
-            <li>Si ahorrás 8 horas/semana a un estudio, $59/mes es una compra sin fricción.</li>
+            <li>O licencia anual <strong>$390 – $990/año</strong> por estudio o pyme.</li>
+            <li>Anclado contra software incumbente de $300–$2.995 (EasyCatalog, Ideate, Ag Leader SMS). Ahorrar 8 hs/semana vuelve $59/mes una compra directa.</li>
           </ul>
         </div>
-
-        <div class="card" style="background:var(--surface-2); margin-bottom:0;">
-          <span class="badge purple">Tier 3 · Setup Productizado</span>
-          <h3 style="margin-top:10px;">$1.000 – $4.000</h3>
-          <p class="muted" style="font-size:13.5px; margin-bottom:8px;">+ Retainer de mantenimiento <strong>$150 – $500/mes</strong>.</p>
+        <div class="box top-teal">
+          <div class="dossier-kicker teal">TIER 03 · SETUP PRODUCTIZADO</div>
+          <h4>$1.000 – $4.000</h4>
           <ul>
-            <li>Ideal para estudios de ingeniería (AutoCAD/Revit), estudios contables o mayoristas que quieren todo conectado a sus plantillas/ERPs sin tocar nada técnico.</li>
-            <li>Te financia el desarrollo y el tráfico de Meta Ads desde el Mes 1.</li>
+            <li>Setup fijo + retainer de mantenimiento <strong>$150 – $500/mes</strong>.</li>
+            <li>Para estudios de ingeniería, contabilidad o mayoristas que quieren todo conectado a sus plantillas/ERPs sin tocar configuración. Financia la pauta desde el Mes 1.</li>
           </ul>
         </div>
       </div>
 
-      <div class="links-row">
-        <a class="link-pill" target="_blank" href="https://dotmcp.io/">🔗 dotMCP (Marketplace MCP)</a>
-        <a class="link-pill" target="_blank" href="https://mcp-marketplace.io/">🔗 MCP Marketplace</a>
-        <a class="link-pill" target="_blank" href="https://mcp.so/">🔗 MCP.so Directorio</a>
-        <a class="link-pill" target="_blank" href="https://zuplo.com/">🔗 Zuplo (Gateway/Monetización MCP)</a>
+      <div class="ref-row">
+        <a target="_blank" href="https://dotmcp.io/">[MARKET] dotMCP</a>
+        <a target="_blank" href="https://mcp-marketplace.io/">[MARKET] MCP Marketplace</a>
+        <a target="_blank" href="https://mcp.so/">[DIR] MCP.so</a>
+        <a target="_blank" href="https://zuplo.com/">[INFRA] Zuplo MCP Monetization</a>
       </div>
-    </div>
+    </section>
 
-    <!-- SECTION 2: REAL COSTS -->
-    <div class="card">
-      <h2>2. Costos reales (Unit Economics / COGS en 2026)</h2>
-      <p class="muted" style="margin-bottom:10px;">
-        Usando <strong>Prompt Caching de Anthropic</strong> + arquitectura híbrida (cálculos deterministas en Python/Go local o servidor y LLM solo para razonamiento/mapeo), el margen bruto de software ronda el <strong>85% al 95%</strong>.
-      </p>
-      <table>
-        <thead>
-          <tr><th>Rubro de costo</th><th>Detalle real (2026)</th><th>Costo estimado (0–50 clientes)</th><th>Costo estimado (200 clientes)</th></tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td><strong>Anthropic Claude API</strong></td>
-            <td>Haiku 5.5 ($0.10/$0.50 MTok), Sonnet 5.5 ($2/$10 MTok; cache reads 0.05x–0.1x). ~50–100 corridas/mes/cliente ≈ <strong>$0.80–$3.00/usuario/mes</strong>.</td>
-            <td>$40 – $120 / mes</td>
-            <td>$200 – $500 / mes</td>
-          </tr>
-          <tr>
-            <td><strong>Hosting MCP Remoto</strong></td>
-            <td><strong>Cloudflare Workers</strong> ($0–$5/mes base para TS/JS + OAuth nativo) o <strong>Railway</strong> ($5–$25/mes para Python FastMCP).</td>
-            <td>$5 – $25 / mes</td>
-            <td>$25 – $80 / mes</td>
-          </tr>
-          <tr>
-            <td><strong>Pasarela de pagos</strong></td>
-            <td>Stripe / LemonSqueezy / Paddle (~3.5%–5% + $0.30 por transacción; Merchant of Record resuelve impuestos globales).</td>
-            <td>~4% – 5% de ventas</td>
-            <td>~4% – 5% de ventas</td>
-          </tr>
-          <tr>
-            <td><strong>Herramientas / Dominio / Mail / Higgsfield</strong></td>
-            <td>Dominio ($12/año), Resend/Brevo ($0–$20/mes), Higgsfield creativos (~$20/mes).</td>
-            <td>$30 – $60 / mes</td>
-            <td>$60 – $120 / mes</td>
-          </tr>
-          <tr>
-            <td><strong>Meta Ads (Adquisición)</strong></td>
-            <td>Test inicial Laboratorio: $300–$600/mes. Escala: 20%–35% de ingresos (cuidando <code>LTV / CPA ≥ 3x</code>).</td>
-            <td>$300 – $1.000 / mes</td>
-            <td>$1.500 – $3.500 / mes</td>
-          </tr>
-        </tbody>
-      </table>
-      <div class="callout warn">
-        <strong>Alerta de margen (lección del mercado MCP):</strong> Si vendés suscripción fija ($49/mes), poné siempre <strong>cuotas razonables o límites de tasa (rate-limiting)</strong> por cuenta (ej. 300 ejecuciones/mes) para que un cliente no te corra un loop agéntico infinito que te coma el margen en API.
+    <!-- SECTION 02: REAL COSTS -->
+    <section>
+      <div class="sec-head">
+        <span class="sec-num">02</span>
+        <h2>Estructura real de costos (COGS y operación en 2026)</h2>
       </div>
-    </div>
-
-    <!-- SECTION 3: TAM / SAM / SOM -->
-    <div class="card">
-      <h2>3. Mercado Real: TAM, SAM y un SOM realista a 12 meses</h2>
-      <p class="muted" style="margin-bottom:10px;">
-        No hace falta conquistar el 1% del mundo para armar un negocio excelente. Mirá los números base verificados por región y lo que representa capturar apenas un <strong>0.05% – 0.20%</strong> (SOM alcanzable con Meta Ads + comunidad):
+      <p class="lead-p">
+        Combinando <strong>Prompt Caching de Anthropic</strong> con procesamiento determinista en Python/Go (dejando el LLM solo para razonamiento, mapeo y casos ambiguos), el costo variable por cliente activo es muy bajo.
       </p>
-      <table>
-        <thead>
-          <tr><th>Vertical</th><th>Base Real de Mercado (TAM/SAM referencial)</th><th>SOM Año 1 Realista</th><th>Ingreso a Ticket Medio</th></tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td><strong>Contabilidad / Excel</strong></td>
-            <td>USA: ~110.000 firmas · España: ~65.000–70.000 despachos · LATAM: cientos de miles de estudios PyME.</td>
-            <td><strong>80 – 150 estudios</strong> (LATAM + España)</td>
-            <td>A $59/mes = <strong>$4.720 – $8.850 MRR</strong></td>
-          </tr>
-          <tr>
-            <td><strong>InDesign / Catálogos &amp; Packaging</strong></td>
-            <td>Decenas de miles de imprentas, mayoristas, agencias y diseñadores editoriales en Hispanoamérica + EE.UU./UE.</td>
-            <td><strong>60 – 120 clientes</strong> (global ES + EN)</td>
-            <td>A $49/mes = <strong>$2.940 – $5.880 MRR</strong> (+ setups)</td>
-          </tr>
-          <tr>
-            <td><strong>AutoCAD / Revit (MEP / Arq.)</strong></td>
-            <td>USA: ~25.000 firmas · España: ~50.000 arquitectos · LATAM: miles de estudios de arquitectura e ingeniería.</td>
-            <td><strong>20 – 40 estudios</strong> (modelo híbrido Setup + Lic.)</td>
-            <td>2 setups/mes ($1.800) + 30 lic. ($79/m) = <strong>~$6.000/mes</strong></td>
-          </tr>
-          <tr>
-            <td><strong>Agro de Precisión (Cono Sur + ES/US)</strong></td>
-            <td>España: ~30.000 agrónomos · USA: ~35.000 · Cono Sur (UY/AR/BR): altísima densidad de asesores y contratistas.</td>
-            <td><strong>30 – 80 asesores/estudios</strong> (estacional)</td>
-            <td>A $69/mes o $690/año = <strong>$2.070 – $5.520 MRR eq.</strong></td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
 
-    <!-- SECTION 4: INTERACTIVE PROJECTION SIMULATOR -->
-    <div class="card">
-      <h2>4. 🧮 Simulador Interactivo de Proyecciones (12 Meses)</h2>
-      <p class="muted" style="margin-bottom:14px;">
-        Mové los controles o elegí un escenario para ver cómo se comportan el <strong>MRR, Ganancia Neta, LTV/CPA (Golden Ratio) y Break-even</strong> combinando suscripciones de Skills/MCPs + Setups productizados.
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Rubro</th><th>Referencia técnica real (2026)</th><th class="num">0–50 clientes</th><th class="num">200 clientes</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Anthropic Claude API</strong></td>
+              <td>Haiku 5.5 ($0.10/$0.50 MTok), Sonnet 5.5 ($2/$10 MTok; cache read 0.05x–0.1x), Opus 5.5 ($4/$20 MTok). Estimado: $0.80–$3.00/usuario/mes.</td>
+              <td class="num">$40 – $120/m</td>
+              <td class="num">$200 – $500/m</td>
+            </tr>
+            <tr>
+              <td><strong>Hosting MCP Remoto</strong></td>
+              <td>Cloudflare Workers ($0–$5/m base TS/JS + OAuth nativo) o Railway ($5–$25/m Python FastMCP).</td>
+              <td class="num">$5 – $25/m</td>
+              <td class="num">$25 – $80/m</td>
+            </tr>
+            <tr>
+              <td><strong>Pasarela de pagos</strong></td>
+              <td>Stripe / LemonSqueezy / Paddle (~3.5%–5% + $0.30; Merchant of Record simplifica impuestos globales).</td>
+              <td class="num">~4.5% ventas</td>
+              <td class="num">~4.5% ventas</td>
+            </tr>
+            <tr>
+              <td><strong>Stack auxiliar</strong></td>
+              <td>Dominios, email transaccional (Resend/Brevo) y Higgsfield para creativos de Meta Ads.</td>
+              <td class="num">$30 – $60/m</td>
+              <td class="num">$60 – $120/m</td>
+            </tr>
+            <tr>
+              <td><strong>Meta Ads (Adquisición)</strong></td>
+              <td>Fase Laboratorio: $300–$600/mes. Escala controlada manteniendo Golden Ratio <code>LTV/CPA ≥ 3x</code>.</td>
+              <td class="num">$300 – $1.000/m</td>
+              <td class="num">$1.500 – $3.500/m</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="note-box warn">
+        <strong class="lbl">Control obligatorio de margen en MCP</strong>
+        En suscripciones planas ($49/mes), implementá siempre cuotas mensuales y <em>rate-limiting</em> por licencia (ej. 300 corridas/mes) para evitar que un agente mal configurado entre en bucle infinito y destruya el margen de API.
+      </div>
+    </section>
+
+    <!-- SECTION 03: TAM / SAM / SOM -->
+    <section>
+      <div class="sec-head">
+        <span class="sec-num">03</span>
+        <h2>Tamaño de mercado y SOM conservador (Año 1)</h2>
+      </div>
+      <p class="lead-p">
+        Las cifras siguientes reflejan universos verificados de firmas/profesionales en EE.UU., España y LATAM. Capturar apenas un <strong>0.05% a 0.20%</strong> del mercado hispano/regional (SOM alcanzable con un embudo Quiz/VSL en Meta Ads) ya construye un negocio rentable.
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Vertical</th><th>Universo referencial (TAM / SAM)</th><th class="num">SOM Año 1</th><th class="num">Ingreso estimado</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Contabilidad / Excel</strong></td>
+              <td>USA: ~110.000 firmas · España: ~65.000–70.000 despachos · LATAM: cientos de miles de estudios PyME.</td>
+              <td class="num">80 – 150 estudios</td>
+              <td class="num">$4.720 – $8.850 MRR<br/><span class="muted" style="font-weight:400;">(a $59/mes)</span></td>
+            </tr>
+            <tr>
+              <td><strong>InDesign / Catálogos</strong></td>
+              <td>Decenas de miles de imprentas, distribuidores mayoristas y diseñadores editoriales (ES + EN).</td>
+              <td class="num">60 – 120 clientes</td>
+              <td class="num">$2.940 – $5.880 MRR<br/><span class="muted" style="font-weight:400;">(a $49/mes + setups)</span></td>
+            </tr>
+            <tr>
+              <td><strong>AutoCAD / Revit (MEP)</strong></td>
+              <td>USA: ~25.000 firmas · España: ~50.000 arquitectos · LATAM: miles de estudios de arquitectura e ingeniería.</td>
+              <td class="num">20 – 40 estudios</td>
+              <td class="num">~$6.000 / mes<br/><span class="muted" style="font-weight:400;">(2 setups + 30 lic.)</span></td>
+            </tr>
+            <tr>
+              <td><strong>Agro de Precisión</strong></td>
+              <td>España: ~30.000 agrónomos · USA: ~35.000 · Cono Sur (UY/AR/BR): altísima densidad de asesores/contratistas.</td>
+              <td class="num">30 – 80 asesores</td>
+              <td class="num">$2.070 – $5.520 MRR eq.<br/><span class="muted" style="font-weight:400;">(estacional / anual)</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- SECTION 04: INTERACTIVE 12-MONTH SIMULATOR -->
+    <section>
+      <div class="sec-head">
+        <span class="sec-num">04</span>
+        <h2>Simulador financiero interactivo a 12 meses</h2>
+      </div>
+      <p class="lead-p">
+        Ajustá las variables o seleccioná un escenario predefinido para evaluar evolución mensual de clientes activos, MRR, ingresos por setups, ganancia neta acumulada, LTV y Golden Ratio (<code>LTV / CPA</code>).
       </p>
 
       <div class="preset-row">
-        <button class="preset-btn" onclick="applyPreset('conservador', this)">🐢 Escenario Conservador (Solo Skills $39)</button>
-        <button class="preset-btn active" onclick="applyPreset('base', this)">🚀 Escenario Base (Skills $59 + 1 Setup/mes)</button>
-        <button class="preset-btn" onclick="applyPreset('optimista', this)">🔥 Escenario Escala (Skills $69 + 2 Setups + Ads $1.5k)</button>
-        <button class="preset-btn" onclick="applyPreset('b2b', this)">🏗️ Escenario B2B Puro (AutoCAD/Agro Setup + Retainer)</button>
+        <button class="preset-btn" onclick="applyPreset('conservador', this)">01 · Conservador (Solo Skills $39)</button>
+        <button class="preset-btn active" onclick="applyPreset('base', this)">02 · Base (Skills $59 + 1 Setup/m)</button>
+        <button class="preset-btn" onclick="applyPreset('optimista', this)">03 · Escala (Skills $69 + 2 Setups + Ads $1.5k)</button>
+        <button class="preset-btn" onclick="applyPreset('b2b', this)">04 · B2B Puro (Setup + Retainer)</button>
       </div>
 
       <div class="sim-layout">
@@ -303,39 +230,39 @@
             <input type="range" id="setupPrice" min="500" max="5000" step="250" value="1500" oninput="recalc()" />
           </div>
           <div class="ctrl">
-            <label><span>Costo API + Infra por cliente/mes</span><strong id="v-cogs">$2.50</strong></label>
+            <label><span>Costo API + Infra / cliente / mes</span><strong id="v-cogs">$2.50</strong></label>
             <input type="range" id="cogs" min="0.5" max="15" step="0.5" value="2.5" oninput="recalc()" />
           </div>
           <div class="ctrl" style="margin-bottom:0;">
-            <label><span>Costos fijos mensuales (tools/hosting)</span><strong id="v-fixed">$100</strong></label>
+            <label><span>Costos fijos mensuales (USD)</span><strong id="v-fixed">$100</strong></label>
             <input type="range" id="fixed" min="20" max="1000" step="20" value="100" oninput="recalc()" />
           </div>
         </div>
 
         <div>
-          <div class="kpi-grid">
-            <div class="kpi"><div class="lbl">Clientes Mes 12</div><div class="val blue" id="k-clients">0</div></div>
-            <div class="kpi"><div class="lbl">MRR Mes 12</div><div class="val" id="k-mrr">$0</div></div>
-            <div class="kpi"><div class="lbl">Ingreso Total Año 1</div><div class="val blue" id="k-rev12">$0</div></div>
-            <div class="kpi"><div class="lbl">Ganancia Neta Año 1</div><div class="val" id="k-net12">$0</div></div>
-            <div class="kpi"><div class="lbl">LTV Suscriptor</div><div class="val" id="k-ltv">$0</div></div>
-            <div class="kpi"><div class="lbl">Golden Ratio (LTV/CPA)</div><div class="val" id="k-ratio">0x</div></div>
+          <div class="sim-kpis">
+            <div class="sim-kpi"><div class="lbl">Clientes Mes 12</div><div class="val" id="k-clients">0</div></div>
+            <div class="sim-kpi"><div class="lbl">MRR Mes 12</div><div class="val teal" id="k-mrr">$0</div></div>
+            <div class="sim-kpi"><div class="lbl">Ingreso Año 1</div><div class="val" id="k-rev12">$0</div></div>
+            <div class="sim-kpi"><div class="lbl">Ganancia Neta Año 1</div><div class="val teal" id="k-net12">$0</div></div>
+            <div class="sim-kpi"><div class="lbl">LTV Suscriptor</div><div class="val" id="k-ltv">$0</div></div>
+            <div class="sim-kpi"><div class="lbl">Golden Ratio (LTV/CPA)</div><div class="val teal" id="k-ratio">0x</div></div>
           </div>
 
           <div class="chart-wrap">
             <div class="legend">
-              <span><span class="dot" style="background:#60a5fa"></span>Ingreso Total Mensual</span>
-              <span><span class="dot" style="background:#6ee7b7"></span>Ganancia Neta Mensual</span>
-              <span><span class="dot" style="background:#f87171"></span>Pérdida Neta</span>
+              <span><span class="dot" style="background:#1A1816"></span>Ingreso Total Mensual</span>
+              <span><span class="dot" style="background:#0D7680"></span>Ganancia Neta Mensual</span>
+              <span><span class="dot" style="background:#990F3D"></span>Pérdida Neta</span>
             </div>
             <div class="bars" id="bars"></div>
           </div>
 
-          <div style="overflow-x:auto;">
+          <div class="table-wrap">
             <table>
               <thead>
                 <tr>
-                  <th>Mes</th><th>Clientes</th><th>MRR</th><th>Setups</th><th>Ingreso</th><th>Costos Tot.</th><th>Neto Mes</th><th>Acumulado</th>
+                  <th>Mes</th><th class="num">Clientes</th><th class="num">MRR</th><th class="num">Setups</th><th class="num">Ingreso</th><th class="num">Costos</th><th class="num">Neto Mes</th><th class="num">Acumulado</th>
                 </tr>
               </thead>
               <tbody id="projBody"></tbody>
@@ -343,8 +270,8 @@
           </div>
         </div>
       </div>
-    </div>
-  </div>
+    </section>
+  </main>
 
   <script>
     const fmt = n => (n < 0 ? '-$' : '$') + Math.round(Math.abs(n)).toLocaleString('en-US');
@@ -414,16 +341,15 @@
       document.getElementById('k-rev12').innerText = fmt(totalRev12);
       const netEl = document.getElementById('k-net12');
       netEl.innerText = fmt(totalNet12);
-      netEl.className = 'val ' + (totalNet12 >= 0 ? '' : 'danger');
+      netEl.className = 'val ' + (totalNet12 >= 0 ? 'teal' : 'accent');
       document.getElementById('k-ltv').innerText = fmt(ltv);
       const rEl = document.getElementById('k-ratio');
       rEl.innerText = ratio.toFixed(1) + 'x';
-      rEl.className = 'val ' + (ratio >= 3 ? '' : ratio >= 1.8 ? 'warn' : 'danger');
+      rEl.className = 'val ' + (ratio >= 3 ? 'teal' : ratio >= 1.8 ? 'warn' : 'accent');
 
-      const bars = document.getElementById('bars');
-      bars.innerHTML = rows.map(r => {
-        const hRev = Math.max(2, Math.round((r.rev / maxVal) * 145));
-        const hNet = Math.max(2, Math.round((Math.abs(r.net) / maxVal) * 145));
+      document.getElementById('bars').innerHTML = rows.map(r => {
+        const hRev = Math.max(2, Math.round((r.rev / maxVal) * 140));
+        const hNet = Math.max(2, Math.round((Math.abs(r.net) / maxVal) * 140));
         return `<div class="bar-col" title="Mes ${r.m}: Ingreso ${fmt(r.rev)} | Neto ${fmt(r.net)}">
           <div class="bar-pair">
             <div class="bar-rev" style="height:${hRev}px"></div>
@@ -436,13 +362,13 @@
       document.getElementById('projBody').innerHTML = rows.map(r => `
         <tr>
           <td><strong>M${r.m}</strong></td>
-          <td>${r.active}</td>
-          <td>${fmt(r.mrr)}</td>
-          <td>${fmt(r.setupRev)}</td>
-          <td><strong>${fmt(r.rev)}</strong></td>
-          <td class="muted">${fmt(r.costs)}</td>
-          <td style="color:${r.net >= 0 ? '#6ee7b7' : '#f87171'}; font-weight:700;">${fmt(r.net)}</td>
-          <td style="color:${r.cum >= 0 ? '#60a5fa' : '#f87171'};">${fmt(r.cum)}</td>
+          <td class="num">${r.active}</td>
+          <td class="num">${fmt(r.mrr)}</td>
+          <td class="num">${fmt(r.setupRev)}</td>
+          <td class="num"><strong>${fmt(r.rev)}</strong></td>
+          <td class="num muted">${fmt(r.costs)}</td>
+          <td class="num" style="color:${r.net >= 0 ? '#0D7680' : '#990F3D'};">${fmt(r.net)}</td>
+          <td class="num" style="color:${r.cum >= 0 ? '#1A1816' : '#990F3D'};">${fmt(r.cum)}</td>
         </tr>`).join('');
     }
     recalc();

@@ -3,329 +3,293 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Meta Ads &amp; AI Mini-Solutions Lab — Hub Visual</title>
-  <style>
-    :root {
-      --bg: #0b0e14;
-      --surface: #131823;
-      --surface-2: #1a2130;
-      --border: #263147;
-      --text: #e6ecf7;
-      --muted: #9aa7bf;
-      --accent: #6ee7b7;
-      --blue: #60a5fa;
-      --warn: #fbbf24;
-      --purple: #c084fc;
-    }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.6;
-      padding: 28px 18px 80px;
-    }
-    .container { max-width: 1160px; margin: 0 auto; }
-    .hero {
-      background: linear-gradient(135deg, #131c2e 0%, #0f1522 100%);
-      border: 1px solid var(--border); border-radius: 20px; padding: 34px; margin-bottom: 24px;
-    }
-    .badge {
-      display: inline-block; font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em;
-      padding: 5px 10px; border-radius: 999px;
-      background: rgba(110, 231, 183, .12); color: var(--accent); border: 1px solid rgba(110, 231, 183, .3);
-    }
-    .badge.blue { background: rgba(96, 165, 250, .12); color: var(--blue); border-color: rgba(96, 165, 250, .3); }
-    .badge.warn { background: rgba(251, 191, 36, .12); color: var(--warn); border-color: rgba(251, 191, 36, .3); }
-    .badge.purple { background: rgba(192, 132, 252, .12); color: var(--purple); border-color: rgba(192, 132, 252, .3); }
-    .hero h1 { font-size: clamp(26px, 3.8vw, 38px); margin: 12px 0 8px; line-height: 1.18; }
-    .hero p { color: var(--muted); max-width: 780px; font-size: 15.5px; }
-
-    .featured-banner {
-      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;
-      background: linear-gradient(90deg, rgba(110,231,183,.11), rgba(96,165,250,.10));
-      border: 1px solid rgba(110,231,183,.38); border-radius: 16px; padding: 20px 24px; margin-bottom: 24px;
-    }
-    .featured-banner h2 { font-size: 19px; margin-bottom: 4px; }
-    .featured-banner p { font-size: 14px; color: var(--muted); }
-    .cta-btn {
-      display: inline-block; text-decoration: none; background: var(--accent); color: #08130f;
-      font-weight: 800; font-size: 14px; padding: 11px 18px; border-radius: 10px;
-    }
-    .cta-btn:hover { filter: brightness(1.06); }
-
-    .nav-tabs {
-      display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 20px;
-      border-bottom: 1px solid var(--border); padding-bottom: 12px;
-    }
-    .nav-btn {
-      background: var(--surface); color: var(--muted); border: 1px solid var(--border);
-      padding: 10px 15px; border-radius: 10px; font-size: 13.5px; font-weight: 600; cursor: pointer;
-    }
-    .nav-btn.active {
-      background: rgba(96, 165, 250, .14); color: var(--blue); border-color: rgba(96, 165, 250, .45);
-    }
-    .section { display: none; }
-    .section.active { display: block; }
-
-    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; margin-bottom: 16px; }
-    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-bottom: 16px; }
-    .card {
-      background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 22px; margin-bottom: 16px;
-    }
-    .card h2 { font-size: 20px; margin-bottom: 10px; }
-    .card h3 { font-size: 16px; margin: 12px 0 8px; color: var(--blue); }
-    .card p, .card li { font-size: 14.5px; }
-    .card ul { padding-left: 18px; }
-    .card li { margin-bottom: 7px; }
-    .muted { color: var(--muted); }
-
-    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13.8px; }
-    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
-    th { background: var(--surface-2); color: var(--muted); font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; }
-    tr:last-child td { border-bottom: none; }
-
-    .search-input {
-      width: 100%; max-width: 420px; padding: 10px 14px; border-radius: 10px;
-      border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 14px; margin-bottom: 12px;
-    }
-    .callout {
-      background: rgba(110, 231, 183, .08); border-left: 4px solid var(--accent);
-      padding: 13px 16px; border-radius: 0 10px 10px 0; margin: 12px 0; font-size: 14px;
-    }
-    .callout.warn { background: rgba(251, 191, 36, .08); border-left-color: var(--warn); }
-    code {
-      background: var(--bg); border: 1px solid var(--border); padding: 2px 6px; border-radius: 6px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; color: #cbd5e1;
-    }
-  </style>
+  <title>Meta Ads &amp; AI Mini-Solutions Lab — Índice de Investigación</title>
+  <link rel="stylesheet" href="theme.css" />
 </head>
 <body>
-  <div class="container">
-    <div class="hero">
-      <span class="badge">Hub Visual Interactivo</span>
-      <h1>Meta Ads &amp; AI Mini-Solutions Lab</h1>
-      <p>
-        Todo el conocimiento del repo en formato visual para navegar directo desde el navegador:
-        Quiz Funnels &amp; VSLs, protección anti-copia de Skills/MCPs, la Fórmula AutoCAD en 15 industrias,
-        la Marketing Machine de Meta Ads + Claude y las skills compartidas del equipo.
+  <header class="masthead">
+    <div class="masthead-inner">
+      <a class="brand" href="index.html">LAB <span>//</span> META ADS &amp; AI RESEARCH</a>
+      <nav class="top-nav">
+        <a class="active" href="index.html">Índice</a>
+        <a href="deep-dive-3-industrias.html">01 · 3 Industrias</a>
+        <a href="deep-dive-agro.html">02 · Agro</a>
+        <a href="economia-pricing-y-proyecciones.html">03 · Pricing &amp; SOM</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="page">
+    <div class="kicker-row">
+      <span><span class="kicker-tag">DOSSIER PRINCIPAL</span> &nbsp;/&nbsp; SISTEMA DE INVESTIGACIÓN Y ADQUISICIÓN</span>
+      <span>NOV 2026 &nbsp;·&nbsp; EDICIÓN MONOGRAPH</span>
+    </div>
+
+    <h1>Meta Ads &amp; AI Mini-Solutions Lab</h1>
+    <p class="dek">
+      Archivo central de investigación aplicada: oportunidades de conectar Claude al software diario de industrias tradicionales (la Fórmula AutoCAD), evidencia primaria en foros y tiendas de plugins, arquitecturas anti-copia, embudos Quiz/VSL y modelado económico.
+    </p>
+
+    <div class="meta-bar">
+      <span><strong>Reportes activos:</strong> 3 dossiers interactivos</span>
+      <span><strong>Industrias catalogadas:</strong> 15 verticales</span>
+      <span><strong>Skills compartidas:</strong> youtube-transcribe, pain-hunter (v2)</span>
+      <span><strong>Base agentes:</strong> notas/ &amp; transcripts/</span>
+    </div>
+
+    <!-- FEATURED DOSSIERS -->
+    <div class="dossier-grid">
+      <article class="dossier-card">
+        <div>
+          <div class="dossier-kicker">DOSSIER 01 · DEEP DIVE</div>
+          <h3>3 Industrias: InDesign, Contabilidad y CAD/BIM</h3>
+          <p>Flujos visuales Antes/Después, citas literales de Reddit, videos de referencia y brechas de precios reales (EasyCatalog, DiRootsOne, AppSource).</p>
+        </div>
+        <a class="dossier-link" href="deep-dive-3-industrias.html">Abrir reporte →</a>
+      </article>
+
+      <article class="dossier-card">
+        <div>
+          <div class="dossier-kicker teal">DOSSIER 02 · NUEVO RUBRO</div>
+          <h3>Agro &amp; Agricultura de Precisión (Score 22/25)</h3>
+          <p>El flujo agronómico explicado desde afuera: PDFs de suelos hacia prescripciones VRA en QGIS/Ag Leader SMS ($995–$2.995) y contexto Cono Sur.</p>
+        </div>
+        <a class="dossier-link" href="deep-dive-agro.html">Abrir reporte →</a>
+      </article>
+
+      <article class="dossier-card">
+        <div>
+          <div class="dossier-kicker">DOSSIER 03 · MODELO FINANCIERO</div>
+          <h3>Pricing MCP, Costos, SOM y Simulador 12 Meses</h3>
+          <p>Casos reales de monetización MCP (dotMCP), estructura de costos API Claude + Caching, SOM por vertical y proyecciones interactivas.</p>
+        </div>
+        <a class="dossier-link" href="economia-pricing-y-proyecciones.html">Abrir simulador →</a>
+      </article>
+    </div>
+
+    <!-- KNOWLEDGE TABS -->
+    <div class="tabs">
+      <button class="tab-btn active" onclick="showSection('funnels', this)">01 · Quiz Funnels &amp; VSL</button>
+      <button class="tab-btn" onclick="showSection('anticopy', this)">02 · Protección Anti-Copia</button>
+      <button class="tab-btn" onclick="showSection('industries', this)">03 · Catálogo 15 Industrias</button>
+      <button class="tab-btn" onclick="showSection('metaads', this)">04 · Marketing Machine &amp; Espía</button>
+      <button class="tab-btn" onclick="showSection('skills', this)">05 · Skills del Repo</button>
+    </div>
+
+    <!-- 01. QUIZ & VSL -->
+    <div id="sec-funnels" class="panel active">
+      <div class="sec-head">
+        <span class="sec-num">01</span>
+        <h2>Embudos en Meta Ads: Quiz Funnels, VSL y el Híbrido</h2>
+      </div>
+      <p class="lead-p">
+        Comparativa de rendimiento, psicología de conversión y reglas de tracking con Conversions API (CAPI) según el ticket y complejidad de cada oferta.
       </p>
-    </div>
 
-    <div class="grid-3" style="margin-bottom:24px;">
-      <div class="card" style="margin-bottom:0; border-color:rgba(110,231,183,.38); background:linear-gradient(160deg, rgba(110,231,183,.09), var(--surface));">
-        <span class="badge purple">Deep Dive · Visual + Citas</span>
-        <h3 style="color:var(--text); margin-top:10px; font-size:17px;">3 Industrias: InDesign, Contabilidad y CAD/BIM</h3>
-        <p class="muted" style="font-size:13.5px; margin:8px 0 14px;">Diagramas SVG Antes/Después, citas literales de Reddit, videos YouTube y precios reales (EasyCatalog, DiRootsOne, AppSource).</p>
-        <a class="cta-btn" href="deep-dive-3-industrias.html">Abrir 3 Industrias →</a>
-      </div>
-      <div class="card" style="margin-bottom:0; border-color:rgba(96,165,250,.38); background:linear-gradient(160deg, rgba(96,165,250,.09), var(--surface));">
-        <span class="badge">🌾 Nuevo Deep Dive</span>
-        <h3 style="color:var(--text); margin-top:10px; font-size:17px;">Agro &amp; Agricultura de Precisión (22/25)</h3>
-        <p class="muted" style="font-size:13.5px; margin:8px 0 14px;">Explicado desde afuera: PDFs de suelos → mapas VRA en QGIS/Ag Leader SMS ($995–$2.995), citas reales y contexto UY/AR.</p>
-        <a class="cta-btn" href="deep-dive-agro.html">Abrir Deep Dive Agro →</a>
-      </div>
-      <div class="card" style="margin-bottom:0; border-color:rgba(251,191,36,.38); background:linear-gradient(160deg, rgba(251,191,36,.09), var(--surface));">
-        <span class="badge warn">💰 Simulador Interactivo</span>
-        <h3 style="color:var(--text); margin-top:10px; font-size:17px;">Pricing MCP, Costos, SOM y Proyecciones</h3>
-        <p class="muted" style="font-size:13.5px; margin:8px 0 14px;">Relatos reales (dotMCP), costos API Claude + Caching, TAM/SAM/SOM y simulador en vivo a 12 meses con sliders.</p>
-        <a class="cta-btn" href="economia-pricing-y-proyecciones.html">Abrir Simulador →</a>
-      </div>
-    </div>
-
-    <div class="nav-tabs">
-      <button class="nav-btn active" onclick="showSection('funnels', this)">🎯 Quiz Funnels &amp; VSL</button>
-      <button class="nav-btn" onclick="showSection('anticopy', this)">🛡️ Anti-Copia (Skills &amp; MCPs)</button>
-      <button class="nav-btn" onclick="showSection('industries', this)">🏭 15 Industrias (Fórmula AutoCAD)</button>
-      <button class="nav-btn" onclick="showSection('metaads', this)">📣 Marketing Machine &amp; Espionaje</button>
-      <button class="nav-btn" onclick="showSection('skills', this)">🧰 Skills del Repo</button>
-    </div>
-
-    <!-- SECTION 1: QUIZ & VSL -->
-    <div id="sec-funnels" class="section active">
       <div class="grid-3">
-        <div class="card">
-          <span class="badge">Diagnóstico Interactivo</span>
-          <h3 style="margin-top:10px;">Quiz Funnel</h3>
+        <div class="box top-accent">
+          <div class="dossier-kicker">DIAGNÓSTICO INTERACTIVO</div>
+          <h4>Quiz Funnel</h4>
           <ul>
-            <li><strong>CTR:</strong> 1.5% – 3.0%+ (curiosidad).</li>
-            <li><strong>Inicio:</strong> 70% – 80% responden la 1ª pregunta.</li>
-            <li><strong>Opt-in:</strong> 35% – 55% dejan el email para ver su diagnóstico.</li>
-            <li><strong>Ideal para:</strong> segmentar (junior → kit $49 vs. empresa → setup $3k) y bajar costo de entrada.</li>
+            <li><strong>CTR:</strong> 1.5% – 3.0%+ por curiosidad diagnóstica.</li>
+            <li><strong>Inicio:</strong> 70% – 80% responden la primera pregunta.</li>
+            <li><strong>Opt-in:</strong> 35% – 55% dejan email para ver su puntaje.</li>
+            <li><strong>Uso óptimo:</strong> segmentar (independiente → kit $49 vs. empresa → setup $3.000).</li>
           </ul>
         </div>
-        <div class="card">
-          <span class="badge blue">Demo + Narrativa</span>
-          <h3 style="margin-top:10px;">VSL Funnel</h3>
+        <div class="box top-teal">
+          <div class="dossier-kicker teal">DEMO + NARRATIVA</div>
+          <h4>VSL Funnel</h4>
           <ul>
             <li><strong>CTR:</strong> 0.8% – 1.6%.</li>
-            <li><strong>Consumo:</strong> 20% – 45% (fricción inicial mayor).</li>
-            <li><strong>Calidad:</strong> Muy alta intención de compra.</li>
-            <li><strong>Ideal para:</strong> Mini-VSL de 3–5 min mostrando <strong>demo en vivo sin cortes</strong> de Claude operando AutoCAD/InDesign/Excel.</li>
+            <li><strong>Consumo:</strong> 20% – 45% (fricción al inicio).</li>
+            <li><strong>Intención:</strong> Muy alta; filtra curiosos automáticamente.</li>
+            <li><strong>Uso óptimo:</strong> Mini-VSL de 3–5 min con <strong>demo en vivo sin cortes</strong> adentro del software.</li>
           </ul>
         </div>
-        <div class="card">
-          <span class="badge purple">Combo 2026</span>
-          <h3 style="margin-top:10px;">Híbrido: Quiz → Mini-VSL</h3>
+        <div class="box top-accent">
+          <div class="dossier-kicker">ESTRUCTURA RECOMENDADA 2026</div>
+          <h4>Híbrido: Quiz → Mini-VSL</h4>
           <ul>
             <li>Anuncio invita a calculadora de 60s ("¿Cuántas horas/mes perdés en X?").</li>
-            <li>El quiz califica rubro, software y tamaño de equipo.</li>
-            <li>Resultado muestra ahorro exacto + <strong>Mini-VSL personalizada</strong> + checkout o agenda filtrada.</li>
+            <li>El quiz califica software, tamaño de equipo y cuello de botella.</li>
+            <li>La página de resultado muestra ahorro estimado + <strong>Mini-VSL específica</strong> + checkout/agenda.</li>
           </ul>
         </div>
       </div>
 
-      <div class="card">
-        <h2>Reglas críticas de tracking y estructura</h2>
-        <div class="callout warn">
-          <strong>Nunca optimices Meta Ads para <code>QuizStarted</code>:</strong> te llena de curiosos. Optimizá siempre para <code>Purchase</code> o dispará <code>QualifiedLead / SQL</code> vía <strong>CAPI</strong> solo cuando las respuestas cumplen tu perfil ideal.
-        </div>
+      <div class="note-box warn">
+        <strong class="lbl">Regla crítica de tracking en Meta Ads</strong>
+        Nunca optimices campañas para <code>QuizStarted</code>: el algoritmo llenará el embudo de curiosos sin intención de compra. Optimizá siempre para <code>Purchase</code> o dispará un evento <code>QualifiedLead / SQL</code> vía CAPI únicamente cuando las respuestas cumplen el criterio de cliente ideal.
+      </div>
+
+      <div class="table-wrap">
         <table>
           <thead>
-            <tr><th>Veta</th><th>Funnel recomendado</th><th>Ventaja técnica propia</th></tr>
+            <tr><th>Veta</th><th>Embudo sugerido</th><th>Ventaja técnica propia</th></tr>
           </thead>
           <tbody>
-            <tr><td><strong>Infoproductos ($19–$67)</strong></td><td>Quiz → Checkout con Order Bump + OTO (o Mini-VSL 4 min)</td><td rowspan="4">En vez de pagar $99–$200/mes por Perspective o Typeform, armás quizzes/calculadoras en <strong>Next.js/React</strong> en 2 horas con control total de Pixel + CAPI y lógica condicional.</td></tr>
-            <tr><td><strong>Skills / MCPs de industria</strong></td><td>Mini-VSL de Demo en vivo (3–5 min) o Quiz de ahorro → Demo</td></tr>
-            <tr><td><strong>Micro-apps / Web apps</strong></td><td>Calculadora interactiva gratis → Trial / Lifetime Deal</td></tr>
-            <tr><td><strong>Consultoría / Setup B2B</strong></td><td>Quiz Auditoría IA → Mini-VSL → Calendario solo para calificados</td></tr>
+            <tr><td><strong>Infoproductos ($19–$67)</strong></td><td>Quiz → Checkout con Order Bump + OTO (o Mini-VSL 4 min)</td><td rowspan="4">Construir quizzes y calculadoras propias en Next.js/React evita pagar $99–$200/mes (Perspective/Typeform) y otorga control exacto sobre lógica condicional, Pixel y CAPI.</td></tr>
+            <tr><td><strong>Skills / MCPs en software</strong></td><td>Mini-VSL de Demo en vivo (3–5 min) o Quiz de horas → Demo</td></tr>
+            <tr><td><strong>Micro-apps / Web apps</strong></td><td>Calculadora interactiva gratuita → Trial o Lifetime Deal</td></tr>
+            <tr><td><strong>Consultoría / Setup B2B</strong></td><td>Quiz Auditoría IA → Mini-VSL → Calendario filtrado</td></tr>
           </tbody>
         </table>
       </div>
     </div>
 
-    <!-- SECTION 2: ANTI-COPY -->
-    <div id="sec-anticopy" class="section">
-      <div class="card">
-        <h2>🛡️ Cómo dificultar que copien tus Skills, MCPs y Productos</h2>
-        <div class="callout warn">
-          <strong>Realidad 2026:</strong> Si vendés un <code>SKILL.md</code> o un script Python en un <code>.zip</code>, se filtra en Telegram en 5 minutos. Y cualquier UI wrapper simple se clona en un fin de semana. La defensa real combina <strong>arquitectura remota + moats estructurales</strong>.
+    <!-- 02. ANTI-COPY -->
+    <div id="sec-anticopy" class="panel">
+      <div class="sec-head">
+        <span class="sec-num">02</span>
+        <h2>Defensibilidad y Protección Anti-Copia (Skills, MCPs y Productos)</h2>
+      </div>
+      <p class="lead-p">
+        En 2026 cualquier <code>SKILL.md</code> o script local entregado en un <code>.zip</code> se filtra en minutos, y una interfaz wrapper genérica se clona en un fin de semana. La protección real combina arquitectura remota y moats de negocio.
+      </p>
+
+      <div class="grid-2">
+        <div class="box top-teal">
+          <div class="dossier-kicker teal">CAPA 01 · ARQUITECTURA TÉCNICA</div>
+          <h4>Puente Tonto Local + Cerebro en la Nube</h4>
+          <ul>
+            <li><strong>Migrar de MCP local (<code>stdio</code>) a MCP Remoto (<code>HTTPS</code>):</strong> el cliente se autentica con <strong>OAuth 2.1</strong> o token efímero validado en tiempo real contra Stripe.</li>
+            <li><strong>Software de escritorio (AutoCAD, InDesign, Excel):</strong> en la PC del cliente corre solo un binario compilado liviano (Go/Rust/C#/Nuitka) con primitivas tontas (<code>draw_line</code>, <code>read_layers</code>). Fórmulas, normativas, prompts y orquestación viven en tu servidor.</li>
+            <li><strong>Control de abuso y softlifting:</strong> rate-limiting por usuario, cuotas mensuales, límite de sesiones concurrentes y revocación inmediata en API Gateway.</li>
+          </ul>
         </div>
-        <div class="grid-2" style="margin-top:16px;">
-          <div class="card" style="background:var(--surface-2); margin-bottom:0;">
-            <span class="badge">Capa 1 · Técnica</span>
-            <h3>Puente Tonto Local + Cerebro en la Nube</h3>
-            <ul>
-              <li><strong>No entregues lógica en local (<code>stdio</code>):</strong> alojá el cerebro en un <strong>MCP Remoto (HTTPS / Streamable HTTP)</strong> con <strong>OAuth 2.1</strong> o tokens efímeros validados contra Stripe.</li>
-              <li><strong>Para software de escritorio (AutoCAD/InDesign/Excel):</strong> en la PC del cliente corre solo un binario compilado liviano (Go/Rust/C#/Nuitka) con primitivas tontas (<code>draw_line</code>, <code>read_layers</code>). Fórmulas, normativas, prompts y orquestación viven en tu servidor.</li>
-              <li><strong>Anti-cuentas compartidas:</strong> rate-limiting, concurrencia máxima, metering por uso y revocación inmediata en gateway.</li>
-            </ul>
-          </div>
-          <div class="card" style="background:var(--surface-2); margin-bottom:0;">
-            <span class="badge blue">Capa 2 · Producto &amp; Moats</span>
-            <h3>Lo que un clon de fin de semana NO tiene</h3>
-            <ul>
-              <li><strong>Infoproductos acoplados a algo vivo:</strong> sumá una calculadora web o MCP remoto con login + actualizaciones mensuales (un PDF se piratea; el acceso vivo no).</li>
-              <li><strong>Verticales hiper-locales "aburridas":</strong> normativas locales (UY/AR/CL/ES) y ERPs locales (Memory, Zeta, Tango, Siigo).</li>
-              <li><strong>El clon viejo se rompe solo:</strong> cada actualización de AutoCAD/Adobe/leyes rompe copias pirateadas en 3–6 meses.</li>
-              <li><strong>Data Flywheel + Distribución:</strong> recordar plantillas/capas del cliente + tu Marketing Machine optimizada en Meta Ads.</li>
-            </ul>
-          </div>
+        <div class="box top-accent">
+          <div class="dossier-kicker">CAPA 02 · MOATS ESTRUCTURALES</div>
+          <h4>Lo que un clon de fin de semana no puede replicar</h4>
+          <ul>
+            <li><strong>Infoproductos acoplados a software vivo:</strong> sumar calculadora web o acceso MCP autenticado + actualizaciones periódicas.</li>
+            <li><strong>Conocimiento hiper-local ("lo aburrido"):</strong> normativas locales (UY/AR/CL/ES), capas oficiales (CONEAT/MGAP) y ERPs locales (Memory, Zeta, Tango, Siigo).</li>
+            <li><strong>Obsolescencia de copias:</strong> cambios anuales en AutoCAD/Adobe/APIs rompen versiones pirateadas en 3–6 meses.</li>
+            <li><strong>Data Flywheel + Marketing Machine:</strong> historial de plantillas del cliente y creativos/aprendizajes acumulados en Meta Ads.</li>
+          </ul>
         </div>
-        <div class="callout" style="margin-top:16px;">
-          <strong>Regla práctica:</strong> En los primeros 10–30 clientes validá rápido sin sobre-ingenierizar DRM. Apenas valida y escalás pauta, migrá el cerebro a <strong>MCP Remoto / API con licencia Stripe</strong>.
-        </div>
+      </div>
+
+      <div class="note-box teal">
+        <strong class="lbl">Regla de pragmatismo</strong>
+        En los primeros 10–30 clientes no sobre-ingenierices DRM antes de validar demanda. Apenas el producto valida y empezás a escalar tráfico pago, migrá la lógica central a MCP Remoto / API con licencia Stripe.
       </div>
     </div>
 
-    <!-- SECTION 3: 15 INDUSTRIES -->
-    <div id="sec-industries" class="section">
-      <div class="card">
-        <h2>🏭 Catálogo: 15 Industrias para aplicar la "Fórmula AutoCAD"</h2>
-        <p class="muted" style="margin-bottom:12px;">Filtrá por industria, software o puerta técnica:</p>
-        <input class="search-input" type="text" id="industryFilter" placeholder="Ej: AutoCAD, Excel, InDesign, PDF, QGIS, Word..." oninput="filterIndustries()" />
+    <!-- 03. 15 INDUSTRIES -->
+    <div id="sec-industries" class="panel">
+      <div class="sec-head">
+        <span class="sec-num">03</span>
+        <h2>Catálogo de 15 Industrias — La "Fórmula AutoCAD"</h2>
+      </div>
+      <p class="lead-p">
+        Profesionales que pasan 40–70% de su semana operando software especializado con APIs, scripting embebido o formatos abiertos controlables por Claude sin cambiar de programa.
+      </p>
+
+      <input class="search-input" type="text" id="industryFilter" placeholder="Filtrar por industria, programa o tecnología (ej. AutoCAD, Excel, QGIS, PDF)..." oninput="filterIndustries()" />
+
+      <div class="table-wrap">
         <table id="industryTable">
           <thead>
             <tr>
-              <th>Industria / Rol</th>
+              <th>#</th>
+              <th>Industria / Perfil</th>
               <th>Software actual</th>
-              <th>Qué hace Claude adentro</th>
+              <th>Mini-solución con Claude</th>
               <th>Puerta técnica</th>
             </tr>
           </thead>
           <tbody>
-            <tr><td><strong>1. Ingeniería MEP (HVAC/Eléctrica/Sanitaria/Incendio)</strong></td><td>AutoCAD, Revit, DIALux, Excel</td><td>Calcula cargas/cañerías según normativa, dibuja capas/bloques y saca cómputo métrico.</td><td>AutoCAD/Revit MCP, AutoLISP, <code>ezdxf</code></td></tr>
-            <tr><td><strong>2. Arquitectura &amp; Constructoras</strong></td><td>Revit, AutoCAD, SketchUp, Excel</td><td>Extrae cómputos métricos para licitaciones y audita planos contra código municipal.</td><td>Revit MCP, <code>ifcopenshell</code>, Python</td></tr>
-            <tr><td><strong>3. Carpintería Industrial / Muebles / CNC-Láser</strong></td><td>AutoCAD, Rhino, Fusion 360</td><td>Medidas del cliente → despiece <code>.dxf</code> para CNC + herrajes + presupuesto PDF.</td><td><code>ezdxf</code>, Fusion/Rhino Python API</td></tr>
-            <tr><td><strong>4. Agrimensura, Agro &amp; Inmobiliarias Rurales</strong></td><td>QGIS, Google Earth, Excel</td><td>Cruza padrones con suelos/cursos de agua, calcula hectáreas útiles y exporta láminas.</td><td>QGIS MCP, PyQGIS, <code>geopandas</code>, KML</td></tr>
-            <tr><td><strong>5. Estudios Contables PyME (LATAM/ES)</strong></td><td>Excel, PDFs bancarios, ERP local</td><td>Concilia extractos con prueba matemática exacta y exporta CSV/XML para Memory/Tango/Zeta/Siigo.</td><td>Python local + Excel / ERP schemas</td></tr>
-            <tr><td><strong>6. Despachantes de Aduana / Comex</strong></td><td>Excel, Packing Lists / Invoices / BL</td><td>Detecta discrepancias de peso/valor entre documentos, sugiere NCM y arma planilla aduanera.</td><td>OCR estructurado + validador Python</td></tr>
-            <tr><td><strong>7. Imprentas, Mayoristas &amp; Packaging</strong></td><td>Adobe InDesign, Illustrator, Excel</td><td>Actualiza catálogos de 500 productos o adapta 80 etiquetas manteniendo estilos y sangrados.</td><td>ExtendScript / UXP / <code>.idml</code> (XML)</td></tr>
-            <tr><td><strong>8. Editores de Video &amp; Productoras</strong></td><td>Premiere Pro, DaVinci Resolve</td><td>Ordena crudos, corta silencios y genera <strong>timelines editables</strong> con marcadores y subtítulos.</td><td>DaVinci Python API, <code>FCPXML</code>, <code>.edl</code></td></tr>
-            <tr><td><strong>9. Estudios Jurídicos &amp; Escribanías</strong></td><td>Microsoft Word (<code>.docx</code>), PDFs</td><td>Audita contratos contra playbook dejando <em>Track Changes</em> reales en Word o arma escrituras.</td><td>OOXML / <code>python-docx</code> local</td></tr>
-            <tr><td><strong>10. Compras en Distribuidoras / Farmacias</strong></td><td>Excel, POS/ERP, listas PDF</td><td>Normaliza 15 listas de proveedores, detecta aumentos ocultos y arma órdenes de compra óptimas.</td><td><code>pandas</code> + matching SKUs</td></tr>
-            <tr><td><strong>11. Clínicas Médicas, Odonto &amp; Fisioterapia</strong></td><td>Audios, PDFs estudios, Word/PDF</td><td>Audio de 60s → informe clínico formateado + rutina visual personalizada para paciente.</td><td>Whisper local + <code>python-docx</code>/PDF</td></tr>
-            <tr><td><strong>12. Productores de Eventos &amp; Escenografía</strong></td><td>AutoCAD, Vectorworks, Excel</td><td>Plano del salón + cantidad de invitados → layout reglamentario de mesas/salidas + listado.</td><td>AutoCAD MCP, <code>ezdxf</code>, Excel</td></tr>
-            <tr><td><strong>13. Investigación de Mercado &amp; RR.HH.</strong></td><td>Excel, SPSS/R, PowerPoint</td><td>Limpia 1.500 encuestas, corre cruces y arma un <code>.pptx</code> editable con gráficos nativos.</td><td><code>pandas</code> + <code>python-pptx</code></td></tr>
-            <tr><td><strong>14. Agencias de Turismo a Medida</strong></td><td>Tarifarios PDF, Excel, Google Maps</td><td>Calcula cotización con margen + itinerario PDF + mapa <code>.kml</code> listo para el pasajero.</td><td>Base local + HTML→PDF + <code>.kml</code></td></tr>
-            <tr><td><strong>15. Electrónica / Domótica / CCTV</strong></td><td>KiCad, AutoCAD, Datasheets PDF</td><td>Audita esquemáticos KiCad contra datasheets o calcula cobertura/cableado CCTV sobre plano.</td><td>KiCad texto plano / <code>ezdxf</code></td></tr>
+            <tr><td class="num">01</td><td><strong>Ingeniería MEP (HVAC / Eléctrica / Sanitaria / Incendio)</strong></td><td>AutoCAD, Revit, DIALux, Excel</td><td>Calcula cargas/cañerías según normativa, dibuja capas/bloques y genera cómputo métrico.</td><td>AutoCAD/Revit MCP, AutoLISP, <code>ezdxf</code></td></tr>
+            <tr><td class="num">02</td><td><strong>Arquitectura y Constructoras</strong></td><td>Revit, AutoCAD, SketchUp, Excel</td><td>Extrae cómputos para licitaciones y audita planos contra código municipal.</td><td>Revit MCP, <code>ifcopenshell</code>, Python</td></tr>
+            <tr><td class="num">03</td><td><strong>Carpintería Industrial / Muebles / Corte CNC</strong></td><td>AutoCAD, Rhino, Fusion 360</td><td>Medidas del cliente → despiece <code>.dxf</code> listo para CNC/láser + herrajes + presupuesto.</td><td><code>ezdxf</code>, Fusion/Rhino Python API</td></tr>
+            <tr><td class="num">04</td><td><strong>Agro de Precisión / Agrimensura / Rural</strong></td><td>QGIS, Ag Leader SMS, Google Earth</td><td>PDFs de suelos y mapas de rinde → prescripciones <code>.shp</code> validadas + láminas CONEAT.</td><td>QGIS MCP, PyQGIS, <code>geopandas</code>, KML</td></tr>
+            <tr><td class="num">05</td><td><strong>Estudios Contables PyME (LATAM / España)</strong></td><td>Excel, PDFs bancarios, ERP local</td><td>Conciliación local-first con prueba matemática exacta + CSV para Memory/Zeta/Tango/Siigo.</td><td>Python local + Excel / ERP schemas</td></tr>
+            <tr><td class="num">06</td><td><strong>Despachantes de Aduana / Comex</strong></td><td>Excel, Packing Lists, Invoices, BL</td><td>Detecta discrepancias de peso/valor entre documentos, sugiere NCM y arma planilla.</td><td>OCR estructurado + validador Python</td></tr>
+            <tr><td class="num">07</td><td><strong>Imprentas, Mayoristas y Packaging</strong></td><td>Adobe InDesign, Illustrator, Excel</td><td>Actualiza catálogos de 500 productos o adapta etiquetas manteniendo estilos y sangrados.</td><td>ExtendScript / UXP / <code>.idml</code> (XML)</td></tr>
+            <tr><td class="num">08</td><td><strong>Editores de Video y Productoras</strong></td><td>Premiere Pro, DaVinci Resolve</td><td>Ordena crudos, corta silencios y genera timelines editables con marcadores y subtítulos.</td><td>DaVinci Python API, <code>FCPXML</code>, <code>.edl</code></td></tr>
+            <tr><td class="num">09</td><td><strong>Estudios Jurídicos y Escribanías</strong></td><td>Microsoft Word (<code>.docx</code>), PDFs</td><td>Audita contratos contra playbook dejando <em>Track Changes</em> nativos o arma escrituras.</td><td>OOXML / <code>python-docx</code> local</td></tr>
+            <tr><td class="num">10</td><td><strong>Compras en Distribuidoras y Farmacias</strong></td><td>Excel, POS/ERP, listas PDF</td><td>Normaliza 15 listas de proveedores, detecta subas ocultas y arma órdenes de compra.</td><td><code>pandas</code> + matching SKUs</td></tr>
+            <tr><td class="num">11</td><td><strong>Clínicas Médicas, Odonto y Fisioterapia</strong></td><td>Audios, PDFs estudios, Word/PDF</td><td>Audio de 60s → informe clínico formateado + rutina visual personalizada para paciente.</td><td>Whisper local + <code>python-docx</code>/PDF</td></tr>
+            <tr><td class="num">12</td><td><strong>Productores de Eventos y Escenografía</strong></td><td>AutoCAD, Vectorworks, Excel</td><td>Plano base + invitados → layout reglamentario de mesas/salidas + listado mobiliario.</td><td>AutoCAD MCP, <code>ezdxf</code>, Excel</td></tr>
+            <tr><td class="num">13</td><td><strong>Investigación de Mercado y RR.HH.</strong></td><td>Excel, SPSS/R, PowerPoint</td><td>Limpia 1.500 encuestas, corre cruces y genera un <code>.pptx</code> editable con gráficos nativos.</td><td><code>pandas</code> + <code>python-pptx</code></td></tr>
+            <tr><td class="num">14</td><td><strong>Agencias de Turismo a Medida</strong></td><td>Tarifarios PDF, Excel, Maps</td><td>Calcula cotización con margen + itinerario PDF + mapa <code>.kml</code> listo para el cliente.</td><td>Base local + HTML→PDF + <code>.kml</code></td></tr>
+            <tr><td class="num">15</td><td><strong>Electrónica, Domótica y CCTV</strong></td><td>KiCad, AutoCAD, Datasheets PDF</td><td>Audita esquemáticos KiCad contra datasheets o calcula cobertura/cableado CCTV en plano.</td><td>KiCad texto plano / <code>ezdxf</code></td></tr>
           </tbody>
         </table>
       </div>
     </div>
 
-    <!-- SECTION 4: META ADS & SPYING -->
-    <div id="sec-metaads" class="section">
+    <!-- 04. MARKETING MACHINE -->
+    <div id="sec-metaads" class="panel">
+      <div class="sec-head">
+        <span class="sec-num">04</span>
+        <h2>Marketing Machine (Meta Ads + Claude) y Espionaje de Competidores</h2>
+      </div>
       <div class="grid-2">
-        <div class="card">
-          <h2>📣 La Marketing Machine (Benjamín Cordero)</h2>
+        <div class="box top-accent">
+          <div class="dossier-kicker">SISTEMA DE ADQUISICIÓN</div>
+          <h4>La Marketing Machine (Resumen del Curso)</h4>
           <ul>
-            <li><strong>80/20 Financiero:</strong> CPA máximo = <code>LTV − Costo Variable</code>. Buscar Golden Ratio <code>LTV / CPA &gt; 3x</code>.</li>
-            <li><strong>3 Campañas CBO (nada más):</strong> 🟢 <strong>Laboratorio</strong> (~40%, 1 adset por formato), 🟠 <strong>Scaling</strong> (~40%, ganadores), 🔴 <strong>Remarketing</strong> (~20%, BOFU 90 días).</li>
-            <li><strong>Creativos infinitos:</strong> <em>Lego System</em> (10 hooks + 50 cuerpos + CTAs en 1 grabación), gráficos con <strong>Higgsfield</strong> (~$0.03 c/u), <em>Todo es un anuncio</em> (clips orgánicos + CTA) y <em>Always-on Titles</em> localizados por país.</li>
-            <li><strong>El Juez + Memoria:</strong> cada mañana apaga si gasta &gt;umbral sin compras, escala ganadores (≥2 compras con buen CPA) y <strong>anota aprendizajes en memoria</strong>.</li>
-            <li><strong>TOFU vs. BOFU:</strong> arriba del embudo siempre <strong>Problem Aware</strong>; abajo <strong>Solution Aware</strong> + pruebas.</li>
+            <li><strong>80/20 Financiero:</strong> CPA máximo = <code>LTV − Costo Variable</code>; objetivo Golden Ratio <code>LTV / CPA ≥ 3x</code>.</li>
+            <li><strong>3 Campañas CBO:</strong> Laboratorio (~40%, 1 adset por formato), Scaling (~40%, ganadores), Remarketing (~20%, BOFU 90 días).</li>
+            <li><strong>Volumen creativo:</strong> <em>Lego System</em> (10 hooks + 50 cuerpos + CTAs), gráficos con Higgsfield (~$0.03/u), <em>Todo es un anuncio</em> y <em>Always-on Titles</em> localizados.</li>
+            <li><strong>El Juez + Memoria:</strong> auditoría matutina con regla fija de apagado/ascenso + registro compuesto de aprendizajes vía Claude Code Routines.</li>
+            <li><strong>TOFU vs. BOFU:</strong> tráfico frío siempre <strong>Problem Aware</strong>; remarketing <strong>Solution Aware</strong> + pruebas.</li>
           </ul>
         </div>
-        <div class="card">
-          <h2>🕵️ Espionaje en Meta Ad Library (Lo que sí funciona)</h2>
+        <div class="box top-teal">
+          <div class="dossier-kicker teal">INTELIGENCIA COMPETITIVA</div>
+          <h4>Espionaje en Meta Ad Library (Lo que funciona)</h4>
           <ul>
-            <li><strong>⚠️ No uses la API oficial (<code>ads_archive</code>) para EE.UU./LATAM:</strong> solo devuelve comerciales en UE/UK.</li>
-            <li><strong>Qué sí funciona:</strong> Meta Ad Library web (gratis) + <strong>MCP Playwright local</strong> o <strong>Apify + Vision LLM</strong>.</li>
-            <li><strong>Señales de ganador real:</strong> activo <strong>&gt;30–90 días</strong> (sin etiqueta <em>low impression count</em>) + múltiples variaciones del mismo hook.</li>
-            <li><strong>Truco UE / DSA:</strong> filtrar marcas globales por <strong>España, Francia o UK</strong> desbloquea alcance estimado, edad/género e historial de 1 año incluso de ads apagados.</li>
-            <li><strong>Funnel Teardown obligatorio:</strong> el anuncio es el 30%; mapeá siempre landing, precio, Order Bump, OTO y secuencia de emails.</li>
+            <li><strong>Limitación de API oficial:</strong> <code>ads_archive</code> no devuelve anuncios comerciales fuera de UE/UK.</li>
+            <li><strong>Stack real:</strong> Meta Ad Library web (gratis) + <strong>MCP Playwright local</strong> o <strong>Apify + Vision LLM</strong>.</li>
+            <li><strong>Señales de ganador:</strong> activo <strong>&gt;30–90 días</strong> sin etiqueta <em>low impression count</em> + múltiples variaciones del mismo hook.</li>
+            <li><strong>Truco UE / DSA:</strong> filtrar marcas globales en España/Francia/UK desbloquea alcance estimado, edad/género e historial de 1 año incluso de ads apagados.</li>
+            <li><strong>Funnel Teardown:</strong> mapear siempre landing, checkout, Order Bump, OTO y secuencia de correos.</li>
           </ul>
         </div>
       </div>
     </div>
 
-    <!-- SECTION 5: SKILLS -->
-    <div id="sec-skills" class="section">
+    <!-- 05. SKILLS -->
+    <div id="sec-skills" class="panel">
+      <div class="sec-head">
+        <span class="sec-num">05</span>
+        <h2>Skills Compartidas y Reglas Operativas del Repositorio</h2>
+      </div>
       <div class="grid-2">
-        <div class="card">
-          <span class="badge">skills/pain-hunter/SKILL.md (v2)</span>
-          <h3 style="margin-top:10px;">🔎 Pain Hunter (Visual + Citas + Economía)</h3>
-          <p class="muted" style="margin-bottom:10px;">Protocolo reproducible de 6 pasos para investigar cualquier industria desde afuera:</p>
+        <div class="box top-accent">
+          <div class="dossier-kicker">skills/pain-hunter/SKILL.md · v2</div>
+          <h4>Pain Hunter (Investigador Visual de Industrias)</h4>
           <ul>
-            <li>Dibuja diagramas SVG <strong>Antes vs. Después</strong> y enlaza videos reales de YouTube del flujo.</li>
-            <li>Audita tiendas de plugins viejos + guarda <strong>citas literales y links directos</strong> de Reddit/foros.</li>
+            <li>Explica el flujo diario del trabajador desde afuera (diagramas Antes/Después + videos YouTube).</li>
+            <li>Audita marketplaces de plugins pagos y guarda <strong>citas literales + links directos</strong> de Reddit/foros.</li>
             <li>Cruza demanda en Upwork y Meta Ad Library + estima pricing, costos y SOM.</li>
-            <li>Puntúa 0–25 y genera un <strong>reporte HTML visual</strong> en <code>reportes/</code>.</li>
+            <li>Entrega reporte HTML bajo el sistema <code>theme.css</code> y resumen liviano en <code>notas/</code>.</li>
           </ul>
         </div>
-        <div class="card">
-          <span class="badge blue">skills/youtube-transcribe/SKILL.md</span>
-          <h3 style="margin-top:10px;">🎬 YouTube Transcribe</h3>
-          <p class="muted" style="margin-bottom:10px;">Convierte videos largos/cursos de YouTube en archivos Markdown estructurados:</p>
+        <div class="box top-teal">
+          <div class="dossier-kicker teal">skills/youtube-transcribe/SKILL.md</div>
+          <h4>YouTube Transcribe</h4>
           <ul>
-            <li>Extrae metadata, links de la descripción, capítulos y transcripción con timestamps en <code>transcripts/</code>.</li>
-            <li>Permite extraer capturas de pantalla en timestamps exactos (<code>--frame-at</code> o <code>--frames</code>).</li>
-            <li>Requiere tener <code>yt-transcribe</code> instalado en el PATH local.</li>
+            <li>Convierte videos y cursos de YouTube en Markdown estructurado con capítulos, links y timestamps en <code>transcripts/</code>.</li>
+            <li>Extrae capturas de pantalla en timestamps exactos (<code>--frame-at</code> o <code>--frames</code>).</li>
+            <li>Requiere <code>yt-transcribe</code> disponible en el PATH local.</li>
           </ul>
         </div>
       </div>
-      <div class="card">
-        <h3>📐 Regla del Repo (<code>CLAUDE.md</code> &amp; <code>AGENTS.md</code>)</h3>
-        <p>Los archivos <code>.md</code> en <code>notas/</code> y <code>transcripts/</code> son solo base de conocimiento para los agentes. Todo entregable pensado para lectura humana se genera como <strong>HTML autocontenido y visual</strong> dentro de <code>reportes/</code> y se enlaza acá.</p>
+      <div class="note-box">
+        <strong class="lbl">Estándar editorial fijado en CLAUDE.md y AGENTS.md</strong>
+        Los archivos <code>.md</code> en <code>notas/</code> y <code>transcripts/</code> existen únicamente como base de conocimiento para agentes. Todo entregable para lectura humana se publica en <code>reportes/*.html</code> enlazando <code>theme.css</code> (estética Monograph: sin emojis decorativos, sin cards burbuja, sin fondo dark-navy).
       </div>
     </div>
-  </div>
+  </main>
 
   <script>
     function showSection(id, btn) {
-      document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
-      document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
       document.getElementById('sec-' + id).classList.add('active');
       btn.classList.add('active');
     }

@@ -65,10 +65,10 @@ site:reddit.com/r/<SUBREDDIT> ("alternative to <PLUGIN_CARO>" OR "too expensive"
 
 ## Entregables Obligatorios (Regla del Repo)
 
-1. **Reporte visual autocontenido en HTML (OBLIGATORIO):** Guardar en `reportes/deep-dive-<slug-industria>.html` con:
-   - **Sección visual "Cómo trabaja hoy alguien de este rubro"** (diagrama/mockup SVG Antes vs. Después + links a videos reales de YouTube del flujo).
-   - **Tarjetas de citas reales** con fuente y links clickeables directos (sitios oficiales de plugins, Reddit/foros, YouTube).
-   - **Tabla de plugins/competidores con precios verificados**.
+1. **Reporte visual en HTML con el sistema Monograph (`reportes/theme.css`) (OBLIGATORIO):** Guardar en `reportes/deep-dive-<slug-industria>.html` enlazando `<link rel="stylesheet" href="theme.css" />` (estética Stripe Press / FT: papel `#FFFBF5`, serif editorial + monospace tabular, secciones numeradas `01..06`, esquinas `2px`, **cero emojis decorativos** y cero estética AI oscura). Debe incluir:
+   - **Sección visual "Cómo trabaja hoy alguien de este rubro"** (diagrama/comparativa visual Antes vs. Después + links a videos reales de YouTube del flujo).
+   - **Citas literales** con fuente y links clickeables directos (sitios oficiales de plugins, Reddit/foros, YouTube).
+   - **Tabla de plugins/competidores con precios verificados** (cifras alineadas a la derecha con `class="num"`).
    - **Arquitectura técnica anti-copia + Funnel + Score (0–25) + Mini-economía**.
 2. **Enlazar el nuevo reporte** en `reportes/index.html`.
 3. **Resumen liviano para agentes:** Guardar en `notas/deep-dive-<slug-industria>.md` (solo base de conocimiento interna).
