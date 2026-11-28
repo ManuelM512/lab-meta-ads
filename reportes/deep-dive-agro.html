@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Deep Dive Agro — Agricultura de Precisión, QGIS y Dolores Vivos</title>
+  <style>
+    :root {
+      --bg: #0b0e14; --surface: #131823; --surface-2: #1a2130; --border: #263147;
+      --text: #e6ecf7; --muted: #9aa7bf; --accent: #6ee7b7; --blue: #60a5fa;
+      --warn: #fbbf24; --danger: #f87171; --purple: #c084fc;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg); color: var(--text); line-height: 1.6; padding: 28px 18px 80px;
+    }
+    .container { max-width: 1140px; margin: 0 auto; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 22px; }
+    .back-link {
+      color: var(--blue); text-decoration: none; font-size: 14px; font-weight: 600;
+      padding: 8px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+    }
+    .back-link:hover { border-color: var(--blue); }
+    .badge {
+      display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 700;
+      letter-spacing: .04em; text-transform: uppercase; padding: 5px 10px; border-radius: 999px;
+      background: rgba(110, 231, 183, .12); color: var(--accent); border: 1px solid rgba(110, 231, 183, .3);
+    }
+    .badge.warn { background: rgba(251, 191, 36, .12); color: var(--warn); border-color: rgba(251, 191, 36, .3); }
+    .badge.blue { background: rgba(96, 165, 250, .12); color: var(--blue); border-color: rgba(96, 165, 250, .3); }
+    .hero {
+      background: linear-gradient(135deg, #102019 0%, #0f1624 100%);
+      border: 1px solid rgba(110, 231, 183, .3); border-radius: 18px; padding: 32px; margin-bottom: 24px;
+    }
+    .hero h1 { font-size: clamp(24px, 3.6vw, 36px); line-height: 1.18; margin: 12px 0 10px; }
+    .hero p { color: var(--muted); max-width: 840px; font-size: 15.5px; }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-bottom: 22px; }
+    .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 18px; }
+    .kpi .lbl { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+    .kpi .val { font-size: 24px; font-weight: 800; color: var(--accent); margin: 4px 0; }
+    .kpi .sub { font-size: 12.5px; color: var(--muted); }
+
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 24px; margin-bottom: 18px; }
+    .card h2 { font-size: 20px; margin-bottom: 12px; }
+    .card h3 { font-size: 16px; margin: 14px 0 8px; color: var(--blue); }
+    .card ul { padding-left: 18px; }
+    .card li { margin-bottom: 8px; font-size: 14.5px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 18px; margin-bottom: 18px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 16px; margin-bottom: 18px; }
+    .muted { color: var(--muted); }
+
+    .visual-box { background: #0d121c; border: 1px solid var(--border); border-radius: 14px; padding: 18px; margin: 14px 0; }
+    .visual-title { font-size: 12.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--accent); margin-bottom: 10px; }
+    .visual-box svg { width: 100%; height: auto; display: block; border-radius: 8px; }
+
+    .quote-card {
+      background: var(--surface-2); border-left: 4px solid var(--purple); border-radius: 0 12px 12px 0;
+      padding: 15px 18px; margin: 12px 0;
+    }
+    .quote-text { font-style: italic; font-size: 14.5px; color: #f1f5f9; margin-bottom: 8px; }
+    .quote-meta { font-size: 12.5px; color: var(--muted); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+    .quote-meta a, .ext-link { color: var(--blue); text-decoration: none; font-weight: 600; }
+    .quote-meta a:hover, .ext-link:hover { text-decoration: underline; }
+
+    .links-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+    .link-pill {
+      display: inline-flex; align-items: center; gap: 6px; padding: 8px 13px; border-radius: 10px;
+      background: var(--surface-2); border: 1px solid var(--border); color: var(--text);
+      text-decoration: none; font-size: 13px; font-weight: 600;
+    }
+    .link-pill:hover { border-color: var(--accent); color: var(--accent); }
+    .link-pill.yt { border-color: rgba(248, 113, 113, .4); background: rgba(248, 113, 113, .08); }
+    .link-pill.yt:hover { border-color: var(--danger); color: #fca5a5; }
+
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
+    th, td { text-align: left; padding: 11px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; background: var(--surface-2); }
+    tr:last-child td { border-bottom: none; }
+
+    .callout {
+      background: rgba(110, 231, 183, .08); border-left: 4px solid var(--accent);
+      padding: 14px 16px; border-radius: 0 12px 12px 0; margin: 14px 0; font-size: 14.5px;
+    }
+    .callout.warn { background: rgba(251, 191, 36, .08); border-left-color: var(--warn); }
+    code { background: var(--bg); border: 1px solid var(--border); padding: 1px 6px; border-radius: 6px; font-size: 12.5px; color: #cbd5e1; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="topbar">
+      <a class="back-link" href="index.html">← Volver al Hub del Proyecto</a>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <a class="back-link" href="deep-dive-3-industrias.html">📊 Ver Deep Dive 3 Industrias</a>
+        <a class="back-link" href="economia-pricing-y-proyecciones.html">💰 Ver Pricing, SOM &amp; Proyecciones</a>
+      </div>
+    </div>
+
+    <div class="hero">
+      <span class="badge">🌾 Pain Hunter Deep Dive · Agro &amp; Agricultura de Precisión (Score: 22/25)</span>
+      <h1>El Agro Explicado desde Afuera: Mapas, PDFs de Suelos, QGIS y Software Viejo</h1>
+      <p>
+        En el Cono Sur (Uruguay, Argentina, Brasil) y EE.UU., las cosechadoras generan <strong>terabytes de datos</strong>, pero los ingenieros agrónomos y contratistas quedan atrapados en la <strong>"brecha dato-decisión"</strong>: PDFs de laboratorios de suelo, Excels manuales, shapefiles que cuelgan la pantalla del tractor y software de escritorio con UI de hace 30 años a <strong>$995–$2.995 USD</strong>.
+      </p>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi">
+        <div class="lbl">Software Líder Desktop</div>
+        <div class="val">$995 – $2.995</div>
+        <div class="sub">Ag Leader SMS Basic / Advanced (+$280–$815/año mant.)</div>
+      </div>
+      <div class="kpi">
+        <div class="lbl">Puerta Técnica Gratis</div>
+        <div class="val">QGIS + PyQGIS</div>
+        <div class="sub">Open-source potente pero con curva técnica muy empinada</div>
+      </div>
+      <div class="kpi">
+        <div class="lbl">Cuello de Botella #1</div>
+        <div class="val">PDF → .SHP</div>
+        <div class="sub">Análisis de suelos en PDF + Excel → mapa de prescripción</div>
+      </div>
+      <div class="kpi">
+        <div class="lbl">Contexto Cono Sur</div>
+        <div class="val">&gt;60% Labores</div>
+        <div class="sub">Manejadas por contratistas (múltiples marcas de monitores)</div>
+      </div>
+    </div>
+
+    <!-- EXPLAINER FOR NON-AGRONOMISTS -->
+    <div class="card">
+      <h2>🧠 Paso 1: Entender el negocio del agro en 2 minutos (para alguien de afuera)</h2>
+      <p class="muted" style="margin-bottom:12px;">
+        Un campo (potrero/lote) no es parejo: en una parte la tierra es muy fértil y en otra es pobre o se encharca. Si el productor tira la misma cantidad de semilla y fertilizante en todo el campo, <strong>pierde miles de dólares</strong> (desperdicia insumos donde no rinde y se queda corto donde sí rinde). Por eso existe la <strong>Prescripción Variable (VRA)</strong>: un archivo de mapa (<code>.shp</code> / <code>ISO-XML</code>) que se enchufa en un pendrive o nube a la computadora del tractor para que dosifique distinto en cada metro.
+      </p>
+
+      <!-- VISUAL SVG WORKFLOW -->
+      <div class="visual-box">
+        <div class="visual-title">🖼️ Esquema Visual: El flujo doloroso de un agrónomo hoy vs. con Claude + QGIS/MCP</div>
+        <svg viewBox="0 0 980 310" xmlns="http://www.w3.org/2000/svg">
+          <rect width="980" height="310" rx="10" fill="#0b101b"/>
+          <!-- BEFORE -->
+          <rect x="16" y="16" width="464" height="278" rx="10" fill="#17141f" stroke="#f87171" stroke-opacity="0.45"/>
+          <text x="32" y="42" fill="#fca5a5" font-size="13" font-weight="700">❌ HOY (La "Brecha Dato-Decisión": horas en Excel + errores en cabina)</text>
+
+          <rect x="32" y="58" width="126" height="78" rx="8" fill="#1e293b" stroke="#475569"/>
+          <text x="42" y="79" fill="#fde68a" font-size="11.5" font-weight="700">1. PDFs Suelo</text>
+          <text x="42" y="96" fill="#94a3b8" font-size="10">Lab manda PDF 40p</text>
+          <text x="42" y="111" fill="#94a3b8" font-size="10">pH, Fósforo (P), N</text>
+          <text x="42" y="126" fill="#fca5a5" font-size="10">Transcripción manual</text>
+
+          <text x="165" y="100" fill="#f87171" font-size="16" font-weight="700">→</text>
+
+          <rect x="184" y="58" width="124" height="78" rx="8" fill="#1e293b" stroke="#475569"/>
+          <text x="194" y="79" fill="#93c5fd" font-size="11.5" font-weight="700">2. Excel + GIS</text>
+          <text x="194" y="96" fill="#94a3b8" font-size="10">Cruzar puntos GPS</text>
+          <text x="194" y="111" fill="#94a3b8" font-size="10">Fórmulas dosis</text>
+          <text x="194" y="126" fill="#94a3b8" font-size="10">QGIS complejo o SMS</text>
+
+          <text x="315" y="100" fill="#f87171" font-size="16" font-weight="700">→</text>
+
+          <rect x="334" y="58" width="130" height="78" rx="8" fill="#2a1620" stroke="#f87171" stroke-dasharray="4,3"/>
+          <text x="344" y="79" fill="#fca5a5" font-size="11.5" font-weight="700">3. .SHP al Tractor</text>
+          <text x="344" y="96" fill="#cbd5e1" font-size="10">Columnas &gt;10 chars</text>
+          <text x="344" y="111" fill="#cbd5e1" font-size="10">Falta .prj / .dbf</text>
+          <text x="344" y="126" fill="#fca5a5" font-size="10">💥 Error en monitor</text>
+
+          <!-- Visual mini-map of broken field -->
+          <rect x="32" y="152" width="432" height="104" rx="8" fill="#131926" stroke="#263147"/>
+          <text x="46" y="174" fill="#fbbf24" font-size="12" font-weight="700">Otros 2 dolores grandes en el campo hoy:</text>
+          <text x="46" y="196" fill="#cbd5e1" font-size="11.5">• Software comercial caro (Ag Leader SMS $995–$2.995) con UI de hace 30 años.</text>
+          <text x="46" y="216" fill="#cbd5e1" font-size="11.5">• Lock-in en plataformas cloud (si cancelás FieldView perdés tus datos crudos).</text>
+          <text x="46" y="236" fill="#cbd5e1" font-size="11.5">• En UY/AR: contratistas con John Deere, New Holland y Trimble incompatibles.</text>
+          <text x="32" y="278" fill="#fca5a5" font-size="11.5" font-weight="600">Resultado: Muchos agrónomos abandonan el dato y fertilizan "parejo a ojo"</text>
+
+          <!-- AFTER -->
+          <rect x="498" y="16" width="466" height="278" rx="10" fill="#101d1d" stroke="#6ee7b7" stroke-opacity="0.5"/>
+          <text x="514" y="42" fill="#6ee7b7" font-size="13" font-weight="700">✅ CON CLAUDE + AGRO-MCP (QGIS / GeoPandas / ISO-XML)</text>
+
+          <rect x="514" y="58" width="130" height="82" rx="8" fill="#1e293b" stroke="#60a5fa"/>
+          <text x="524" y="79" fill="#93c5fd" font-size="11.5" font-weight="700">1. Carpeta Lote</text>
+          <text x="524" y="96" fill="#cbd5e1" font-size="10">• PDF Lab Suelos</text>
+          <text x="524" y="111" fill="#cbd5e1" font-size="10">• Mapa rinde / KML</text>
+          <text x="524" y="126" fill="#cbd5e1" font-size="10">• Reglas agrónomo</text>
+
+          <text x="651" y="100" fill="#6ee7b7" font-size="16" font-weight="700">→</text>
+
+          <rect x="670" y="58" width="136" height="82" rx="8" fill="#132a27" stroke="#6ee7b7"/>
+          <text x="680" y="79" fill="#6ee7b7" font-size="11.5" font-weight="700">2. Cerebro MCP</text>
+          <text x="680" y="96" fill="#cbd5e1" font-size="10">Extrae pH/P/N exacto</text>
+          <text x="680" y="111" fill="#cbd5e1" font-size="10">Interpola zonas VRA</text>
+          <text x="680" y="126" fill="#cbd5e1" font-size="10">Valida proyección</text>
+
+          <text x="812" y="100" fill="#6ee7b7" font-size="16" font-weight="700">→</text>
+
+          <rect x="830" y="58" width="118" height="82" rx="8" fill="#1e293b" stroke="#c084fc"/>
+          <text x="840" y="79" fill="#d8b4fe" font-size="11.5" font-weight="700">3. Listo Cabina</text>
+          <text x="840" y="96" fill="#cbd5e1" font-size="10">ZIP .shp validado</text>
+          <text x="840" y="111" fill="#cbd5e1" font-size="10">(JD / Trimble / NH)</text>
+          <text x="840" y="126" fill="#6ee7b7" font-size="10">+ Informe PDF</text>
+
+          <!-- Visual mock of colored VRA field zones -->
+          <rect x="514" y="154" width="434" height="102" rx="8" fill="#0d171c" stroke="#263147"/>
+          <text x="528" y="175" fill="#6ee7b7" font-size="11.5" font-weight="700">Mapa de Prescripción Generado (Ejemplo visual de zonas de potrero):</text>
+          <polygon points="532,188 615,184 625,244 536,244" fill="#15803d" stroke="#86efac" stroke-width="1"/>
+          <text x="546" y="218" fill="#dcfce7" font-size="10" font-weight="700">Zona Alta</text>
+          <text x="546" y="232" fill="#bbf7d0" font-size="9.5">180 kg/ha</text>
+          <polygon points="615,184 712,190 704,244 625,244" fill="#ca8a04" stroke="#fde047" stroke-width="1"/>
+          <text x="636" y="218" fill="#fef9c3" font-size="10" font-weight="700">Zona Media</text>
+          <text x="636" y="232" fill="#fef08a" font-size="9.5">120 kg/ha</text>
+          <polygon points="712,190 788,186 782,244 704,244" fill="#b91c1c" stroke="#fca5a5" stroke-width="1"/>
+          <text x="720" y="218" fill="#fee2e2" font-size="10" font-weight="700">Bajo/Bajo</text>
+          <text x="720" y="232" fill="#fecaca" font-size="9.5">60 kg/ha</text>
+          <text x="802" y="205" fill="#cbd5e1" font-size="10.5">✓ EPSG:4326 OK</text>
+          <text x="802" y="221" fill="#cbd5e1" font-size="10.5">✓ Campos ≤10 ch</text>
+          <text x="802" y="237" fill="#6ee7b7" font-size="10.5">✓ + PDF productor</text>
+
+          <text x="514" y="278" fill="#6ee7b7" font-size="11.5" font-weight="600">Resultado: El agrónomo entrega prescripciones limpias en 10 min sin tocar GIS complejo</text>
+        </svg>
+      </div>
+
+      <h3>🎥 Videos reales para ver cómo se hace hoy en pantalla + Links oficiales</h3>
+      <div class="links-row">
+        <a class="link-pill yt" target="_blank" href="https://www.youtube.com/results?search_query=QGIS+prescripcion+siembra+variable+agricultura+de+precision">▶ YouTube (ES): Prescripción variable en QGIS</a>
+        <a class="link-pill yt" target="_blank" href="https://www.youtube.com/results?search_query=Ag+Leader+SMS+prescription+map+tutorial">▶ YouTube (EN): Ver la UI vieja de Ag Leader SMS</a>
+        <a class="link-pill" target="_blank" href="https://www.agleader.com/products/sms-software/">🔗 Web oficial Ag Leader SMS</a>
+        <a class="link-pill" target="_blank" href="https://plugins.qgis.org/plugins/pat/">🔗 Plugin QGIS PAT (Precision Ag Tools)</a>
+        <a class="link-pill" target="_blank" href="https://www.auravant.com/">🔗 Auravant (fuerte en UY/AR)</a>
+        <a class="link-pill" target="_blank" href="https://sima.ag/">🔗 SIMA GIS (LATAM)</a>
+      </div>
+    </div>
+
+    <!-- REAL QUOTES -->
+    <div class="card">
+      <h2>💬 Paso 2: Citas literales de productores y técnicos (evidencia directa)</h2>
+
+      <div class="quote-card">
+        <div class="quote-text">“I like that I can edit my boundaries in SMS but the UI is about 30 years out of date and just awful. Are there other options with a more modern interface that I can look into?”</div>
+        <div class="quote-meta">
+          <span><strong>Fuente:</strong> r/farming — Hilo: <em>"Alternatives to Ag Leader SMS?"</em></span>
+          <a target="_blank" href="https://www.reddit.com/r/farming/search/?q=Alternatives+to+Ag+Leader+SMS&restrict_sr=1">Ver hilo en Reddit →</a>
+        </div>
+      </div>
+
+      <div class="quote-card">
+        <div class="quote-text">“So I've figured out how to coordinate all my data using PLM Viewer (New Holland), but now how do I create a simple prescription map?”</div>
+        <div class="quote-meta">
+          <span><strong>Fuente:</strong> r/farming — Hilo: <em>"How the heck do I create a prescription map?"</em></span>
+          <a target="_blank" href="https://www.reddit.com/r/farming/search/?q=How+the+heck+do+I+create+a+prescription+map&restrict_sr=1">Ver hilo en Reddit →</a>
+        </div>
+      </div>
+
+      <div class="quote-card">
+        <div class="quote-text">“get a full export out of FieldView first, shapefiles and raw as-applied, not just the PDF reports. do it while the subscription is still live, thats the leverage you lose the day you cancel.”</div>
+        <div class="quote-meta">
+          <span><strong>Fuente:</strong> r/PrecisionAg — Hilo: <em>"Ag Mapping Tools"</em></span>
+          <a target="_blank" href="https://www.reddit.com/r/PrecisionAg/search/?q=Ag+Mapping+Tools+FieldView&restrict_sr=1">Ver hilo en Reddit →</a>
+        </div>
+      </div>
+
+      <div class="quote-card">
+        <div class="quote-text">“And shapefiles are awful, too many limitations (size, fields name limited, data stored in 4 or 5 differents files, etc.)”</div>
+        <div class="quote-meta">
+          <span><strong>Fuente:</strong> r/QGIS — Hilo sobre limitaciones de Shapefiles vs. GeoPackage</span>
+          <a target="_blank" href="https://www.reddit.com/r/QGIS/search/?q=shapefiles+are+awful+limitations&restrict_sr=1">Ver hilo en Reddit →</a>
+        </div>
+      </div>
+    </div>
+
+    <!-- COMPETITORS TABLE -->
+    <div class="card">
+      <h2>🏷️ Paso 3: Mapa de Software y Precios Reales en Agro</h2>
+      <table>
+        <thead>
+          <tr><th>Software / Plataforma</th><th>Precio verificado</th><th>Qué hace bien</th><th>Dolor / Brecha que deja</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong><a class="ext-link" target="_blank" href="https://www.agleader.com/products/sms-software/">Ag Leader SMS Basic / Advanced</a></strong></td>
+            <td><strong>$995</strong> (+$280/año)<br/><strong>$2.995</strong> (+$815/año)</td>
+            <td>Lee casi todos los monitores de maquinaria</td>
+            <td>UI "de hace 30 años", carísimo para asesores chicos o productores medianos</td>
+          </tr>
+          <tr>
+            <td><strong>Climate FieldView (Bayer)</strong></td>
+            <td>Suscripción anual / por hectárea</td>
+            <td>Streaming en cabina y uso simple en iPad</td>
+            <td>Lock-in de datos si cancelás; atado al ecosistema Bayer</td>
+          </tr>
+          <tr>
+            <td><strong>John Deere Operations Center</strong></td>
+            <td>Gratis (monetiza vía hardware)</td>
+            <td>Excelente si toda tu flota es John Deere</td>
+            <td>Exportar datos limpios hacia otras marcas es doloroso</td>
+          </tr>
+          <tr>
+            <td><strong><a class="ext-link" target="_blank" href="https://plugins.qgis.org/plugins/pat/">QGIS + Plugin PAT</a></strong></td>
+            <td>$0 (Open-source)</td>
+            <td>Total libertad técnica, interpolación IDW/Kriging</td>
+            <td>Curva técnica brutal; fácil romper proyecciones o campos del <code>.shp</code></td>
+          </tr>
+          <tr>
+            <td><strong><a class="ext-link" target="_blank" href="https://www.auravant.com/">Auravant</a> / <a class="ext-link" target="_blank" href="https://sima.ag/">SIMA GIS</a> (UY/AR)</strong></td>
+            <td>SaaS por hectárea / planes estudio</td>
+            <td>Muy fuertes en Cono Sur (acuerdos INIA UY)</td>
+            <td>Los laboratorios regionales siguen mandando PDFs sueltos y cada contratista trae formatos distintos</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- 3 CONCRETE MINI-SOLUTIONS -->
+    <div class="card">
+      <h2>🛠️ Paso 4: 3 Mini-Soluciones con Claude que pueden construir en el Agro</h2>
+      <div class="grid-3" style="margin-top:12px;">
+        <div class="card" style="background:var(--surface-2); margin-bottom:0;">
+          <span class="badge">🥇 Opción #1 · Más rápida</span>
+          <h3 style="margin-top:10px;">PDF de Análisis de Suelo → Prescripción Validada</h3>
+          <p class="muted" style="font-size:13.5px; margin-bottom:8px;">
+            El agrónomo sube los PDFs del laboratorio regional + el polígono <code>.kml</code>/<code>.shp</code> del lote + su criterio de fertilización.
+          </p>
+          <ul>
+            <li>Extrae tablas de pH/P/K/MO con chequeo determinista.</li>
+            <li>Genera prescripción <code>.shp</code> / <code>ISO-XML</code> validada (nombres ≤10 chars, proyección correcta) + PDF ejecutivo para el productor.</li>
+            <li><strong>Precio:</strong> $49–$99/mes por asesor/estudio agronómico.</li>
+          </ul>
+        </div>
+        <div class="card" style="background:var(--surface-2); margin-bottom:0;">
+          <span class="badge blue">🥈 Opción #2 · Hiper-local UY/AR</span>
+          <h3 style="margin-top:10px;">Asistente QGIS + Capas Oficiales (CONEAT / MGAP)</h3>
+          <p class="muted" style="font-size:13.5px; margin-bottom:8px;">
+            Un puente MCP sobre QGIS (gratis) que habla lenguaje de agrónomo en español.
+          </p>
+          <ul>
+            <li><em>"Cargá este padrón, cruzalo con grupos CONEAT / suelos, calculá hectáreas útiles y exportá lámina lista para Plan de Uso de Suelos."</em></li>
+            <li>Cero lock-in, corre sobre QGIS pero sin aprender 50 menús técnicos.</li>
+            <li><strong>Moat:</strong> Reglas y capas oficiales locales (UY/AR).</li>
+          </ul>
+        </div>
+        <div class="card" style="background:var(--surface-2); margin-bottom:0;">
+          <span class="badge warn">🥉 Opción #3 · Contratistas</span>
+          <h3 style="margin-top:10px;">Traductor + Informe Post-Cosecha Multi-Marca</h3>
+          <p class="muted" style="font-size:13.5px; margin-bottom:8px;">
+            Para contratistas que trabajan con John Deere, New Holland y Ag Leader en distintos campos.
+          </p>
+          <ul>
+            <li>Toma archivos crudos de monitor de rendimiento, limpia outliers (velocidades 0, bordes), genera mapa limpio y reporte PDF por lote para cobrar/entregar al cliente.</li>
+            <li><strong>Funnel:</strong> Mini-VSL de 2 min mostrando un archivo crudo convirtiéndose en mapa + PDF profesional.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="callout warn" style="margin-top:16px;">
+        <strong>Ojo estratégico en el Agro:</strong> El ciclo comercial del agro es <strong>estacional</strong> (pre-siembra de soja/maíz/trigo = pico de dolor; fuera de campaña baja la urgencia) y los productores/agrónomos valoran muchísimo el <strong>boca a boca y casos locales</strong> (en Uruguay, validar primero con 3 ingenieros agrónomos conocidos antes de meter pauta masiva vale oro).
+      </div>
+    </div>
+  </div>
+</body>
+</html>

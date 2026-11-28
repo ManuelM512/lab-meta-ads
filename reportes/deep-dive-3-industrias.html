@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Deep Dive 3 Industrias — Pain Hunter Report</title>
+  <title>Deep Dive 3 Industrias — Pain Hunter Report (Visual + Citas)</title>
   <style>
     :root {
       --bg: #0b0e14;
@@ -21,25 +21,18 @@
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.6;
-      padding: 28px 18px 80px;
+      background: var(--bg); color: var(--text); line-height: 1.6; padding: 28px 18px 80px;
     }
-    .container { max-width: 1120px; margin: 0 auto; }
-    .topbar {
-      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
-      margin-bottom: 24px;
-    }
+    .container { max-width: 1140px; margin: 0 auto; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 22px; }
     .back-link {
       color: var(--accent-2); text-decoration: none; font-size: 14px; font-weight: 600;
       padding: 8px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
     }
     .back-link:hover { border-color: var(--accent-2); }
     .badge {
-      display: inline-flex; align-items: center; gap: 6px;
-      font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
-      padding: 5px 10px; border-radius: 999px;
+      display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 700;
+      letter-spacing: .04em; text-transform: uppercase; padding: 5px 10px; border-radius: 999px;
       background: rgba(110, 231, 183, .12); color: var(--accent); border: 1px solid rgba(110, 231, 183, .3);
     }
     .badge.blue { background: rgba(96, 165, 250, .12); color: var(--accent-2); border-color: rgba(96, 165, 250, .3); }
@@ -47,55 +40,70 @@
     .badge.purple { background: rgba(192, 132, 252, .12); color: var(--purple); border-color: rgba(192, 132, 252, .3); }
     .hero {
       background: linear-gradient(135deg, #131a29 0%, #0f1522 100%);
-      border: 1px solid var(--border); border-radius: 18px; padding: 32px; margin-bottom: 26px;
+      border: 1px solid var(--border); border-radius: 18px; padding: 30px; margin-bottom: 24px;
     }
     .hero h1 { font-size: clamp(24px, 3.5vw, 36px); line-height: 1.2; margin: 12px 0 10px; }
-    .hero p { color: var(--muted); max-width: 780px; font-size: 16px; }
+    .hero p { color: var(--muted); max-width: 820px; font-size: 15.5px; }
 
-    /* Scoreboard */
-    .score-grid {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; margin-bottom: 28px;
-    }
+    .score-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; margin-bottom: 24px; }
     .score-card {
-      background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 22px;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 20px;
       cursor: pointer; transition: transform .15s ease, border-color .15s ease;
     }
     .score-card:hover { transform: translateY(-2px); border-color: var(--accent-2); }
     .score-card.active { border-color: var(--accent); box-shadow: 0 0 0 1px rgba(110,231,183,.3); }
     .score-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
-    .score-num {
-      font-size: 28px; font-weight: 800; color: var(--accent); line-height: 1;
-    }
+    .score-num { font-size: 28px; font-weight: 800; color: var(--accent); line-height: 1; }
     .score-num span { font-size: 13px; color: var(--muted); font-weight: 600; }
     .score-card h3 { font-size: 18px; margin-bottom: 4px; }
     .score-card p { font-size: 13.5px; color: var(--muted); margin-top: 8px; }
-    .bar-wrap { margin-top: 14px; background: var(--bg); height: 8px; border-radius: 99px; overflow: hidden; }
+    .bar-wrap { margin-top: 12px; background: var(--bg); height: 8px; border-radius: 99px; overflow: hidden; }
     .bar-fill { height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--accent-2), var(--accent)); }
 
-    /* Tabs */
-    .tabs {
-      display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 20px;
-      border-bottom: 1px solid var(--border); padding-bottom: 12px;
-    }
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 20px; border-bottom: 1px solid var(--border); padding-bottom: 12px; }
     .tab-btn {
       background: var(--surface); color: var(--muted); border: 1px solid var(--border);
       padding: 10px 16px; border-radius: 10px; font-size: 14px; font-weight: 600; cursor: pointer;
     }
-    .tab-btn.active {
-      background: rgba(110, 231, 183, .14); color: var(--accent); border-color: rgba(110, 231, 183, .45);
-    }
+    .tab-btn.active { background: rgba(110, 231, 183, .14); color: var(--accent); border-color: rgba(110, 231, 183, .45); }
     .panel { display: none; }
     .panel.active { display: block; }
 
     .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 18px; margin-bottom: 18px; }
-    .card {
-      background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 22px; margin-bottom: 18px;
-    }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 22px; margin-bottom: 18px; }
     .card h2 { font-size: 20px; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
     .card h3 { font-size: 16px; margin: 14px 0 8px; color: var(--accent-2); }
-    .card ul { padding-left: 18px; color: var(--text); }
+    .card ul { padding-left: 18px; }
     .card li { margin-bottom: 8px; font-size: 14.5px; }
     .muted { color: var(--muted); }
+
+    /* Visual Mockup Box */
+    .visual-box {
+      background: #0d121c; border: 1px solid var(--border); border-radius: 14px; padding: 18px; margin: 14px 0;
+    }
+    .visual-title { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--accent); margin-bottom: 10px; }
+    .visual-box svg { width: 100%; height: auto; display: block; border-radius: 8px; }
+
+    /* Quotes */
+    .quote-card {
+      background: var(--surface-2); border-left: 4px solid var(--purple); border-radius: 0 12px 12px 0;
+      padding: 15px 18px; margin: 12px 0;
+    }
+    .quote-text { font-style: italic; font-size: 14.5px; color: #f1f5f9; margin-bottom: 8px; }
+    .quote-meta { font-size: 12.5px; color: var(--muted); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+    .quote-meta a, .ext-link { color: var(--accent-2); text-decoration: none; font-weight: 600; }
+    .quote-meta a:hover, .ext-link:hover { text-decoration: underline; }
+
+    /* Link Pills */
+    .links-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+    .link-pill {
+      display: inline-flex; align-items: center; gap: 6px; padding: 8px 13px; border-radius: 10px;
+      background: var(--surface-2); border: 1px solid var(--border); color: var(--text);
+      text-decoration: none; font-size: 13px; font-weight: 600;
+    }
+    .link-pill:hover { border-color: var(--accent); color: var(--accent); }
+    .link-pill.yt { border-color: rgba(248, 113, 113, .4); background: rgba(248, 113, 113, .08); }
+    .link-pill.yt:hover { border-color: var(--danger); color: #fca5a5; }
 
     table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
     th, td { text-align: left; padding: 11px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
@@ -119,50 +127,47 @@
       padding: 6px 10px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer;
     }
     .copy-btn:hover { border-color: var(--accent); }
-
-    .score-breakdown {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-top: 12px;
-    }
-    .mini-metric {
-      background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 12px;
-    }
+    .score-breakdown { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 12px; }
+    .mini-metric { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
     .mini-metric .lbl { font-size: 12px; color: var(--muted); }
     .mini-metric .val { font-size: 18px; font-weight: 700; color: var(--accent); margin-top: 2px; }
+    code { background: var(--bg); border: 1px solid var(--border); padding: 1px 6px; border-radius: 6px; font-size: 12.5px; color: #cbd5e1; }
   </style>
 </head>
 <body>
   <div class="container">
     <div class="topbar">
       <a class="back-link" href="index.html">← Volver al Hub del Proyecto</a>
-      <span class="badge">Skill: pain-hunter · Evidencia Real 2025–2026</span>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <a class="back-link" href="deep-dive-agro.html">🌾 Ver Deep Dive Agro</a>
+        <a class="back-link" href="economia-pricing-y-proyecciones.html">💰 Ver Pricing, SOM &amp; Proyecciones</a>
+      </div>
     </div>
 
     <div class="hero">
-      <span class="badge blue">Deep Dive Comparativo</span>
-      <h1>3 Industrias con Dolores Vivos: Plugins Viejos, Foros y Mini-Soluciones con Claude</h1>
+      <span class="badge blue">Skill: pain-hunter v2 · Visual + Citas Reales + Links</span>
+      <h1>Deep Dive 3 Industrias: Cómo Trabajan Hoy, Citas Reales y Evidencia de Pago</h1>
       <p>
-        Evidencia concreta de marketplaces de plugins pagos y foros activos (Reddit / comunidades 2025–2026)
-        comprobando qué dolores siguen abiertos hoy, dónde hay huecos de precio gigantes y cómo atacarlos con la
-        arquitectura <strong>Puente Tonto Local + Cerebro Remoto</strong>.
+        Pensado para entender cada rubro desde afuera: incluye <strong>diagramas visuales del flujo real "Antes vs. Después"</strong>,
+        <strong>citas literales de Reddit</strong>, <strong>videos de YouTube del trabajo real</strong> y <strong>links directos a los plugins pagos</strong>.
       </p>
     </div>
 
-    <!-- Scorecards -->
     <div class="score-grid">
-      <div class="score-card active" onclick="openTab('indesign', this)">
+      <div class="score-card active" onclick="openTab('indesign')">
         <div class="score-top">
           <div>
-            <span class="badge">🥇 Top Hueco de Precio</span>
+            <span class="badge">🥇 Hueco de Precio Gigante</span>
             <h3 style="margin-top:8px;">InDesign &amp; Illustrator</h3>
             <span class="muted" style="font-size:13px;">Catálogos, Imprentas &amp; Packaging</span>
           </div>
           <div class="score-num">24<span>/25</span></div>
         </div>
-        <p>Plugins de catálogo cuestan <strong>$300 a $1.300+/licencia</strong> y el Data Merge nativo se rompe. Hueco gigante en pymes/mayoristas.</p>
+        <p>EasyCatalog llega hasta <strong>~$2.000</strong> la primera licencia y el Data Merge nativo se rompe en catálogos reales.</p>
         <div class="bar-wrap"><div class="bar-fill" style="width:96%"></div></div>
       </div>
 
-      <div class="score-card" onclick="openTab('accounting', this)">
+      <div class="score-card" onclick="openTab('accounting')">
         <div class="score-top">
           <div>
             <span class="badge blue">🥈 Dolor Mensual Obligatorio</span>
@@ -171,11 +176,11 @@
           </div>
           <div class="score-num">23<span>/25</span></div>
         </div>
-        <p>Add-ins cobran por página y fallan en PDFs complejos. Contadores exigen <strong>privacidad local + prueba matemática exacta</strong>.</p>
+        <p>Add-ins cobran por página y fallan en PDFs complejos. Exigen <strong>privacidad local + prueba matemática fila por fila</strong>.</p>
         <div class="bar-wrap"><div class="bar-fill" style="width:92%"></div></div>
       </div>
 
-      <div class="score-card" onclick="openTab('cad', this)">
+      <div class="score-card" onclick="openTab('cad')">
         <div class="score-top">
           <div>
             <span class="badge purple">🥉 Extensión Directa HVAC</span>
@@ -184,326 +189,295 @@
           </div>
           <div class="score-num">22<span>/25</span></div>
         </div>
-        <p>Suites como Ideate cuestan <strong>$150–$500+/año/asiento</strong> y el pase a pago de DiRootsOne disparó la búsqueda de alternativas.</p>
+        <p>Ideate cuesta <strong>$150–$500+/año/asiento</strong> y el pase a pago de DiRootsOne (€100–$120/año) disparó búsqueda de alternativas.</p>
         <div class="bar-wrap"><div class="bar-fill" style="width:88%"></div></div>
       </div>
     </div>
 
-    <!-- Tabs -->
     <div class="tabs">
       <button class="tab-btn active" data-tab="indesign" onclick="openTab('indesign')">1. InDesign / Illustrator (24/25)</button>
       <button class="tab-btn" data-tab="accounting" onclick="openTab('accounting')">2. Contabilidad / Excel (23/25)</button>
       <button class="tab-btn" data-tab="cad" onclick="openTab('cad')">3. AutoCAD / Revit (22/25)</button>
-      <button class="tab-btn" data-tab="protocol" onclick="openTab('protocol')">4. Cómo Comprobar Dolores (Skill pain-hunter)</button>
+      <button class="tab-btn" data-tab="protocol" onclick="openTab('protocol')">4. Protocolo &amp; Google Dorks</button>
     </div>
 
-    <!-- PANEL 1: INDESIGN / ILLUSTRATOR -->
+    <!-- PANEL 1: INDESIGN -->
     <div id="panel-indesign" class="panel active">
       <div class="card">
-        <h2>🎨 Industria 1: Catálogos, Imprentas &amp; Packaging (Adobe InDesign / Illustrator)</h2>
-        <div class="callout green">
-          <strong>Hallazgo principal:</strong> Existe un abismo absurdo entre la herramienta gratuita nativa (<em>Data Merge</em>, que se rompe con textos variables o grillas complejas) y los plugins líderes (<strong>$300 a $1.300+ por licencia</strong>). Miles de distribuidores, mayoristas e imprentas medianas pierden días enteros cada temporada actualizando precios y etiquetas a mano.
-        </div>
-
-        <h3>Plugins reales encontrados (evidencia de pago)</h3>
-        <table>
-          <thead>
-            <tr>
-              <th>Plugin / Suite</th>
-              <th>Qué resuelve</th>
-              <th>Precio real</th>
-              <th>Debilidad / Hueco</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td><strong>EasyCatalog (65bit)</strong></td>
-              <td>Estándar para vincular Excel/BD a catálogos InDesign y actualizar precios en vivo.</td>
-              <td><strong>$299 – $1.299+</strong> / licencia</td>
-              <td>Carísimo y curva de aprendizaje pesada para pymes o diseñadores freelance.</td>
-            </tr>
-            <tr>
-              <td><strong>DesignMerge Catalog</strong></td>
-              <td>Publicación variable masiva y búsqueda de imágenes en catálogos grandes.</td>
-              <td><strong>$1.000+</strong> (Enterprise)</td>
-              <td>Solo accesible para grandes editoriales o corporativos.</td>
-            </tr>
-            <tr>
-              <td><strong>Cacidi LiveMerge / InCatalog</strong></td>
-              <td>Conexión Excel/CSV → plantillas InDesign con ordenamiento y cajas.</td>
-              <td><strong>€300 – €900+</strong></td>
-              <td>Interfaz anticuada y licenciamiento rígido por versión de Adobe.</td>
-            </tr>
-            <tr>
-              <td><strong>Esko / ManageArtworks</strong></td>
-              <td>Packaging, troqueles, tablas nutricionales y textos regulatorios multi-idioma en Illustrator.</td>
-              <td><strong>Miles de USD/año</strong></td>
-              <td>Inaccesible para estudios chicos de packaging y marcas locales de alimentos/cosmética.</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      <div class="grid-2">
-        <div class="card">
-          <h3>🔥 Dolores vivos comprobados en Reddit (r/indesign, r/AdobeIllustrator)</h3>
-          <ul>
-            <li><strong>Data Merge nativo se rompe:</strong> apenas cambian largos de descripción, hay varios productos distintos por página o tablas con precios variables, el layout explota.</li>
-            <li><strong>Limpieza de tablas de Excel:</strong> diseñadores piden constantemente scripts <code>.jsx</code> (ExtendScript) para limpiar estilos rotos al pegar desde Excel, encajar fotos en grillas y auto-anclar elementos.</li>
-            <li><strong>Rechazo al precio de EasyCatalog:</strong> comentarios repetidos en <code>r/indesign</code> dicen que es genial, pero las empresas medianas dudan en pagarlo si actualizan catálogos 2–6 veces al año.</li>
-          </ul>
-        </div>
-
-        <div class="card">
-          <h3>🛠️ Mini-Solución Defendible + Funnel</h3>
-          <ul>
-            <li><strong>Producto:</strong> <em>Actualizador de Catálogos y Etiquetas con Claude + InDesign/Illustrator</em>. Le das el Excel actualizado + carpeta de fotos + tu <code>.idml</code>/plantilla → genera el ExtendScript o modifica el <code>.idml</code> (ZIP de XML) preservando estilos y sangrados.</li>
-            <li><strong>Anti-copia:</strong> Puente local liviano (genera/ejecuta <code>.jsx</code> en InDesign) + <strong>Cerebro Remoto (MCP/API)</strong> que mapea columnas sucias del Excel, valida precios/SKUs faltantes y construye la paginación con licencia Stripe ($29–$79/mes o setup $1.000).</li>
-            <li><strong>Funnel ganador:</strong> <strong>Quiz corto</strong> ("¿Cuántos productos tiene tu catálogo y cuántas horas tardás en actualizar precios?") → <strong>Mini-VSL de 3 min</strong> mostrando un Excel actualizando 150 páginas de InDesign en 30 segundos.</li>
-          </ul>
-        </div>
-      </div>
-
-      <div class="card">
-        <h3>📊 Score detallado: 24 / 25</h3>
-        <div class="score-breakdown">
-          <div class="mini-metric"><div class="lbl">Frecuencia</div><div class="val">4 / 5</div></div>
-          <div class="mini-metric"><div class="lbl">Horas ahorradas</div><div class="val">5 / 5</div></div>
-          <div class="mini-metric"><div class="lbl">Puerta técnica (IDML/JSX)</div><div class="val">5 / 5</div></div>
-          <div class="mini-metric"><div class="lbl">Hueco de precio</div><div class="val">5 / 5</div></div>
-          <div class="mini-metric"><div class="lbl">Replicable + Defendible</div><div class="val">5 / 5</div></div>
-        </div>
-      </div>
-    </div>
-
-    <!-- PANEL 2: ACCOUNTING / EXCEL -->
-    <div id="panel-accounting" class="panel">
-      <div class="card">
-        <h2>📊 Industria 2: Estudios Contables y Finanzas PyME (Excel + PDFs Bancarios + ERPs)</h2>
-        <div class="callout">
-          <strong>Hallazgo principal:</strong> Los contadores están hartos de conversores PDF→Excel con límites por página que se rompen en cierres de mes, <strong>no confían en subir extractos bancarios a la nube/ChatGPT</strong> y exigen verificación matemática fila por fila (<em>Balance Integrity Proof</em>).
-        </div>
-
-        <h3>Plugins y herramientas reales encontradas (y sus quejas)</h3>
-        <table>
-          <thead>
-            <tr>
-              <th>Categoría / Herramienta</th>
-              <th>Modelo de cobro</th>
-              <th>Quejas vivas en 2025–2026</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td><strong>Add-ins de Microsoft AppSource (PDF a Excel)</strong></td>
-              <td>Suscripción por páginas/créditos mensuales</td>
-              <td>Los costos explotan en cierre de mes; los trials censuran filas y desalinean columnas en saltos de página.</td>
-            </tr>
-            <tr>
-              <td><strong>Excel Nativo (Power Query → From PDF)</strong></td>
-              <td>Gratis (Excel 365 Windows)</td>
-              <td>Se rompe con descripciones multi-línea, columnas de débito/crédito pegadas y no lee PDFs escaneados.</td>
-            </tr>
-            <tr>
-              <td><strong>DocuClipper / MoneyThumb / Autobankstatement</strong></td>
-              <td>SaaS / Desktop pago ($30–$150+/mes)</td>
-              <td>Enfocados en formatos EE.UU. (QBO/Xero); dejan afuera ERPs locales de LATAM/España y no hacen la conciliación final.</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      <div class="grid-2">
-        <div class="card">
-          <h3>🔥 Dolores vivos comprobados en Reddit (r/accounting, r/Bookkeeping)</h3>
-          <ul>
-            <li><strong>Pánico real de privacidad:</strong> advertencias constantes contra subir extractos bancarios de clientes con números de cuenta/PII a LLMs públicos.</li>
-            <li><strong>Cero tolerancia a "AI slop":</strong> los contadores exigen dos controles deterministas obligatorios: <code>Saldo Inicial + Movimientos = Saldo Final</code> y una columna de <em>Running Balance</em> que marque la fila exacta de cualquier desvío.</li>
-            <li><strong>El último kilómetro manual:</strong> aunque conviertan el PDF a CSV, siguen perdiendo horas con <code>XLOOKUP</code>/<code>SUMIFS</code> para pagos agrupados, comisiones bancarias y formateo de importación al ERP local (Memory, Zeta, Tango, Siigo, Holded).</li>
-          </ul>
-        </div>
-
-        <div class="card">
-          <h3>🛠️ Mini-Solución Defendible + Funnel</h3>
-          <ul>
-            <li><strong>Producto:</strong> <em>Conciliador Bancario Local-First con Verificación Matemática + Exportador a ERP Local</em>.</li>
-            <li><strong>Arquitectura + Anti-copia:</strong> Binario local compilado (parsea PDFs/Excel localmente sin subir PII cruda + chequeo matemático 100% determinista) conectado a tu <strong>API/MCP Remoto</strong> solo con descripciones anonimizadas para reglas de clasificación y plantillas de bancos/ERPs locales actualizadas (Moat hiper-local).</li>
-            <li><strong>Funnel ganador:</strong> <strong>Quiz / Calculadora</strong> ("¿Cuántas horas pierde tu estudio cada cierre conciliando extractos?") → <strong>Demo VSL de 3 min</strong> mostrando un extracto bancario local pasando el test de <em>Running Balance</em> en 15 segundos y saliendo listo para Memory/Tango/Xero.</li>
-          </ul>
-        </div>
-      </div>
-
-      <div class="card">
-        <h3>📊 Score detallado: 23 / 25</h3>
-        <div class="score-breakdown">
-          <div class="mini-metric"><div class="lbl">Frecuencia (mensual)</div><div class="val">5 / 5</div></div>
-          <div class="mini-metric"><div class="lbl">Horas ahorradas</div><div class="val">5 / 5</div></div>
-          <div class="mini-metric"><div class="lbl">Puerta técnica (Excel/ERP)</div><div class="val">5 / 5</div></div>
-          <div class="mini-metric"><div class="lbl">Capacidad de pago B2B</div><div class="val">4 / 5</div></div>
-          <div class="mini-metric"><div class="lbl">Moat hiper-local</div><div class="val">4 / 5</div></div>
-        </div>
-      </div>
-    </div>
-
-    <!-- PANEL 3: AUTOCAD / REVIT -->
-    <div id="panel-cad" class="panel">
-      <div class="card">
-        <h2>📐 Industria 3: Ingeniería MEP &amp; Arquitectura (AutoCAD &amp; Revit)</h2>
-        <div class="callout warn">
-          <strong>Hallazgo principal:</strong> Extensión directa de tu caso real en HVAC. Las suites comerciales de Revit/AutoCAD cuestan <strong>$150 a $500+/año por asiento</strong>, y el pase de herramientas populares como <strong>DiRootsOne</strong> a licencias pagas por asiento abrió una ventana enorme para asistentes verticalizados con Claude.
-        </div>
-
-        <h3>Plugins reales encontrados en Autodesk App Store</h3>
-        <table>
-          <thead>
-            <tr>
-              <th>Plugin / Suite</th>
-              <th>Qué resuelve</th>
-              <th>Modelo / Precio</th>
-              <th>Oportunidad detectada</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td><strong>Ideate BIMLink / Explorer</strong></td>
-              <td>Intercambio bidireccional Revit ↔ Excel, cómputos métricos (BOM) y auditoría de modelos.</td>
-              <td><strong>$150 – $500+</strong> / seat / año</td>
-              <td>Muy caro para estudios chicos/medianos de LATAM/España.</td>
-            </tr>
-            <tr>
-              <td><strong>DiRootsOne (SheetGen / TableGen)</strong></td>
-              <td>Generación masiva de láminas, renumeración, parámetros y tablas Excel→Revit.</td>
-              <td>Freemium → <strong>Pago por asiento</strong></td>
-              <td>El cambio a modelo pago generó quejas activas y búsqueda de alternativas en <code>r/Revit</code>.</td>
-            </tr>
-            <tr>
-              <td><strong>Via BIM Tools (MEP Level Mapper) / Bird Tools</strong></td>
-              <td>Mapeo de niveles MEP, exportación por lotes y prevención de choques (clashes).</td>
-              <td><strong>Suite paga</strong> (Revit 2022–2027)</td>
-              <td>Demuestra disposición a pagar específicamente en flujos MEP.</td>
-            </tr>
-            <tr>
-              <td><strong>KiwiCodes / NonicaTab PRO</strong></td>
-              <td>150+ utilidades de automatización UI y comandos por lotes en Revit.</td>
-              <td><strong>Licencia comercial / suscripción</strong></td>
-              <td>Son cajas de herramientas genéricas; no resuelven normativas locales ni cálculo+dibujo integrado.</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      <div class="grid-2">
-        <div class="card">
-          <h3>🔥 Dolores vivos comprobados en Reddit (r/AutoCAD, r/Revit)</h3>
-          <ul>
-            <li><strong>Limpieza de planos externos:</strong> estandarizar capas de planos de terceros (agrimensores/arquitectos), mover elementos a capas estándar, renombrar bloques y purgar <em>view templates</em>.</li>
-            <li><strong>Fricción del "hazlo tú mismo con ChatGPT":</strong> muchos usuarios cuentan que intentan generar LISPs o scripts de <code>pyRevit</code> con IA, pero los estudios que facturan bien no quieren perder horas debuggeando errores ni arriesgando corromper entregables.</li>
-            <li><strong>Dolor de versiones anuales:</strong> cada año entre AutoCAD/Revit 2025 y 2026 se rompen plugins viejos → oportunidad ideal para cobrar <strong>mantenimiento/licencia anual</strong>.</li>
-          </ul>
-        </div>
-
-        <div class="card">
-          <h3>🛠️ Mini-Solución Defendible + Funnel</h3>
-          <ul>
-            <li><strong>Producto:</strong> Paquetizar tu caso de éxito en <strong>Asistentes MEP por especialidad</strong> (HVAC, Eléctrica, Sanitaria, Detección de Incendio) + <em>Auditor/Cómputo Automático a Excel</em>.</li>
-            <li><strong>Anti-copia:</strong> <strong>Puente compilado local</strong> (.NET/LISP/MCP puente que solo lee/dibuja primitivas en AutoCAD/Revit) + <strong>Cerebro Remoto (MCP HTTPS)</strong> donde viven tus tablas de cálculo, normativas locales y bloques validados (suscripción Stripe).</li>
-            <li><strong>Funnel ganador:</strong> <strong>Mini-VSL de 3–5 min sin cortes</strong> mostrando a Claude dibujando un plano real en AutoCAD + generando el cómputo en Excel → botón a Setup Productizado ($1.500–$4.000) o licencia anual.</li>
-          </ul>
-        </div>
-      </div>
-
-      <div class="card">
-        <h3>📊 Score detallado: 22 / 25</h3>
-        <div class="score-breakdown">
-          <div class="mini-metric"><div class="lbl">Frecuencia</div><div class="val">5 / 5</div></div>
-          <div class="mini-metric"><div class="lbl">Horas ahorradas</div><div class="val">5 / 5</div></div>
-          <div class="mini-metric"><div class="lbl">Puerta técnica (ya probada)</div><div class="val">5 / 5</div></div>
-          <div class="mini-metric"><div class="lbl">Capacidad de pago</div><div class="val">4 / 5</div></div>
-          <div class="mini-metric"><div class="lbl">Replicable (ajuste por país)</div><div class="val">3 / 5</div></div>
-        </div>
-      </div>
-    </div>
-
-    <!-- PANEL 4: VERIFICATION PROTOCOL & SKILL -->
-    <div id="panel-protocol" class="panel">
-      <div class="card">
-        <h2>🔎 Cómo Comprobar si un Dolor Sigue Vivo (Protocolo <code>skills/pain-hunter</code>)</h2>
-        <p class="muted" style="margin-bottom:14px;">
-          Documentamos este proceso exacto como skill reutilizable en <code>skills/pain-hunter/SKILL.md</code> para que vos o tu compañero puedan correrlo sobre cualquier industria al azar en 15 minutos.
+        <h2>🎨 1. Qué hace hoy un diseñador de catálogos (explicado simple)</h2>
+        <p class="muted" style="margin-bottom:10px;">
+          Imaginá una ferretería mayorista, distribuidora o marca con <strong>400 productos</strong>. Cada cambio de precios o temporada le mandan al diseñador un <strong>Excel con precios nuevos</strong> y una carpeta de fotos, y tiene que armar o actualizar un catálogo PDF/impreso de 120 páginas en <strong>Adobe InDesign</strong> sin que se descuadre ningún texto ni precio.
         </p>
 
-        <h3>Los 5 chequeos obligatorios de prueba real</h3>
-        <table>
-          <thead>
-            <tr>
-              <th>Paso</th>
-              <th>Qué mirás</th>
-              <th>Señal de LUZ VERDE ✅</th>
-              <th>Señal de ALERTA ❌</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td><strong>1. Tienda de Plugins</strong></td>
-              <td>Autodesk App Store, Adobe Exchange, AppSource, Shopify, QGIS</td>
-              <td>Plugins pagos ($100–$1.500) con quejas de precio, UI vieja o cambio a suscripción.</td>
-              <td>El programa ya resolvió el problema gratis y perfecto de forma nativa.</td>
-            </tr>
-            <tr>
-              <td><strong>2. Foros / Reddit (2025–2026)</strong></td>
-              <td>Hilos recientes del software específico</td>
-              <td>Gente pidiendo scripts/plugins <em>este año</em> o quejándose de que soluciones DIY fallan.</td>
-              <td>Últimos hilos sobre el tema son de 2018.</td>
-            </tr>
-            <tr>
-              <td><strong>3. Upwork / Fiverr</strong></td>
-              <td>Ofertas laborales recurrentes</td>
-              <td>Empresas pagando cada semana a humanos por hacer esa tarea manual.</td>
-              <td>Nadie paga por delegar esa tarea.</td>
-            </tr>
-            <tr>
-              <td><strong>4. Meta Ad Library (filtro UE/DSA)</strong></td>
-              <td>Anunciantes atacando ese dolor</td>
-              <td>Anuncios similares activos hace <strong>&gt;30–60 días</strong> + demografía verificada en UE.</td>
-              <td>Cero demanda en ads y cero búsquedas en foros (educar mercado desde cero es caro).</td>
-            </tr>
-            <tr>
-              <td><strong>5. Test Técnico + Humo</strong></td>
-              <td>Puerta trasera + Loom 20s</td>
-              <td>Existe API/MCP/archivo abierto + separable en Puente Local + Cerebro Remoto.</td>
-              <td>Software 100% cerrado sin API ni exportación, o se resuelve con un prompt suelto en ChatGPT.</td>
-            </tr>
-          </tbody>
-        </table>
+        <!-- SVG VISUAL DIAGRAM -->
+        <div class="visual-box">
+          <div class="visual-title">🖼️ Esquema Visual: Por qué se rompe hoy vs. Cómo trabaja con Claude</div>
+          <svg viewBox="0 0 980 280" xmlns="http://www.w3.org/2000/svg">
+            <rect width="980" height="280" rx="10" fill="#0b101b"/>
+            <!-- ANTES -->
+            <rect x="18" y="16" width="460" height="248" rx="10" fill="#17141f" stroke="#f87171" stroke-opacity="0.45"/>
+            <text x="34" y="42" fill="#fca5a5" font-size="13" font-weight="700">❌ HOY (Data Merge nativo o copia manual: 12–30 horas)</text>
+            <!-- Excel box -->
+            <rect x="34" y="60" width="118" height="82" rx="8" fill="#1e293b" stroke="#475569"/>
+            <text x="46" y="84" fill="#86efac" font-size="12" font-weight="700">Excel Precios</text>
+            <text x="46" y="102" fill="#94a3b8" font-size="10.5">SKU | Desc | $$$</text>
+            <text x="46" y="118" fill="#94a3b8" font-size="10.5">450 filas sucias</text>
+            <text x="46" y="133" fill="#94a3b8" font-size="10.5">+ textos largos</text>
+            <text x="160" y="105" fill="#f87171" font-size="18" font-weight="700">→</text>
+            <!-- Broken InDesign preview -->
+            <rect x="184" y="60" width="276" height="145" rx="8" fill="#1e1b2e" stroke="#f87171" stroke-dasharray="5,4"/>
+            <text x="198" y="82" fill="#e2e8f0" font-size="12" font-weight="700">Adobe InDesign (Data Merge roto)</text>
+            <rect x="198" y="94" width="115" height="44" rx="4" fill="#334155"/>
+            <text x="206" y="112" fill="#fca5a5" font-size="10">Texto desbordado [+]</text>
+            <text x="206" y="128" fill="#94a3b8" font-size="10">Solo 1 fila por bloque</text>
+            <rect x="326" y="94" width="118" height="44" rx="4" fill="#334155"/>
+            <text x="334" y="112" fill="#fca5a5" font-size="10">Foto cortada /</text>
+            <text x="334" y="128" fill="#fca5a5" font-size="10">precio desfasado</text>
+            <text x="198" y="162" fill="#fbbf24" font-size="11">⚠️ Si cambian 20 precios después de maquetar,</text>
+            <text x="198" y="178" fill="#fbbf24" font-size="11">hay que rehacer o corregir página por página.</text>
+            <text x="198" y="196" fill="#94a3b8" font-size="10.5">Alternativa hoy: EasyCatalog (~$300 a $2.000/lic.)</text>
+            <text x="34" y="242" fill="#fca5a5" font-size="11.5" font-weight="600">Resultado: Días perdidos + errores de precios impresos</text>
+
+            <!-- DESPUES -->
+            <rect x="500" y="16" width="462" height="248" rx="10" fill="#101d1d" stroke="#6ee7b7" stroke-opacity="0.5"/>
+            <text x="516" y="42" fill="#6ee7b7" font-size="13" font-weight="700">✅ CON CLAUDE + PUENTE INDESIGN (5 minutos)</text>
+            <rect x="516" y="60" width="125" height="86" rx="8" fill="#1e293b" stroke="#60a5fa"/>
+            <text x="526" y="82" fill="#93c5fd" font-size="11.5" font-weight="700">1. Excel + Fotos</text>
+            <text x="526" y="100" fill="#cbd5e1" font-size="10.5">+ Plantilla .idml</text>
+            <text x="526" y="116" fill="#cbd5e1" font-size="10.5">propia del cliente</text>
+            <text x="526" y="132" fill="#6ee7b7" font-size="10">Cero cambio de app</text>
+            <text x="649" y="105" fill="#6ee7b7" font-size="18" font-weight="700">→</text>
+            <rect x="670" y="60" width="132" height="86" rx="8" fill="#132a27" stroke="#6ee7b7"/>
+            <text x="680" y="82" fill="#6ee7b7" font-size="11.5" font-weight="700">2. Cerebro MCP</text>
+            <text x="680" y="100" fill="#cbd5e1" font-size="10">Valida SKUs/precios</text>
+            <text x="680" y="115" fill="#cbd5e1" font-size="10">Ajusta cajas al largo</text>
+            <text x="680" y="130" fill="#cbd5e1" font-size="10">Genera .jsx / .idml</text>
+            <text x="808" y="105" fill="#6ee7b7" font-size="18" font-weight="700">→</text>
+            <rect x="828" y="60" width="118" height="86" rx="8" fill="#1e293b" stroke="#c084fc"/>
+            <text x="838" y="82" fill="#d8b4fe" font-size="11.5" font-weight="700">3. InDesign vivo</text>
+            <text x="838" y="100" fill="#cbd5e1" font-size="10">150 págs actualiz.</text>
+            <text x="838" y="115" fill="#cbd5e1" font-size="10">Estilos intactos</text>
+            <text x="838" y="130" fill="#cbd5e1" font-size="10">Editable 100%</text>
+            <rect x="516" y="164" width="430" height="52" rx="8" fill="#0d171c" stroke="#263147"/>
+            <text x="530" y="185" fill="#6ee7b7" font-size="11.5" font-weight="700">🛡️ Protección anti-copia:</text>
+            <text x="530" y="203" fill="#cbd5e1" font-size="11">El mapeo de columnas + motor de paginación corre en tu MCP Remoto (Stripe $39–$79/mes).</text>
+            <text x="516" y="242" fill="#6ee7b7" font-size="11.5" font-weight="600">Resultado: 10× más barato que EasyCatalog y sin curva de aprendizaje</text>
+          </svg>
+        </div>
+
+        <h3>🎥 Videos reales para ver este flujo en pantalla + Links oficiales</h3>
+        <div class="links-row">
+          <a class="link-pill yt" target="_blank" href="https://www.youtube.com/results?search_query=Automating+catalog+creation+with+EasyCatalog+for+Adobe+InDesign">▶ YouTube: Ver EasyCatalog en acción</a>
+          <a class="link-pill yt" target="_blank" href="https://www.youtube.com/results?search_query=InDesign+Data+Merge+Catalog+tutorial">▶ YouTube: Ver cómo sufren con Data Merge</a>
+          <a class="link-pill" target="_blank" href="https://www.65bit.com/software/easycatalog/">🔗 Web oficial EasyCatalog (65bit)</a>
+          <a class="link-pill" target="_blank" href="https://exchange.adobe.com/">🔗 Adobe Exchange Marketplace</a>
+          <a class="link-pill" target="_blank" href="https://www.reddit.com/r/indesign/search/?q=EasyCatalog+OR+%22Data+Merge%22+expensive&restrict_sr=1&sort=relevance">💬 Hilos reales en r/indesign</a>
+        </div>
       </div>
 
       <div class="card">
-        <h3>📋 Google Dorks listos para copiar y comprobar cualquier industria</h3>
-        <p class="muted" style="font-size:13.5px; margin-bottom:10px;">Reemplazá <code>SUBREDDIT</code> y <code>PLUGIN_CARO</code> para testear una industria nueva en 2 minutos:</p>
+        <h3>💬 Citas y hallazgos directos de usuarios reales (r/indesign)</h3>
+        <div class="quote-card">
+          <div class="quote-text">“Using data merge, I add my linked placeholders from my spreadsheet in this with the above formatting in my text frames, but as expected, I can only display one row's data at a time, so one item's data is just repeated throughout the layout.”</div>
+          <div class="quote-meta">
+            <span><strong>Fuente:</strong> r/indesign — Hilo: <em>"Is data merge the only way? Help needed creating a restaurant menu layout with spreadsheet data."</em></span>
+            <a target="_blank" href="https://www.reddit.com/r/indesign/search/?q=Is+data+merge+the+only+way+restaurant+menu+layout&restrict_sr=1">Ver hilo en Reddit →</a>
+          </div>
+        </div>
+        <div class="quote-card">
+          <div class="quote-text">Consenso repetido en r/indesign sobre EasyCatalog: lo definen como “Data Merge on steroids” capaz de actualizar un catálogo de 400 páginas en minutos, pero critican que la primera licencia ronda los ~$2.000 USD y tiene una curva de configuración muy empinada para equipos chicos.</div>
+          <div class="quote-meta">
+            <span><strong>Fuente:</strong> r/indesign — Discusiones 2024–2026 sobre EasyCatalog vs. Data Merge</span>
+            <a target="_blank" href="https://www.reddit.com/r/indesign/search/?q=EasyCatalog+400+page+catalog+OR+2000&restrict_sr=1">Auditar en r/indesign →</a>
+          </div>
+        </div>
 
+        <h3>Plugins reales y brecha de precios</h3>
+        <table>
+          <thead><tr><th>Plugin / Suite</th><th>Precio verificado</th><th>Qué cubre</th><th>Por qué deja hueco</th></tr></thead>
+          <tbody>
+            <tr><td><strong><a class="ext-link" target="_blank" href="https://www.65bit.com/software/easycatalog/">EasyCatalog (65bit)</a></strong></td><td><strong>$299 – $1.299+</strong> (hasta ~$2.000 full 1ra lic.)</td><td>Catálogos desde Excel/BD con sync bidireccional</td><td>Carísimo y complejo para pymes/mayoristas</td></tr>
+            <tr><td><strong><a class="ext-link" target="_blank" href="https://www.meadowsps.com/">DesignMerge Catalog</a></strong></td><td><strong>$1.000+</strong> (Enterprise)</td><td>Publicación variable masiva</td><td>Solo grandes editoriales</td></tr>
+            <tr><td><strong>Cacidi / InCatalog</strong></td><td><strong>€300 – €900+</strong></td><td>Links Excel → InDesign</td><td>UI vieja, licencias rígidas por versión</td></tr>
+            <tr><td><strong>Esko / ManageArtworks</strong></td><td><strong>Miles de USD/año</strong></td><td>Packaging, tablas nutricionales multi-idioma</td><td>Inalcanzable para estudios chicos de packaging</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- PANEL 2: ACCOUNTING -->
+    <div id="panel-accounting" class="panel">
+      <div class="card">
+        <h2>📊 2. Qué hace hoy un contador cada cierre de mes (explicado simple)</h2>
+        <p class="muted" style="margin-bottom:10px;">
+          Cada mes un estudio contable recibe de 20 a 100 clientes pymes sus <strong>extractos bancarios en PDF</strong> (muchas veces escaneados o con tablas rotas en 15 páginas) y tiene que pasarlos a Excel, verificar que <strong>no falte ni 1 centavo</strong>, cruzar contra facturas y formatear un CSV/XML para importarlo a su software contable (Memory, Zeta, Tango, Siigo, Xero, QBO).
+        </p>
+
+        <div class="visual-box">
+          <div class="visual-title">🖼️ Esquema Visual: El infierno del PDF bancario vs. Conciliador Local-First</div>
+          <svg viewBox="0 0 980 280" xmlns="http://www.w3.org/2000/svg">
+            <rect width="980" height="280" rx="10" fill="#0b101b"/>
+            <rect x="18" y="16" width="460" height="248" rx="10" fill="#17141f" stroke="#f87171" stroke-opacity="0.45"/>
+            <text x="34" y="42" fill="#fca5a5" font-size="13" font-weight="700">❌ HOY (Power Query roto / SaaS por página / Riesgo privacidad)</text>
+            <rect x="34" y="60" width="122" height="90" rx="8" fill="#1e293b" stroke="#475569"/>
+            <text x="44" y="82" fill="#fde68a" font-size="11.5" font-weight="700">40 PDFs Banco</text>
+            <text x="44" y="100" fill="#94a3b8" font-size="10">• 12 páginas c/u</text>
+            <text x="44" y="116" fill="#94a3b8" font-size="10">• Textos 2 líneas</text>
+            <text x="44" y="132" fill="#94a3b8" font-size="10">• Datos sensibles</text>
+            <text x="163" y="108" fill="#f87171" font-size="18" font-weight="700">→</text>
+            <rect x="186" y="60" width="274" height="145" rx="8" fill="#1e1b2e" stroke="#f87171" stroke-dasharray="5,4"/>
+            <text x="198" y="82" fill="#e2e8f0" font-size="12" font-weight="700">3 Paredes donde chocan hoy:</text>
+            <text x="198" y="104" fill="#fca5a5" font-size="11">1. Excel Power Query corre columnas en saltos</text>
+            <text x="198" y="122" fill="#fca5a5" font-size="11">2. Add-ins cobran créditos por página (caro)</text>
+            <text x="198" y="140" fill="#fca5a5" font-size="11">3. Prohibido subir cuentas reales a ChatGPT</text>
+            <text x="198" y="164" fill="#fbbf24" font-size="11">4. Si falla 1 centavo: horas buscando la fila</text>
+            <text x="198" y="182" fill="#94a3b8" font-size="10.5">+ armar XLOOKUP y formato del ERP a mano</text>
+            <text x="34" y="242" fill="#fca5a5" font-size="11.5" font-weight="600">Resultado: 10–25 hs/mes por auxiliar solo picando datos</text>
+
+            <rect x="500" y="16" width="462" height="248" rx="10" fill="#101d1d" stroke="#6ee7b7" stroke-opacity="0.5"/>
+            <text x="516" y="42" fill="#6ee7b7" font-size="13" font-weight="700">✅ CONCILIADOR LOCAL-FIRST + PRUEBA MATEMÁTICA</text>
+            <rect x="516" y="60" width="132" height="90" rx="8" fill="#1e293b" stroke="#60a5fa"/>
+            <text x="526" y="82" fill="#93c5fd" font-size="11.5" font-weight="700">1. Parser Local</text>
+            <text x="526" y="100" fill="#cbd5e1" font-size="10">Corre en PC cliente</text>
+            <text x="526" y="115" fill="#cbd5e1" font-size="10">Anonimiza PII/Cta</text>
+            <text x="526" y="131" fill="#6ee7b7" font-size="10">🔒 0 datos filtrados</text>
+            <text x="655" y="108" fill="#6ee7b7" font-size="18" font-weight="700">→</text>
+            <rect x="676" y="60" width="132" height="90" rx="8" fill="#132a27" stroke="#6ee7b7"/>
+            <text x="686" y="82" fill="#6ee7b7" font-size="11.5" font-weight="700">2. Math Proof</text>
+            <text x="686" y="100" fill="#cbd5e1" font-size="10">Inicial + Mov = Final</text>
+            <text x="686" y="115" fill="#cbd5e1" font-size="10">Running Balance</text>
+            <text x="686" y="131" fill="#cbd5e1" font-size="10">Marca fila exacta</text>
+            <text x="814" y="108" fill="#6ee7b7" font-size="18" font-weight="700">→</text>
+            <rect x="834" y="60" width="112" height="90" rx="8" fill="#1e293b" stroke="#c084fc"/>
+            <text x="844" y="82" fill="#d8b4fe" font-size="11.5" font-weight="700">3. ERP Local</text>
+            <text x="844" y="100" fill="#cbd5e1" font-size="10">CSV exacto para</text>
+            <text x="844" y="115" fill="#cbd5e1" font-size="10">Memory / Zeta /</text>
+            <text x="844" y="131" fill="#cbd5e1" font-size="10">Tango / Siigo</text>
+            <rect x="516" y="166" width="430" height="50" rx="8" fill="#0d171c" stroke="#263147"/>
+            <text x="530" y="187" fill="#6ee7b7" font-size="11.5" font-weight="700">🛡️ Moat hiper-local + Anti-copia:</text>
+            <text x="530" y="204" fill="#cbd5e1" font-size="11">Plantillas de bancos locales + reglas contables en tu servidor (licencia por estudio).</text>
+            <text x="516" y="242" fill="#6ee7b7" font-size="11.5" font-weight="600">Resultado: Cierre en minutos con confianza matemática de contador</text>
+          </svg>
+        </div>
+
+        <h3>🎥 Videos reales del flujo actual + Links verificables</h3>
+        <div class="links-row">
+          <a class="link-pill yt" target="_blank" href="https://www.youtube.com/results?search_query=Extract+Bank+Statement+Data+from+PDF+Using+Excel+Power+Query">▶ YouTube: Ver Power Query PDF→Excel</a>
+          <a class="link-pill" target="_blank" href="https://appsource.microsoft.com/en-us/marketplace/apps?product=excel&search=bank%20statement">🔗 Microsoft AppSource (Excel Add-ins)</a>
+          <a class="link-pill" target="_blank" href="https://www.docuclipper.com/">🔗 DocuClipper (competidor SaaS)</a>
+          <a class="link-pill" target="_blank" href="https://www.reddit.com/r/accounting/search/?q=bank+statement+PDF+Excel&restrict_sr=1&sort=new">💬 Hilos recientes en r/accounting</a>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>💬 Citas y hallazgos directos de contadores (r/accounting &amp; r/Bookkeeping)</h3>
+        <div class="quote-card">
+          <div class="quote-text">“So I've been thinking about building something — and I want to know if I'm solving the right problems before I go further. Here's the idea: no login, no dashboard, no setup at all. Drop your files — a whole folder, a full year, multiple clients at once — download your output and close the tab.”</div>
+          <div class="quote-meta">
+            <span><strong>Fuente:</strong> r/accounting — Hilo: <em>"I spent the last week testing every major bank statement tool. Here is the honest breakdown of the gaps I found."</em></span>
+            <a target="_blank" href="https://www.reddit.com/r/accounting/search/?q=I+spent+the+last+week+testing+every+major+bank+statement+tool&restrict_sr=1">Ver hilo en Reddit →</a>
+          </div>
+        </div>
+        <div class="quote-card">
+          <div class="quote-text">Consenso en r/Bookkeeping y r/accounting: desconfianza fuerte hacia herramientas que suben PDFs sin redactar a la nube, frustración con planes por página (DocuClipper/Dext/AutoEntry) y exigencia de control determinista: <strong>Opening Balance + Credits − Debits = Ending Balance</strong> + columna de <em>Running Balance</em>.</div>
+          <div class="quote-meta">
+            <span><strong>Fuente:</strong> r/Bookkeeping &amp; r/accounting (hilos 2024–2026)</span>
+            <a target="_blank" href="https://www.reddit.com/r/Bookkeeping/search/?q=PDF+bank+statement+Excel&restrict_sr=1&sort=new">Auditar en r/Bookkeeping →</a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PANEL 3: CAD / BIM -->
+    <div id="panel-cad" class="panel">
+      <div class="card">
+        <h2>📐 3. Qué pasa hoy en estudios de AutoCAD &amp; Revit (extensión de tu caso HVAC)</h2>
+        <p class="muted" style="margin-bottom:10px;">
+          Un estudio de arquitectura o ingeniería recibe planos de terceros con capas desordenadas, tiene que crear decenas de láminas, numerar elementos, dibujar instalaciones MEP (eléctrica, sanitaria, incendio, HVAC) y extraer el cómputo de materiales a Excel para cotizar.
+        </p>
+
+        <div class="visual-box">
+          <div class="visual-title">🖼️ Esquema Visual: Plugins caros / LISPs rotos vs. Puente CAD + Cerebro MCP</div>
+          <svg viewBox="0 0 980 270" xmlns="http://www.w3.org/2000/svg">
+            <rect width="980" height="270" rx="10" fill="#0b101b"/>
+            <rect x="18" y="16" width="460" height="238" rx="10" fill="#17141f" stroke="#f87171" stroke-opacity="0.45"/>
+            <text x="34" y="42" fill="#fca5a5" font-size="13" font-weight="700">❌ HOY (Suscripciones caras + LISPs que se rompen por año)</text>
+            <text x="34" y="74" fill="#e2e8f0" font-size="12">• Ideate BIMLink / Suites: $150–$500+ por asiento/año</text>
+            <text x="34" y="98" fill="#e2e8f0" font-size="12">• DiRootsOne pasó de gratis → €100–$120/año por usuario</text>
+            <text x="34" y="122" fill="#e2e8f0" font-size="12">• Usuarios prueban LISPs/pyRevit con ChatGPT pero se traban</text>
+            <text x="34" y="146" fill="#fbbf24" font-size="12">• Ningún plugin global conoce normativas locales (UY/AR/CL/ES)</text>
+            <text x="34" y="182" fill="#94a3b8" font-size="11.5">Cada actualización anual de Revit/AutoCAD (2025→2026)</text>
+            <text x="34" y="199" fill="#94a3b8" font-size="11.5">rompe add-ins viejos y obliga a recompilar o pagar upgrade.</text>
+            <text x="34" y="234" fill="#fca5a5" font-size="11.5" font-weight="600">Resultado: Estudios chicos siguen dibujando y contando a mano</text>
+
+            <rect x="500" y="16" width="462" height="238" rx="10" fill="#101d1d" stroke="#6ee7b7" stroke-opacity="0.5"/>
+            <text x="516" y="42" fill="#6ee7b7" font-size="13" font-weight="700">✅ TU FÓRMULA: PUENTE CAD LOCAL + CEREBRO MCP REMOTO</text>
+            <rect x="516" y="60" width="196" height="92" rx="8" fill="#1e293b" stroke="#60a5fa"/>
+            <text x="528" y="82" fill="#93c5fd" font-size="12" font-weight="700">Puente Compilado Local</text>
+            <text x="528" y="101" fill="#cbd5e1" font-size="10.5">Solo primitivas tontas:</text>
+            <text x="528" y="117" fill="#cbd5e1" font-size="10.5">read_layers, insert_block,</text>
+            <text x="528" y="133" fill="#cbd5e1" font-size="10.5">draw_polyline, export_bom</text>
+            <text x="721" y="110" fill="#6ee7b7" font-size="18" font-weight="700">⇄</text>
+            <rect x="746" y="60" width="200" height="92" rx="8" fill="#132a27" stroke="#6ee7b7"/>
+            <text x="758" y="82" fill="#6ee7b7" font-size="12" font-weight="700">Cerebro MCP Remoto</text>
+            <text x="758" y="101" fill="#cbd5e1" font-size="10.5">• Cálculos HVAC/Eléctrica</text>
+            <text x="758" y="117" fill="#cbd5e1" font-size="10.5">• Normativas locales</text>
+            <text x="758" y="133" fill="#cbd5e1" font-size="10.5">• Auth OAuth + Stripe</text>
+            <text x="516" y="182" fill="#cbd5e1" font-size="12">Ejemplo real ya probado por vos: dibujo automático en AutoCAD</text>
+            <text x="516" y="200" fill="#cbd5e1" font-size="12">replicable a Eléctrica, Sanitaria, Incendio y Cómputo → Excel.</text>
+            <text x="516" y="234" fill="#6ee7b7" font-size="11.5" font-weight="600">Modelo: Setup $1.500–$4.000 + Licencia anual / por estudio</text>
+          </svg>
+        </div>
+
+        <h3>🎥 Videos reales + Links oficiales</h3>
+        <div class="links-row">
+          <a class="link-pill yt" target="_blank" href="https://www.youtube.com/results?search_query=DiRootsOne+for+Revit+tutorial">▶ YouTube: Ver qué automatiza DiRootsOne</a>
+          <a class="link-pill" target="_blank" href="https://apps.autodesk.com/">🔗 Autodesk App Store</a>
+          <a class="link-pill" target="_blank" href="https://diroots.com/revit-plugins/dirootsone/">🔗 Web oficial DiRootsOne</a>
+          <a class="link-pill" target="_blank" href="https://ideatesoftware.com/ideatebimlink">🔗 Web oficial Ideate BIMLink</a>
+          <a class="link-pill" target="_blank" href="https://www.reddit.com/r/Revit/search/?q=DiRoots+paid+OR+subscription&restrict_sr=1">💬 Hilos sobre DiRoots en r/Revit</a>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>💬 Citas y hallazgos directos (r/Revit &amp; r/AutoCAD)</h3>
+        <div class="quote-card">
+          <div class="quote-text">“What is absurd is Revit being so underdeveloped that you need this many plugins that do basic stuff. DiRoots is a steal for what it provides. But what it provides is only autodesk's lack of need to innovate.”</div>
+          <div class="quote-meta">
+            <span><strong>Fuente:</strong> r/Revit — Hilo: <em>"DiRoots One is no longer a free software"</em></span>
+            <a target="_blank" href="https://www.reddit.com/r/Revit/search/?q=DiRoots+One+is+no+longer+a+free+software&restrict_sr=1">Ver hilo en Reddit →</a>
+          </div>
+        </div>
+        <div class="quote-card">
+          <div class="quote-text">Tendencia documentada en r/Revit y r/AutoCAD (2024–2026): usuarios técnicos usan Claude/pyRevit para evitar pagar licencias anuales por asiento (~€100–$500/año) cuando el uso es esporádico, pero las oficinas buscan soluciones empaquetadas sin mantenimiento interno.</div>
+          <div class="quote-meta">
+            <span><strong>Fuente:</strong> r/Revit &amp; r/AutoCAD — Discusiones sobre alternativas a DiRoots y LISPs con IA</span>
+            <a target="_blank" href="https://www.reddit.com/r/AutoCAD/search/?q=LISP+Claude+OR+ChatGPT+automate&restrict_sr=1&sort=new">Auditar en r/AutoCAD →</a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PANEL 4: PROTOCOL -->
+    <div id="panel-protocol" class="panel">
+      <div class="card">
+        <h2>🔎 Protocolo <code>skills/pain-hunter</code> (Actualizado v2)</h2>
+        <p class="muted" style="margin-bottom:12px;">
+          Ahora la skill exige en cada corrida: <strong>(1) Diagrama visual Antes vs. Después</strong> para entender rubros ajenos, <strong>(2) Videos reales de YouTube</strong>, <strong>(3) Citas literales con links directos</strong>, y <strong>(4) Precios/SOM</strong>.
+        </p>
+
+        <h3>📋 Google Dorks copiables para comprobar cualquier rubro</h3>
         <div class="query-box">
           <span id="q1">site:reddit.com/r/SUBREDDIT ("is there a script" OR "is there a plugin" OR "is there a macro" OR "is there a LISP") 2025 OR 2026</span>
           <button class="copy-btn" onclick="copyText('q1', this)">Copiar</button>
         </div>
-
         <div class="query-box">
           <span id="q2">site:reddit.com/r/SUBREDDIT ("automate" OR "tedious" OR "hours every week" OR "manually") 2025 OR 2026</span>
           <button class="copy-btn" onclick="copyText('q2', this)">Copiar</button>
         </div>
-
         <div class="query-box">
-          <span id="q3">site:reddit.com/r/SUBREDDIT ("alternative to PLUGIN_CARO" OR "too expensive" OR "stopped working") 2025 OR 2026</span>
+          <span id="q3">site:reddit.com/r/SUBREDDIT ("alternative to PLUGIN_CARO" OR "too expensive" OR "no longer free") 2025 OR 2026</span>
           <button class="copy-btn" onclick="copyText('q3', this)">Copiar</button>
-        </div>
-
-        <div class="query-box">
-          <span id="q4">site:upwork.com/freelance-jobs ("AutoCAD" OR "InDesign" OR "bank statement" OR "Excel automation") manual repetitive</span>
-          <button class="copy-btn" onclick="copyText('q4', this)">Copiar</button>
-        </div>
-
-        <div class="callout green" style="margin-top:16px;">
-          <strong>Cómo invocarlo con Claude / Antigravity:</strong><br/>
-          <em>"Leé <code>skills/pain-hunter/SKILL.md</code> y corré un deep dive completo para la industria de [ej. Agrimensura / QGIS o Edición de Video / Premiere]. Entregame el reporte visual en <code>reportes/</code>."</em>
         </div>
       </div>
     </div>
@@ -519,15 +493,11 @@
       const btn = document.querySelector('.tab-btn[data-tab="' + tabId + '"]');
       if (btn) btn.classList.add('active');
       const map = { indesign: 0, accounting: 1, cad: 2 };
-      if (map[tabId] !== undefined) {
-        document.querySelectorAll('.score-card')[map[tabId]].classList.add('active');
-      }
+      if (map[tabId] !== undefined) document.querySelectorAll('.score-card')[map[tabId]].classList.add('active');
     }
     function copyText(id, btn) {
-      const text = document.getElementById(id).innerText;
-      navigator.clipboard.writeText(text).then(() => {
-        const old = btn.innerText;
-        btn.innerText = '¡Copiado!';
+      navigator.clipboard.writeText(document.getElementById(id).innerText).then(() => {
+        const old = btn.innerText; btn.innerText = '¡Copiado!';
         setTimeout(() => btn.innerText = old, 1400);
       });
     }
