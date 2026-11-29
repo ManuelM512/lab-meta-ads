@@ -1,119 +1,132 @@
 ---
 name: ad-spy
-description: Spy on active paid ads (Meta Ad Library, LinkedIn Ad Library, Google Ads Transparency, YouTube) for a specific industry or competitor set to infer which ads are profitable, reverse-engineer offers/hooks/funnels, detect USA/EN to ES/LATAM geographic arbitrage gaps, score opportunities (0-25), and generate a visual Monograph HTML dossier in ./reportes/.
+description: Discover what products, tools, infoproducts, and services already exist and advertise for a given problem or industry (landscape discovery), then spy on their active paid ads (Meta Ad Library, LinkedIn Ad Library, Google Ads Transparency, YouTube) to infer profitability, dissect hooks/offers/funnels, detect market gaps (price, format, or USA/EN to ES/LATAM geographic arbitrage), score opportunities (0-25), and generate a visual Monograph HTML dossier in ./reportes/.
 ---
 
-# Ad Spy — Inteligencia Competitiva de Anuncios y Arbitraje de Mercados
+# Ad Spy — Mapa de Productos Existentes, Espionaje de Anuncios y Arbitraje
 
-Esta skill estandariza cómo espiar anuncios pagos en cualquier industria, **inferir cuáles están generando dinero real**, detectar **brechas de arbitraje geográfico (USA/EN → España/LATAM)** y documentar evidencia accionable para armar tu oferta, tus creativos y tu embudo (Quiz / Mini-VSL).
-
----
-
-## Cuándo usar esta skill
-- Cuando ya detectaste un dolor vivo (con `skills/pain-hunter/SKILL.md`) y querés comprobar **cómo se publicitan hoy** las soluciones existentes o adyacentes en esa industria.
-- Cuando querés detectar **productos/ángulos que ya escalan en EE.UU./Europa** y casi no tienen competencia pautando en español/LATAM.
-- Antes de producir tu primera tanda de creativos para el Laboratorio de Meta Ads.
+Esta skill cubre **dos capas complementarias** a partir de un problema, industria o nicho (incluso cuando todavía **no conocés ningún competidor**):
+1. **Capa 1 — Descubrimiento de Productos por Problema/Área:** qué productos, herramientas, infoproductos y servicios ya existen y se publicitan hoy para resolver ese problema (sin depender solo del idioma).
+2. **Capa 2 — Forense de Anuncios y Arbitraje de Mercados:** cuáles de esas soluciones parecen estar haciendo dinero real en tráfico pago, qué hooks/embudos usan, dónde hay brechas de **precio/formato/UX** y dónde hay **arbitraje geográfico** (ej. funciona en EE.UU./EN y no existe en ES/LATAM).
 
 ---
 
-## Paso 1 — Las 5 Señales Forenses (Cómo inferir si un anuncio hace dinero)
+## Cómo funciona por detrás (qué hace el agente al ejecutar esta skill)
+- **Hoy (sin scrapers externos conectados):** el agente usa búsqueda web en vivo, directorios públicos (G2, AppStores, Hotmart, Gumroad, Product Hunt), extracción de videos directos de YouTube (`watch?v=`) y construye **links 1-clic directos** a Meta Ad Library, LinkedIn Ad Library y Google Ads Transparency para inspeccionar los creativos reales en vivo.
+- **Cuando se conecta Playwright MCP o Apify (Nivel 2):** el mismo protocolo instruye al agente a scrapear automáticamente tarjetas de anuncios, fechas exactas de inicio, alcance UE y capturas de pantalla antes de que el anunciante los apague.
 
-Las plataformas no publican el ROAS ni la facturación del competidor. Se combinan **5 señales verificables**:
+---
+
+## Paso 1 — Capa 1: Descubrimiento de Productos para el Problema / Área
+
+Antes de comparar idiomas o marcas conocidas, mapear **todo lo que el mercado ya ofrece** para ese dolor, buscando por **problema y tarea** (no solo por marca):
+
+### 4 categorías obligatorias a mapear
+1. **Software / SaaS / ERPs establecidos:** los incumbentes grandes o plataformas completas del rubro.
+2. **Micro-apps, Plugins, Extensiones y MCPs:** soluciones puntuales que atacan una sola tarea dentro de un software o flujo.
+3. **Infoproductos, Plantillas y Comunidades:** cursos, guías, packs de templates o comunidades pagas (Hotmart, Gumroad, Skool, Whop).
+4. **Servicios Productizados / Agencias / Consultoras:** quién cobra por resolver ese mismo problema *Done-For-You*.
+
+### Qué extraer de cada producto encontrado
+- Qué problema exacto promete resolver y para qué perfil.
+- Modelo de monetización y precio (pago único, suscripción, créditos, enterprise).
+- Canal principal de adquisición (Meta Ads, LinkedIn Ads, Google Search/YouTube, orgánico/partners).
+- **Tipo de hueco que deja abierto:**
+  - *Hueco de precio* (ej. solo existe gratis roto o enterprise de $1.000+).
+  - *Hueco de formato* (ej. venden cursos largos cuando el usuario quiere un botón/skill que lo haga solo).
+  - *Hueco técnico/privacidad* (ej. solo cloud cuando el rubro exige local-first o normativa local).
+  - *Hueco geográfico* (ej. validado en USA/EN, ausente en ES/LATAM).
+
+---
+
+## Paso 2 — Capa 2: Las 5 Señales Forenses (Cómo inferir si un anuncio hace dinero)
+
+Sobre los productos y anunciantes descubiertos en el Paso 1, aplicar **5 señales verificables**:
 
 1. **Longevidad (`Started running on`):**
    - `< 14 días`: test reciente (no concluyente).
    - `30 – 60 días`: ganador temprano (superó el filtro de apagado).
-   - `60 – 180+ días`: *control* rentable. Ningún anunciante racional mantiene pauta activa 3+ meses perdiendo dinero.
-   - *Regla de descarte:* ignorar anuncios viejos que muestren la etiqueta **`Low impression count`** (<100 impresiones = test abandonado).
+   - `60 – 180+ días`: *control* rentable (nadie quema plata 3+ meses seguidos).
+   - *Regla de descarte:* ignorar anuncios viejos con etiqueta **`Low impression count`** (<100 impresiones = test abandonado).
 2. **Densidad y velocidad de variaciones:**
-   - Si una marca corre **5 a 30+ variaciones activas** del mismo ángulo/oferta (distintos hooks de 3s, estáticos + reels + Looms, distintos países), está escalando presupuesto activamente.
-   - Si tiene 1 solo anuncio estático hace 6 meses sin variaciones, suele ser pauta mínima de mantenimiento o remarketing.
+   - **5 a 30+ variaciones activas** del mismo ángulo/oferta (distintos hooks de 3s, estáticos + reels + Looms) = escalado activo de presupuesto.
 3. **Proxy de Gasto vía Transparencia UE / DSA (Fórmulas exactas):**
    Por la *Digital Services Act (DSA)*, Meta, LinkedIn y Google publican métricas de entrega en la Unión Europea y UK aunque la empresa sea de EE.UU.:
-   - **Meta Ad Library (filtro país UE: `ES`, `DE`, `FR`, `GB`):** expone **EU Reach** (cuentas únicas alcanzadas) + edad/género + archivo histórico de 1 año incluso de anuncios apagados.
+   - **Meta Ad Library (país `ES`, `DE`, `FR`, `GB`):** expone **EU Reach** (cuentas únicas) + edad/género + 1 año de archivo incluso de anuncios apagados.
      ```text
      Impresiones Estimadas = EU_Reach × Frecuencia (1.4 – 2.0 en B2B)
      Gasto Estimado (USD)  = (Impresiones Estimadas / 1000) × CPM_Meta_B2B ($20 – $50)
      ```
-   - **LinkedIn Ad Library (imprescindible en B2B: CAD, Contabilidad, Agro, SaaS):** expone **rango de impresiones UE** + porcentaje por país.
+   - **LinkedIn Ad Library (clave en B2B):** expone **rango de impresiones UE** + porcentaje por país.
      ```text
      Gasto Estimado (USD)  = ((Min_Impresiones + Max_Impresiones) / 2 / 1000) × CPM_LinkedIn_B2B ($60 – $120)
      ```
-   - **Google Ads Transparency Center:** expone variantes activas en Search, YouTube y Display, fechas de primera/última aparición y rangos en UE.
+   - **Google Ads Transparency Center:** variantes Search, YouTube y Display + fechas + impresiones UE.
 4. **Coherencia económica del Funnel (`LTV / CPA`):**
-   Hacer clic en el anuncio y mapear el **Funnel Teardown completo**:
-   - *Tipo de entrada:* Free Trial + créditos gratis / Calculadora interactiva / Quiz / Mini-VSL / Demo agendada / Tripwire ($19–$49 + Order Bump + OTO).
-   - *Ticket y recurrencia:* Si pagan LinkedIn/Meta hace 90 días para un SaaS de $49/mes o setup de $1.500, su LTV paga el CAC holgadamente.
-5. **Brecha de Arbitraje Geográfico (USA/EN → ES/LATAM):**
-   Comparar sistemáticamente el volumen de anuncios y sofisticación en **EE.UU./Inglés** frente a **España y LATAM (MX, AR, CO, CL, UY)**:
-   - **Arbitraje ALTO (5/5):** 3+ competidores pautando fuerte en EE.UU./EN con ángulos modernos de IA/automatización, y **0–1 anunciantes en español** (o solo software viejo/enterprise lento).
-   - **Arbitraje MEDIO (3/5):** Hay competidores locales en español, pero genéricos (ERPs completos) sin atacar el micro-dolor puntual ni con precios accesibles.
-   - **Arbitraje BAJO (1/5):** Mercado hispano saturado de clones con el mismo ángulo y precio.
+   Hacer clic en el CTA y mapear el **Funnel Teardown completo** (Free Trial + créditos, preview gratis antes del paywall, Quiz, Mini-VSL, Demo, Tripwire + Order Bump + OTO).
+5. **Arbitraje de Mercado (Geográfico y de Segmento):**
+   - *Geográfico:* comparar volumen y sofisticación en **EE.UU./EN** frente a **España/LATAM (MX, AR, CO, CL, UY)**.
+   - *De segmento:* detectar si todo lo que se publicita apunta a **Enterprise** dejando desatendido al profesional independiente / PyME.
 
 ---
 
-## Paso 2 — Herramientas y Cómo Obtener la Información
+## Paso 3 — Herramientas y Cómo Obtener la Información
 
-### Nivel 1 — Directo y Gratuito ($0 · URL Builders exactos)
-Construir links clickeables directos en el reporte para auditar creativos, videos y capturas en vivo:
-
-- **Meta Ad Library (Global por keyword/marca):**
-  `https://www.facebook.com/ads/library/?active_status=active&ad_type=all&country=ALL&q=<MARCA_O_KEYWORD>&search_type=keyword_unordered`
-- **Meta Ad Library (Truco UE/DSA — España / UK / Alemania):**
-  Cambiar `country=ALL` por `country=ES` o `country=GB` o `country=DE` para desbloquear *EU Reach*, demografía y anuncios apagados del último año.
+### Nivel 1 — Directo y Gratuito ($0 · URL Builders)
+- **Meta Ad Library (Global por problema/keyword o marca):**
+  `https://www.facebook.com/ads/library/?active_status=active&ad_type=all&country=ALL&q=<QUERY>&search_type=keyword_unordered`
+- **Meta Ad Library (Filtro UE/DSA para EU Reach y demografía):**
+  Cambiar `country=ALL` por `country=ES`, `country=GB` o `country=DE`.
 - **LinkedIn Ad Library (B2B):**
-  `https://www.linkedin.com/ad-library/search?keyword=<MARCA_O_KEYWORD>`
-- **Google Ads Transparency Center (YouTube + Search + Display):**
+  `https://www.linkedin.com/ad-library/search?keyword=<QUERY>`
+- **Google Ads Transparency Center (Search + YouTube + Display):**
   `https://adstransparency.google.com/?text=<MARCA_O_DOMINIO>`
-- **Videos reales / Demos en YouTube:**
-  Extraer URLs directas `https://www.youtube.com/watch?v=<ID>` (nunca links a búsquedas) y usar `skills/youtube-transcribe/SKILL.md` (`yt-transcribe "<URL>" --frame-at ...`) cuando haga falta analizar guiones o extraer capturas de pantalla.
+- **Descubrimiento de productos/infoproductos:** G2, Capterra, Product Hunt, Hotmart (Más Calientes), Gumroad, Skool/Whop, tiendas de plugins (Autodesk, Adobe, AppSource, Shopify, Chrome Web Store).
+- **Videos reales en YouTube:** buscar URLs directas verificadas (`https://www.youtube.com/watch?v=<ID>`, nunca links a búsquedas) y usar `skills/youtube-transcribe/SKILL.md` (`yt-transcribe "<URL>" --frames`) para analizar guiones y sacar capturas cuadro a cuadro de demos/anuncios.
 
-### Nivel 2 — Extracción Automatizada (Agente IA / Playwright / Apify)
+### Nivel 2 — Extracción Automatizada (Playwright MCP / Apify)
 > **Nota técnica:** NO usar la API oficial de Meta (`ads_archive`) para comerciales en EE.UU./LATAM porque devuelve vacío (solo cubre UE/UK y políticos).
-- **MCP Playwright local:** instalar `facebook-ads-library-mcp` o script Playwright propio para extraer copy, fechas, links de video/imagen y tomar capturas de anuncios antes de que el competidor los apague.
-- **Apify Actors:** `automation-lab/facebook-ads-library` o `leadsbrary/meta-ads-library-scraper` → filtrar `days_active >= 30` → pasar por LLM con visión para generar tabla `Hook | Dolor | Oferta | Formato | Landing | CTA`.
+- **MCP Playwright local:** `facebook-ads-library-mcp` o script propio para bajar copy, fechas, videos/imágenes y capturas antes de que apaguen el anuncio.
+- **Apify Actors:** `automation-lab/facebook-ads-library` o `leadsbrary/meta-ads-library-scraper` → filtrar `days_active >= 30` → análisis con LLM de visión.
 
 ### Nivel 3 — Herramientas Pro (si escalan presupuesto)
-- **Foreplay:** guardar *swipe files* permanentes con extensión Chrome.
-- **Atria AI:** base Meta + TikTok con etiquetado IA + MCP nativo.
-- **AdSpy:** búsqueda dentro de comentarios de anuncios (*"precio"*, *"dónde compro"*).
+- **Foreplay** (swipe files permanentes), **Atria AI** (Meta+TikTok con etiquetado IA y MCP), **AdSpy** (búsqueda en comentarios).
 
 ---
 
-## Paso 3 — Matriz de Búsquedas por Tipo de Industria
+## Paso 4 — Matriz de Búsquedas por Problema y Categoría
 
-Ejecutar siempre en **dos idiomas** (EN en `US/GB` + ES en `ES/MX/AR/CO/CL/UY`):
+Ejecutar siempre buscando **por problema/dolor** (para descubrir productos desconocidos) y **en dos idiomas** (EN + ES):
 
-| Tipo de objetivo | Keywords EN (USA / UK) | Keywords ES (España / LATAM) |
+| Tipo de búsqueda | Keywords EN (USA / UK / Global) | Keywords ES (España / LATAM) |
 | :--- | :--- | :--- |
-| **Plugin / Software de escritorio** | `"alternative to <SOFTWARE>"`, `"plugin for <SOFTWARE>"`, `"automate <SOFTWARE>"`, `"stop manually"` | `"automatizar <SOFTWARE>"`, `"plantillas <SOFTWARE>"`, `"sin hacerlo manual"`, `"ahorra horas"` |
-| **Micro-SaaS / Utilidad IA** | `"PDF to Excel"`, `"AI teammate"`, `"in 30 seconds"`, `"no more manual"`, `"free trial"` | `"convertir PDF a Excel"`, `"conciliación automática"`, `"prueba gratis"`, `"catálogo automático"` |
-| **B2B / Consultoría / Setup** | `"AI audit"`, `"for accounting firms"`, `"for architects"`, `"book a demo"`, `"ROI calculator"` | `"para estudios contables"`, `"para arquitectos"`, `"para agrónomos"`, `"diagnóstico gratis"` |
-| **Infoproducto / Kit** | `"steal my"`, `"exact system"`, `"toolkit"`, `"templates"`, `"workshop"` | `"sistema exacto"`, `"plantillas"`, `"taller gratuito"`, `"kit completo"` |
+| **Por problema puro (descubrimiento)** | `"stop manually <TAREA>"`, `"automate <TAREA>"`, `"<TAREA> in seconds"`, `"tool for <ROL>"`, `"best software for <TAREA>"` | `"automatizar <TAREA>"`, `"sin hacerlo manual"`, `"herramienta para <ROL>"`, `"ahorra horas <TAREA>"` |
+| **Plugin / Software de escritorio** | `"alternative to <SOFTWARE>"`, `"plugin for <SOFTWARE>"`, `"<SOFTWARE> AI"` | `"plugin <SOFTWARE>"`, `"plantillas <SOFTWARE>"`, `"<SOFTWARE> con IA"` |
+| **Micro-SaaS / Utilidad** | `"PDF to Excel"`, `"free trial"`, `"no credit card"`, `"AI teammate"` | `"convertir PDF a Excel"`, `"prueba gratis"`, `"conciliación automática"` |
+| **Infoproducto / Servicio B2B** | `"exact system"`, `"toolkit"`, `"templates"`, `"AI audit"`, `"ROI calculator"` | `"sistema exacto"`, `"plantillas"`, `"taller gratuito"`, `"diagnóstico gratis"` |
 
 ---
 
-## Paso 4 — Rúbrica de Calificación ("Winner & Arbitrage Score" 0–25)
+## Paso 5 — Rúbrica de Calificación ("Product & Arbitrage Score" 0–25)
 
-Puntuar cada vertical/competidor auditado de 1 a 5 en 5 criterios:
+Puntuar cada oportunidad de 1 a 5 en 5 criterios:
 
 | Criterio | 1 (Débil) | 3 (Medio) | 5 (Excelente) |
 | :--- | :--- | :--- | :--- |
-| **1. Longevidad y volumen** | 0–2 ads nuevos (<14d) | 5–15 ads, algunos >30d | 20+ ads activos, varios >60–90d |
-| **2. Señal de gasto (UE/DSA & LinkedIn)** | Impresiones mínimas | Tráfico constante moderado | Reach/Impresiones altos y continuos |
-| **3. Calidad del funnel/oferta** | Web genérica sin CTA claro | Trial/demo estándar | Oferta afilada (Quiz/Mini-VSL/Trial + créditos) |
-| **4. Arbitraje USA/EN → ES/LATAM** | Saturado en español | Competencia genérica en ES | Fuerte en USA/EN y casi vacío en ES/LATAM |
-| **5. Ventaja diferencial propia** | Difícil diferenciarse | Mejor UX o precio | 10x más barato / hiper-local / Puente+MCP |
+| **1. Validación de mercado (productos existentes)** | Nadie vende ni pauta nada | Existen algunos productos orgánicos | Varios productos pagos activos y pautando |
+| **2. Tracción en ads (longevidad + gasto UE/DSA)** | 0–2 ads nuevos (<14d) | 5–15 ads, algunos >30d | 20+ ads activos, varios >60–90d / alto reach |
+| **3. Calidad y replicabilidad del funnel** | Oferta confusa sin CTA | Trial/demo estándar | Oferta afilada (Quiz/Mini-VSL/Preview→Paywall) |
+| **4. Brecha de mercado (precio, formato o geo)** | Saturado en todo | Competencia genérica cara | Fuerte en USA/Enterprise y vacío en ES/PyME |
+| **5. Ventaja diferencial propia** | Difícil diferenciarse | Mejor UX o precio | 10× más barato / local-first / Puente+Cerebro MCP |
 
 ---
 
-## Paso 5 — Entregables Obligatorios (Regla Monograph del Repo)
+## Paso 6 — Entregables Obligatorios (Regla Monograph del Repo)
 
 1. **Dossier visual en HTML usando `reportes/theme.css` (OBLIGATORIO):**
-   Guardar en `reportes/ad-spy-<slug>.html` siguiendo la estética **Stripe Press / FT Monograph** (papel `#FFFBF5`, serif + monospace tabular, secciones numeradas `01..05`, **cero emojis decorativos**). Debe incluir:
-   - Resumen de señales forenses + fórmulas UE/DSA aplicadas.
-   - Matriz comparativa **USA/EN vs. ES/LATAM (Arbitraje)** con Score 0–25.
-   - Ficha por competidor/industria: **en qué se enfocan sus anuncios (hooks/ángulos), qué ofrecen, estimación de tracción/dinero, mercado al que apuntan, links directos 1-clic a Meta Ad Library + LinkedIn Ad Library + Google Transparency**, y **links directos a videos reales (`youtube.com/watch?v=...`)** o capturas locales si se extrajeron.
-   - Plan táctico de réplica/arbitraje (qué copiar del ángulo ganador, qué mejorar y qué embudo Quiz/Mini-VSL lanzar).
-2. **Enlazar el nuevo dossier** en `reportes/index.html` y `README.md`.
+   Guardar en `reportes/ad-spy-<slug>.html` siguiendo la estética **Stripe Press / FT Monograph** (`#FFFBF5`, serif + monospace tabular, secciones `01..05`, **cero emojis decorativos**). Debe incluir:
+   - **Mapa completo de productos existentes** para el problema/área (SaaS, plugins/micro-apps, infoproductos y servicios) + brechas de precio/formato detectadas.
+   - **Auditoría forense de anuncios** (hooks, ofertas, precios, señales de gasto UE/DSA, links directos 1-clic a Meta/LinkedIn/Google Ad Library y videos directos verificados `youtube.com/watch?v=`).
+   - **Análisis de arbitraje** (USA/EN vs. ES/LATAM y Enterprise vs. PyME) con Score 0–25 y plan táctico de réplica/diferenciación.
+2. **Enlazar el dossier** en `reportes/index.html` y `README.md`.
 3. **Resumen estructurado para agentes** en `notas/ad-spy-<slug>.md`.
