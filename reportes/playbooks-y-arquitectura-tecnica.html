@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dossier 05 — Playbooks Reales 2025–2026 e Implementaciones Técnicas</title>
+  <link rel="stylesheet" href="theme.css" />
+</head>
+<body>
+  <header class="masthead">
+    <div class="masthead-inner">
+      <a class="brand" href="index.html">LAB <span>//</span> META ADS &amp; AI RESEARCH</a>
+      <nav class="top-nav">
+        <a href="index.html">Índice</a>
+        <a href="deep-dive-3-industrias.html">01 · 3 Industrias</a>
+        <a href="deep-dive-agro.html">02 · Agro</a>
+        <a href="economia-pricing-y-proyecciones.html">03 · Pricing &amp; SOM</a>
+        <a href="ad-spy-4-industrias.html">04 · Ad Spy</a>
+        <a class="active" href="playbooks-y-arquitectura-tecnica.html">05 · Playbooks &amp; Dev</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="page">
+    <div class="kicker-row">
+      <span><span class="kicker-tag">DOSSIER 05</span> &nbsp;/&nbsp; ESTADO DEL ARTE 2025–2026 &amp; ARQUITECTURA DEV</span>
+      <span>PLAYBOOKS + REPOS GITHUB + 6 BUILDS TÉCNICOS</span>
+    </div>
+
+    <h1>Cómo espían anuncios y minan problemas los equipos top hoy — y qué construir desde tu lado técnico</h1>
+    <p class="dek">
+      Síntesis de los playbooks reales usados en 2025–2026 por media buyers, growth engineers e indie hackers (pipelines multimodales de video, matriz Hook/Hold Rate, cosecha de quejas en 4 fuentes, repositorios MCP open-source) traducida a 6 implementaciones técnicas concretas listas para construir en este repo.
+    </p>
+
+    <div class="meta-bar">
+      <span><strong>Fuentes:</strong> GitHub MCPs, n8n/Apify workflows, Greg Isenberg, Media Buyers, YouTube verificado</span>
+      <span><strong>Skills mejoradas:</strong> pain-hunter (v3) · ad-spy (v2)</span>
+      <span><strong>Enfoque:</strong> Máximo apalancamiento técnico con mínimo mantenimiento</span>
+    </div>
+
+    <!-- SECTION 01: AD SPY PLAYBOOKS 2025-2026 -->
+    <section>
+      <div class="sec-head">
+        <span class="sec-num">01</span>
+        <h2>Playbooks reales de Ad Spy y Análisis Creativo (2025–2026)</h2>
+      </div>
+      <p class="lead-p">
+        Los equipos que escalan hoy ya no sacan capturas a mano en Meta Ad Library. Combinan extracción automatizada con <strong>análisis multimodal de video</strong> (para desarmar los primeros 3 segundos exactos) y diagnóstico cuantitativo mediante <strong>Hook Rate y Hold Rate</strong>.
+      </p>
+
+      <figure>
+        <figcaption>
+          <span>FIG 01 — Pipeline Multimodal de Teardown de Anuncios en Video (Estándar 2026)</span>
+          <span>APIFY / CRAWL4AI → WHISPER → GEMINI MULTIMODAL → CLAUDE CODE</span>
+        </figcaption>
+        <div class="flow-grid">
+          <div class="flow-col ok">
+            <div class="flow-title">Ingesta y Desarme Automático</div>
+            <div class="step-row">
+              <span class="step-idx">01</span>
+              <div><strong>Extracción de ganadores (&gt;30 días activos)</strong><span>Apify o <code>crawl4ai</code> + Playwright extrae copy, fecha de inicio, URL de landing y enlace directo al video (<code>hd_src</code> / <code>sd_src</code>).</span></div>
+            </div>
+            <div class="step-row">
+              <span class="step-idx">02</span>
+              <div><strong>Transcripción con timestamps (<code>faster-whisper</code>)</strong><span>Extrae el audio del <code>.mp4</code> y aísla las palabras exactas dichas entre el segundo <code>0.0</code> y <code>3.0</code>.</span></div>
+            </div>
+            <div class="step-row">
+              <span class="step-idx">03</span>
+              <div><strong>Teardown visual + audio (Gemini Flash/Pro)</strong><span>Recibe video + transcript y devuelve JSON estructurado: <code>hook_type</code>, <code>visual_hook_description</code>, <code>core_angle</code>, <code>framework</code> y <code>cta_text</code>.</span></div>
+            </div>
+          </div>
+
+          <div class="flow-col err">
+            <div class="flow-title">De Inteligencia a Producción (Claude Code)</div>
+            <div class="step-row">
+              <span class="step-idx">04</span>
+              <div><strong>Swipe File estructurado en el repo</strong><span>Los JSONs + capturas se guardan antes de que el competidor apague el anuncio y desaparezca de la librería.</span></div>
+            </div>
+            <div class="step-row">
+              <span class="step-idx">05</span>
+              <div><strong>Generación de briefs y hooks (Lego System)</strong><span>Claude Code lee la carpeta de teardowns, detecta los 3 ángulos repetidos y redacta guiones nuevos adaptados a tu vertical/idioma.</span></div>
+            </div>
+            <div class="step-row">
+              <span class="step-idx">06</span>
+              <div><strong>Iteración con Matriz Hook Rate / Hold Rate</strong><span>Al lanzar en el Laboratorio, no adivinás qué falló: diagnosticás si cambiar los primeros 3s o el cuerpo del video.</span></div>
+            </div>
+          </div>
+        </div>
+      </figure>
+
+      <h3>Matriz Diagnóstica 2×2 de Media Buyers (Hook Rate vs. Hold Rate)</h3>
+      <p class="lead-p">
+        Meta no muestra estas métricas por defecto; se crean como columnas custom (y nuestro agente <em>El Juez</em> puede calcularlas vía MCP):
+        <code>Hook Rate = (3s Video Plays / Impressions) × 100</code> (meta &gt;30–40%) ·
+        <code>Hold Rate = (ThruPlays / 3s Video Plays) × 100</code> (meta &gt;20–35%).
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Patrón observado</th><th>Diagnóstico real</th><th>Acción exacta de iteración</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Hook Bajo (&lt;25%) + Hold Alto (&gt;30%)</strong></td>
+              <td>El anuncio es invisible, pero quien frena se engancha hasta el final.</td>
+              <td><strong>Cambiá solo los primeros 3 segundos</strong> (nuevo frame, texto en pantalla o apertura). No toques el cuerpo.</td>
+            </tr>
+            <tr>
+              <td><strong>Hook Alto (&gt;35%) + Hold Bajo (&lt;15%)</strong></td>
+              <td>Clickbait o promesa incumplida; el ritmo cae después del gancho.</td>
+              <td><strong>Arreglá el medio:</strong> cortá silencios, acelerá el ritmo y mostrá la demo del software antes del segundo 8.</td>
+            </tr>
+            <tr>
+              <td><strong>Hook Bajo (&lt;25%) + Hold Bajo (&lt;15%)</strong></td>
+              <td>Fallo total de ángulo o mensaje desconectado del avatar.</td>
+              <td><strong>Apagá el concepto</strong> y probá otro dolor de tu swipe file.</td>
+            </tr>
+            <tr>
+              <td><strong>Hook Alto (&gt;35%) + Hold Alto (&gt;30%)</strong></td>
+              <td>Ganador certificado: frena el scroll y retiene atención.</td>
+              <td><strong>Escalá a campaña Scaling</strong> y generá 3–5 hooks nuevos encima del mismo cuerpo ganador.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Repositorios Open-Source reales en GitHub (para forquear o conectar hoy)</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Repositorio / Proyecto</th><th>Stack técnico</th><th>Qué resuelve directamente</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong><a target="_blank" href="https://github.com/RamsesAguirre777/facebook-ads-library-mcp">RamsesAguirre777/facebook-ads-library-mcp</a></strong></td>
+              <td>Python + <code>crawl4ai</code> + Chromium</td>
+              <td>MCP self-hosted que scrapea Meta Ad Library pública (<code>search_ad_library</code>, <code>scrape_ad_library_url</code>) sorteando el límite de la API oficial.</td>
+            </tr>
+            <tr>
+              <td><strong><a target="_blank" href="https://github.com/proxy-intell/facebook-ads-library-mcp">proxy-intell/facebook-ads-library-mcp</a></strong></td>
+              <td>MCP remoto / proxy</td>
+              <td>Consultas rápidas a Meta Ad Library desde Claude/Cursor sin mantener navegador local.</td>
+            </tr>
+            <tr>
+              <td><strong><a target="_blank" href="https://github.com/attainmentlabs/meta-ads-mcp">attainmentlabs/meta-ads-mcp</a></strong></td>
+              <td>Python MCP + Graph API</td>
+              <td>Crear, auditar y gestionar tus propias campañas de Meta Ads desde Claude Code (complemento a <code>mcp.facebook.com/ads</code>).</td>
+            </tr>
+            <tr>
+              <td><strong><a target="_blank" href="https://github.com/aaronpdoherty/meta-ads-genius">aaronpdoherty/meta-ads-genius</a></strong></td>
+              <td>Claude Code Plugin / Skill</td>
+              <td>Auditoría profunda de cuentas Meta Ads (fase de aprendizaje, breakdown effect y optimización).</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- SECTION 02: PAIN MINING PLAYBOOKS -->
+    <section>
+      <div class="sec-head">
+        <span class="sec-num">02</span>
+        <h2>Playbooks de Descubrimiento de Problemas (Greg Isenberg &amp; Indie Hackers 2026)</h2>
+      </div>
+      <p class="lead-p">
+        La tesis dominante hoy entre builders rentables es <strong>"no hagas brainstorming; cosechá quejas con evidencia de presupuesto"</strong>. Los 4 motores de minería que mejor funcionan en 2025–2026:
+      </p>
+
+      <div class="grid-2">
+        <div class="box top-accent">
+          <div class="dossier-kicker">MOTOR 01 · REDDIT ("EMOTIONAL RANT")</div>
+          <h4>Pocos upvotes, muchos comentarios</h4>
+          <ul>
+            <li>En subreddits de operadores (<code>r/accounting</code>, <code>r/indesign</code>, <code>r/Revit</code>, <code>r/farming</code>, <code>r/smallbusiness</code>), los hilos con pocos likes pero 30+ comentarios señalan dolores operativos reales.</li>
+            <li><strong>Táctica de pre-venta:</strong> guardar esos hilos exactos y responder semanas después con el prototipo a las mismas personas que expresaron el dolor.</li>
+          </ul>
+        </div>
+        <div class="box top-teal">
+          <div class="dossier-kicker teal">MOTOR 02 · EXTENSIONES ABANDONADAS</div>
+          <h4>Chrome Web Store / Plugins con 1k–10k usuarios y 3★</h4>
+          <ul>
+            <li>Buscar extensiones o plugins con miles de instalaciones pero calificación ~3★ donde los reviews dicen: <em>"se rompió con la última actualización y el creador desapareció"</em>.</li>
+            <li>Reemplazar utilidades abandonadas con una versión limpia y mantenida tiene demanda inmediata garantizada.</li>
+          </ul>
+        </div>
+        <div class="box top-teal">
+          <div class="dossier-kicker teal">MOTOR 03 · G2 / CAPTERRA &amp; "ALTERNATIVE TO"</div>
+          <h4>Unbundling + SEO de alta intención</h4>
+          <ul>
+            <li>Minar únicamente reseñas de 2–3★ en la sección <em>"What do you dislike?"</em> de softwares gigantes (HubSpot, Salesforce, EasyCatalog, Ag Leader).</li>
+            <li>Cruzar con búsquedas de alta intención <code>"[Competidor] alternative"</code> y datos propios de Google Search Console (evitando pagar $130+/m en suites SEO al inicio).</li>
+          </ul>
+        </div>
+        <div class="box top-accent">
+          <div class="dossier-kicker">MOTOR 04 · UPWORK + AUDITORÍA "EXCEL &amp; SLACK"</div>
+          <h4>Dónde ya pagan a humanos cada mes</h4>
+          <ul>
+            <li>Si una empresa paga $500/mes a un freelancer en Upwork para hacer reportes semanales, parsear PDFs o copiar datos entre sistemas, existe presupuesto validado para un software/skill de $49/mes.</li>
+            <li>En paralelo, observar qué tareas parchan las pymes a mano entre planillas de Excel y grupos de WhatsApp/Slack.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="note-box warn">
+        <strong class="lbl">Advertencia crítica para desarrolladores (La trampa del scraping casero)</strong>
+        En 2026 la API Pro de X/Twitter cuesta $5.000/mes y las plataformas tienen muros anti-bot fuertes. No quemes 80 horas manteniendo scrapers propios frágiles desde cero: usá <strong>Crawl4AI / Apify</strong> para Meta Ad Library, los endpoints JSON públicos / búsqueda acotada para Reddit, o bases ya agregadas como <strong>BigIdeasDB / TrendGap</strong>, y guardá tu tiempo de ingeniería para el producto que factura.
+      </div>
+    </section>
+
+    <!-- SECTION 03: VERIFIED YOUTUBE PLAYBOOK VIDEOS -->
+    <section>
+      <div class="sec-head">
+        <span class="sec-num">03</span>
+        <h2>Videos directos verificados de estos playbooks (YouTube)</h2>
+      </div>
+      <p class="lead-p">
+        Todos los enlaces apuntan a videos verificados. Si alguno te interesa analizar en profundidad, podés pasarle la URL directa a nuestra skill <code>youtube-transcribe</code> para bajar su transcripción y capturas en segundos.
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Video / Canal</th><th>Tema clave que enseña</th><th class="num">Duración</th><th class="num">Vistas</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong><a target="_blank" href="https://www.youtube.com/watch?v=8vXoI7lUroQ">How I use Reddit and AI to find winning startup ideas</a></strong><br/><span class="muted">Greg Isenberg</span></td>
+              <td>Playbook completo de minería de dolores en Reddit con IA para detectar micro-SaaS validados.</td>
+              <td class="num">21:20</td>
+              <td class="num">546.8k</td>
+            </tr>
+            <tr>
+              <td><strong><a target="_blank" href="https://www.youtube.com/watch?v=ndqX4vbR7Rc">Making $$$ with MicroSaaS</a></strong><br/><span class="muted">Greg Isenberg</span></td>
+              <td>Cómo estructurar, validar y monetizar micro-SaaS en nichos aburridos sin levantar capital.</td>
+              <td class="num">39:45</td>
+              <td class="num">410.2k</td>
+            </tr>
+            <tr>
+              <td><strong><a target="_blank" href="https://www.youtube.com/watch?v=ty9ZcimL6VE">How I Built It: $20K/Month Chrome Extension</a></strong><br/><span class="muted">Starter Story</span></td>
+              <td>Caso real de cómo encontrar un hueco en Chrome Web Store y escalar una extensión simple a $20k MRR.</td>
+              <td class="num">13:13</td>
+              <td class="num">314.1k</td>
+            </tr>
+            <tr>
+              <td><strong><a target="_blank" href="https://www.youtube.com/watch?v=uQonVL356Ec">Monitor Competitor Advertising Across Meta Platforms</a></strong><br/><span class="muted">Apify (Oficial)</span></td>
+              <td>Cómo automatizar el monitoreo continuo de Meta Ad Library con Apify.</td>
+              <td class="num">5:33</td>
+              <td class="num">2.9k</td>
+            </tr>
+            <tr>
+              <td><strong><a target="_blank" href="https://www.youtube.com/watch?v=71kwdlJL-34">Steal Competitors’ Ad Strategies with This Automation (n8n + Apify)</a></strong><br/><span class="muted">Caolan Kennedy — The AI Circle</span></td>
+              <td>Pipeline end-to-end con n8n + Apify para bajar anuncios de competidores y analizarlos con IA.</td>
+              <td class="num">10:47</td>
+              <td class="num">879</td>
+            </tr>
+            <tr>
+              <td><strong><a target="_blank" href="https://www.youtube.com/watch?v=M01eyd-SGHI">How to analyse video ads on meta (hook rate + hold rate)</a></strong><br/><span class="muted">Jim's Digital Marketing</span></td>
+              <td>Cómo configurar y leer Hook Rate + Hold Rate para decidir qué parte del video cambiar.</td>
+              <td class="num">5:36</td>
+              <td class="num">633</td>
+            </tr>
+            <tr>
+              <td><strong><a target="_blank" href="https://www.youtube.com/watch?v=wUDjOp7UuKs">Reverse-Engineered 500 Winning Meta Ads</a></strong><br/><span class="muted">Adam Taylor</span></td>
+              <td>Patrones estructurales repetidos en 500 anuncios ganadores de Meta Ads.</td>
+              <td class="num">17:38</td>
+              <td class="num">686</td>
+            </tr>
+            <tr>
+              <td><strong><a target="_blank" href="https://www.youtube.com/watch?v=tRfbHIMhZPE">Add Meta Ads MCP to Claude</a></strong><br/><span class="muted">Eamonn Cottrell</span></td>
+              <td>Conexión rápida del servidor MCP de Meta Ads en Claude.</td>
+              <td class="num">0:16</td>
+              <td class="num">4.5k</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- SECTION 04: 6 TECHNICAL BUILDS FOR MANUEL -->
+    <section>
+      <div class="sec-head">
+        <span class="sec-num">04</span>
+        <h2>6 Implementaciones Técnicas concretas para tu lado Dev (Roadmap Priorizado)</h2>
+      </div>
+      <p class="lead-p">
+        En lugar de comprar 5 SaaS caros ($300–$500/mes entre Foreplay, Perspective, BigIdeasDB y scrapers), aprovechando tu perfil técnico podés construir piezas livianas reutilizables directamente dentro de este repositorio:
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th># · Build Técnico</th><th>Ubicación / Stack</th><th>Qué resuelve para el equipo</th><th class="num">Esfuerzo</th><th class="num">Costo/mes</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>01 · Meta Ad Library Scraper + Archiver</strong></td>
+              <td><code>skills/ad-spy/scripts/spy_meta.py</code><br/>Fork de <code>RamsesAguirre777</code> (<code>crawl4ai</code> + Playwright) o Apify SDK</td>
+              <td>Scrapea anuncios activos (&gt;30d) por marca/keyword, guarda capturas <code>.png</code>, URLs de <code>.mp4</code>, fechas y EU Reach antes de que los apaguen.</td>
+              <td class="num">1 día</td>
+              <td class="num">$0 – $10</td>
+            </tr>
+            <tr>
+              <td><strong>02 · Video Ad Teardown Pipeline</strong></td>
+              <td><code>skills/ad-spy/scripts/teardown_video.py</code><br/><code>ffmpeg</code> + <code>faster-whisper</code> + Gemini Flash API</td>
+              <td>Toma 20 videos <code>.mp4</code> de anuncios ganadores y genera JSONs con hook exacto (0–3s visual + audio), dolor, estructura y CTA listos para Claude Code.</td>
+              <td class="num">4–6 hs</td>
+              <td class="num">~$0.01/vid</td>
+            </tr>
+            <tr>
+              <td><strong>03 · Pain Radar CLI (YouTube + Reddit + Stores)</strong></td>
+              <td><code>skills/pain-hunter/scripts/radar.py</code><br/>Python + YouTube resolver + Reddit/Upwork/AppStore</td>
+              <td>Automatiza las búsquedas de <code>pain-hunter</code>: resuelve URLs reales <code>watch?v=</code>, filtra hilos de "pocos upvotes / muchos comentarios" y genera insumos para el HTML.</td>
+              <td class="num">1 día</td>
+              <td class="num">$0</td>
+            </tr>
+            <tr>
+              <td><strong>04 · Remote MCP Server Template (Anti-Copia)</strong></td>
+              <td><code>templates/remote-mcp-starter/</code><br/>Cloudflare Workers (TS) o Railway FastMCP (Python) + Stripe</td>
+              <td>Esqueleto reutilizable de <strong>Puente Tonto Local + Cerebro Remoto</strong> con OAuth 2.1 / JWT, cuotas mensuales y rate-limiting para monetizar cualquier vertical.</td>
+              <td class="num">2 días</td>
+              <td class="num">$0 – $5</td>
+            </tr>
+            <tr>
+              <td><strong>05 · Motor de Quiz Funnels &amp; Calculadoras + CAPI</strong></td>
+              <td><code>templates/quiz-capi-nextjs/</code><br/>Next.js + Tailwind/Monograph + Meta Conversions API</td>
+              <td>Lanzar quizzes/calculadoras diagnósticas por vertical en 2 horas, disparando <code>QualifiedLead</code> a Meta CAPI solo cuando el lead califica (reemplaza Perspective/Typeform).</td>
+              <td class="num">1 día</td>
+              <td class="num">$0 (Vercel)</td>
+            </tr>
+            <tr>
+              <td><strong>06 · El Juez v2 (Hook/Hold Rate + Memoria)</strong></td>
+              <td><code>mcp.facebook.com/ads</code> o <code>attainmentlabs/meta-ads-mcp</code> + System User Token</td>
+              <td>Conectar tu cuenta publicitaria real para que Claude audite cada mañana CPA, CPM, Hook Rate y Hold Rate, apague perdedores y escriba aprendizajes en memoria.</td>
+              <td class="num">4 hs</td>
+              <td class="num">$0</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="note-box teal">
+        <strong class="lbl">Orden sugerido de ejecución (sin sobre-ingenierizar)</strong>
+        Empezá por <strong>Build 01 + Build 02</strong> (en un fin de semana ya tenés un espía real que baja anuncios y desarma videos automáticamente para tu compañero), elegí 1 vertical ganadora y recién ahí levantá <strong>Build 05 (Quiz/Mini-VSL)</strong> para validar ventas reales antes de invertir 2 días en <strong>Build 04 (Remote MCP + Stripe)</strong>.
+      </div>
+    </section>
+
+    <!-- SECTION 05: WHAT WAS UPGRADED IN OUR SKILLS -->
+    <section>
+      <div class="sec-head">
+        <span class="sec-num">05</span>
+        <h2>Mejoras ya aplicadas hoy a las skills del repositorio</h2>
+      </div>
+      <div class="grid-2">
+        <div class="box top-accent">
+          <div class="dossier-kicker">skills/pain-hunter/SKILL.md (v3)</div>
+          <h4>Nuevas señales integradas</h4>
+          <ul>
+            <li>Caza de <strong>extensiones/plugins abandonados</strong> (1k–10k usuarios + rating ~3★).</li>
+            <li>Regla de Reddit de <strong>"pocos upvotes, muchos comentarios"</strong> + guardado de hilos para pre-venta directa.</li>
+            <li>Auditoría de flujos rotos entre <strong>Excel y WhatsApp/Slack</strong> + reseñas 2–3★ en G2/Capterra.</li>
+          </ul>
+        </div>
+        <div class="box top-teal">
+          <div class="dossier-kicker teal">skills/ad-spy/SKILL.md (v2)</div>
+          <h4>Nuevas capacidades integradas</h4>
+          <ul>
+            <li><strong>Capa 1 de descubrimiento de productos por problema/área</strong> (SaaS, plugins, infoproductos y servicios) antes de comparar mercados.</li>
+            <li><strong>Pipeline Multimodal de Video Ads</strong> (Crawl4AI/Apify → Whisper → Gemini JSON → Claude Code) + repos GitHub listos.</li>
+            <li><strong>Matriz Diagnóstica 2×2 Hook Rate vs. Hold Rate</strong> para iterar anuncios en el Laboratorio.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

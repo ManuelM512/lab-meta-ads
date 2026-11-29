@@ -23,18 +23,19 @@ Antes de hablar de IA, documentá el día a día del trabajador como si se lo ex
 - **Diagrama visual / Mockup SVG "Antes vs. Después"** embebido en el HTML mostrando literalmente qué ve en pantalla hoy (dónde se traba, qué se rompe, cuántos pasos manuales hace) vs. cómo queda con Claude operando adentro.
 - **Videos de referencia reales (YouTube):** buscar y enlazar **URLs directas a videos verificados (`https://www.youtube.com/watch?v=...`)** con duración y canal reales (NUNCA links a resultados de búsqueda `youtube.com/results?...`) para que el equipo pueda ver el dolor o la herramienta actual en acción con 1 clic.
 
-### Paso 2 — Auditoría de Tiendas de Plugins Viejos (Evidencia de Pago + Links Oficiales)
+### Paso 2 — Auditoría de Tiendas de Plugins Viejos y Extensiones Abandonadas (Evidencia de Pago + Links Oficiales)
 Buscá en el marketplace o ecosistema del software y registrá **nombres reales, precios verificados, links directos a las páginas oficiales y quejas recientes (2024–2026)**:
 - CAD/BIM: **Autodesk App Store** (`apps.autodesk.com`)
 - Diseño/Video: **Adobe Exchange**, **aescripts**, **65bit / Meadows / Em Software**
 - Office/Finanzas: **Microsoft AppSource**
 - Agro / GIS: **QGIS Plugins (`plugins.qgis.org`)**, **Ag Leader SMS**, **FieldView**, **Auravant**, **SIMA**
-- Web/E-commerce: **Chrome Web Store**, **Shopify App Store**
+- Web/E-commerce: **Chrome Web Store**, **Shopify App Store**, **G2 / Capterra** (reseñas de 2–3★ en *"What do you dislike?"*)
 
-**Señales de oro:**
-- Huecos de precio gigantes (gratis roto vs. plugin de $300–$3.000).
-- Cambios recientes de gratis → suscripción por asiento (generan éxodo).
-- Reseñas de 1–3★ por UI anticuada, límites por página/crédito o falta de compatibilidad local.
+**Señales de oro (Playbook Greg Isenberg / Unbundling):**
+- **Huecos de precio gigantes:** gratis roto vs. plugin enterprise de $300–$3.000.
+- **Extensiones/Plugins abandonados:** herramientas con **1.000 a 10.000+ usuarios** pero rating **~3★** y reseñas diciendo *"se rompió tras el último update y el autor no responde"*.
+- **Cambios de modelo:** plugins que pasaron de gratis a suscripción cara por asiento (generan éxodo inmediato).
+- **Auditoría "Spreadsheet & Slack":** procesos que las pymes hoy parchan a mano entre Excel, PDFs y WhatsApp/Slack.
 
 ### Paso 3 — Minería de Foros y Subreddits (Citas Literales + Links Verificables)
 Ejecutá búsquedas dirigidas filtradas por 2024–2026 en Reddit y foros del software:
@@ -45,8 +46,10 @@ site:reddit.com/r/<SUBREDDIT> ("automate" OR "tedious" OR "hours every week" OR 
 site:reddit.com/r/<SUBREDDIT> ("alternative to <PLUGIN_CARO>" OR "too expensive" OR "stopped working") 2025 OR 2026
 ```
 
-**Requisito obligatorio de evidencia:**
-- Guardar y mostrar **citas literales / extractos fieles** de usuarios reales (con mención del subreddit/fuente, contexto y link directo al hilo o búsqueda exacta para auditarlo en 1 clic). Nunca inventar citas ni precios.
+**Trucos de filtrado de alto valor:**
+- **Regla de "pocos upvotes, muchos comentarios":** en Reddit, un hilo con pocos likes pero 30+ comentarios casi siempre indica un dolor real y urgente que genera debate operativo.
+- **Pre-venta directa en la fuente:** guardar los links de los hilos exactos para volver luego y validar el MVP directamente con las personas que expresaron el dolor.
+- **Requisito obligatorio de evidencia:** guardar y mostrar **citas literales / extractos fieles** de usuarios reales (con mención del subreddit/fuente, contexto y link directo al hilo o búsqueda exacta para auditarlo en 1 clic). Nunca inventar citas ni precios.
 
 ### Paso 4 — Validación Cruzada de Demanda (Upwork + Meta Ad Library)
 - **Upwork / Fiverr:** Confirmar si empresas pagan hoy a humanos por tareas manuales dentro de ese software.

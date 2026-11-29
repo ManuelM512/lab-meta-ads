@@ -12,19 +12,20 @@ Repositorio de investigación, reportes visuales, transcripciones y skills para 
   - [`deep-dive-agro.html`](reportes/deep-dive-agro.html) — Dossier 02: Agro & Agricultura de Precisión (QGIS, Ag Leader SMS, PDFs de suelo → prescripciones VRA, contexto UY/AR).
   - [`economia-pricing-y-proyecciones.html`](reportes/economia-pricing-y-proyecciones.html) — Dossier 03: Pricing MCP, costos API/infra, SOM por vertical y simulador interactivo a 12 meses.
   - [`ad-spy-4-industrias.html`](reportes/ad-spy-4-industrias.html) — Dossier 04: Espionaje de anuncios en las 4 industrias, fórmulas UE/DSA, calculadora de gasto estimado y arbitraje USA/EN → ES/LATAM.
+  - [`playbooks-y-arquitectura-tecnica.html`](reportes/playbooks-y-arquitectura-tecnica.html) — Dossier 05: Playbooks reales 2025–2026 (video teardown multimodal, Hook/Hold Rate, 4 motores de Greg Isenberg, repos MCP open-source) y 6 implementaciones técnicas priorizadas.
 - `skills/` — **Skills reutilizables** para Claude Code / Antigravity ([ver guía](skills/README.md)):
   - [`youtube-transcribe`](skills/youtube-transcribe/SKILL.md) — Transcribir videos de YouTube y extraer capturas.
-  - [`pain-hunter`](skills/pain-hunter/SKILL.md) — Protocolo de 6 pasos para detectar y comprobar dolores vivos en cualquier industria.
-  - [`ad-spy`](skills/ad-spy/SKILL.md) — Protocolo forense para espiar anuncios pagos, inferir rentabilidad (UE/DSA) y detectar arbitraje geográfico.
+  - [`pain-hunter`](skills/pain-hunter/SKILL.md) — Protocolo de 6 pasos (v3) para detectar y comprobar dolores vivos en cualquier industria.
+  - [`ad-spy`](skills/ad-spy/SKILL.md) — Protocolo de 2 capas (v2): descubrimiento de productos por problema + forense de anuncios, Hook/Hold Rate y arbitraje.
 - `notas/` — Base de conocimiento en Markdown para los agentes.
 - `transcripts/` — Transcripciones completas de videos de referencia.
 - `CLAUDE.md` / `AGENTS.md` — Reglas del repo (incluye la regla de producir siempre salidas visuales en HTML para humanos con `reportes/theme.css`).
 
-## Próximos Pasos (Roadmap)
+## Próximos Pasos (Roadmap Técnico — ver detalle en Dossier 05)
 
-- [ ] **Script real de scrapeo para `ad-spy` y `pain-hunter`** (`skills/ad-spy/scripts/` y `skills/pain-hunter/scripts/`):
-  - Scraper con **Playwright / Apify** para Meta Ad Library que extraiga anuncios activos (`>30 días`), copy, fechas de inicio, EU Reach (DSA) y guarde capturas de pantalla automáticamente en los reportes.
-  - Utilidad reutilizable en Python para resolver URLs directas verificadas de YouTube (`watch?v=`) y minar Reddit / Upwork / tiendas de plugins sin hacerlo manual.
-- [ ] **Seleccionar 1 vertical prioritaria** (entre InDesign/Catálogos, Contabilidad/PDF Local-First, AutoCAD/Revit MEP o Agro) y diseñar el primer test de humo (**Quiz / Mini-VSL** + Laboratorio CBO en Meta Ads).
-- [ ] **Plantilla base anti-copia:** armar el esqueleto reutilizable de **Puente Tonto Local + Cerebro MCP Remoto (HTTPS + OAuth/licencia Stripe)** para las primeras mini-soluciones vendibles.
-- [ ] **Conectar Meta Ads MCP + System User Token** para montar el flujo de Laboratorio + El Juez.
+- [ ] **Build 01 — Meta Ad Library Scraper + Archiver (`skills/ad-spy/scripts/spy_meta.py`):** fork de `RamsesAguirre777/facebook-ads-library-mcp` (`crawl4ai` + Playwright) o Apify para bajar anuncios activos `>30d`, fechas, EU Reach y capturas automáticas.
+- [ ] **Build 02 — Video Ad Teardown Pipeline (`skills/ad-spy/scripts/teardown_video.py`):** `ffmpeg` + `faster-whisper` + Gemini Flash multimodal para desarmar hooks (0–3s visual/audio), ángulos y CTAs en JSON para Claude Code.
+- [ ] **Build 03 — Pain Radar CLI (`skills/pain-hunter/scripts/radar.py`):** resolver URLs directas de YouTube (`watch?v=`) + filtrar hilos de Reddit ("pocos upvotes, muchos comentarios"), Upwork y extensiones abandonadas.
+- [ ] **Build 04 — Remote MCP Server Template (`templates/remote-mcp-starter/`):** plantilla anti-copia (**Puente Tonto Local + Cerebro MCP Remoto** en Cloudflare Workers / Railway con OAuth 2.1 + cuotas Stripe).
+- [ ] **Build 05 — Motor de Quiz Funnels & Calculadoras + CAPI (`templates/quiz-capi-nextjs/`):** Next.js + Meta Conversions API selectivo para validar la primera vertical ganadora.
+- [ ] **Build 06 — Conexión Meta Ads MCP + El Juez v2:** conectar `mcp.facebook.com/ads` o `attainmentlabs/meta-ads-mcp` + System User Token con auditoría diaria de CPA, Hook Rate y Hold Rate.

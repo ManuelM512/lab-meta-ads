@@ -84,10 +84,26 @@ Sobre los productos y anunciantes descubiertos en el Paso 1, aplicar **5 señale
 - **Descubrimiento de productos/infoproductos:** G2, Capterra, Product Hunt, Hotmart (Más Calientes), Gumroad, Skool/Whop, tiendas de plugins (Autodesk, Adobe, AppSource, Shopify, Chrome Web Store).
 - **Videos reales en YouTube:** buscar URLs directas verificadas (`https://www.youtube.com/watch?v=<ID>`, nunca links a búsquedas) y usar `skills/youtube-transcribe/SKILL.md` (`yt-transcribe "<URL>" --frames`) para analizar guiones y sacar capturas cuadro a cuadro de demos/anuncios.
 
-### Nivel 2 — Extracción Automatizada (Playwright MCP / Apify)
-> **Nota técnica:** NO usar la API oficial de Meta (`ads_archive`) para comerciales en EE.UU./LATAM porque devuelve vacío (solo cubre UE/UK y políticos).
-- **MCP Playwright local:** `facebook-ads-library-mcp` o script propio para bajar copy, fechas, videos/imágenes y capturas antes de que apaguen el anuncio.
-- **Apify Actors:** `automation-lab/facebook-ads-library` o `leadsbrary/meta-ads-library-scraper` → filtrar `days_active >= 30` → análisis con LLM de visión.
+### Nivel 2 — Extracción Automatizada y Teardown Multimodal de Video (Playwright/Crawl4AI + Apify + Whisper + Gemini)
+> **Nota técnica:** NO usar la API oficial de Meta (`ads_archive`) para comerciales en EE.UU./LATAM porque devuelve vacío (solo cubre UE/UK y políticos). Tampoco gastar semanas manteniendo scrapers caseros contra X/Twitter (API Pro cuesta $5.000/m y tiene muros anti-bot fuertes); usar herramientas probadas:
+- **MCPs Open-Source listos en GitHub:**
+  - `RamsesAguirre777/facebook-ads-library-mcp` (Python + **`crawl4ai`** + Chromium headless; expone `search_ad_library` y `scrape_ad_library_url`).
+  - `proxy-intell/facebook-ads-library-mcp` (conector rápido Meta Ad Library).
+  - `attainmentlabs/meta-ads-mcp` y `aaronpdoherty/meta-ads-genius` (para auditar tu propia cuenta + learning phase / breakdown effect).
+- **Pipeline de Video Ad Teardown (estándar 2025–2026):**
+  1. **Apify / Crawl4AI** extrae anuncios activos `>= 30 días` + URL directa del video (`hd_src` / `sd_src`).
+  2. Descarga local del `.mp4` + transcripción con **`faster-whisper`**.
+  3. **Gemini Multimodal (Flash/Pro)** recibe video + transcript y devuelve JSON estructurado: `hook_duration_seconds`, `hook_type`, `visual_hook_description` (exactos primeros 3s), `audio_hook_transcript`, `core_angle_or_pain_point`, `framework_structure`, `cta_text`, `creative_swipe_notes`.
+  4. **Claude Code** lee la carpeta de JSONs y genera briefs y guiones nuevos para tu Laboratorio / Lego System.
+
+### Diagnóstico Post-Lanzamiento (Matriz 2×2: Hook Rate vs. Hold Rate)
+Al replicar anuncios ganadores espiados en tu Laboratorio, configurar estas dos métricas custom en Meta Ads Manager:
+- **Hook Rate (Thumb-Stop):** `(3-Second Video Plays / Impressions) × 100` — objetivo **> 30%–40%**.
+- **Hold Rate (Retención):** `(ThruPlays / 3-Second Video Plays) × 100` — objetivo **> 20%–35%**.
+- **Reglas de iteración:**
+  - *Hook Bajo + Hold Alto:* el cuerpo funciona pero nadie frena el scroll → **cambiá solo los primeros 3 segundos** (NO toques el cuerpo).
+  - *Hook Alto + Hold Bajo:* clickbait o ritmo lento → recortá aire muerto y mostrá la demo antes.
+  - *Hook Alto + Hold Alto:* ganador certificado → escalá y generá 3 hooks nuevos sobre ese cuerpo.
 
 ### Nivel 3 — Herramientas Pro (si escalan presupuesto)
 - **Foreplay** (swipe files permanentes), **Atria AI** (Meta+TikTok con etiquetado IA y MCP), **AdSpy** (búsqueda en comentarios).
