@@ -18,4 +18,13 @@ Repositorio de investigación, reportes visuales, transcripciones y skills para 
   - [`ad-spy`](skills/ad-spy/SKILL.md) — Protocolo forense para espiar anuncios pagos, inferir rentabilidad (UE/DSA) y detectar arbitraje geográfico.
 - `notas/` — Base de conocimiento en Markdown para los agentes.
 - `transcripts/` — Transcripciones completas de videos de referencia.
-- `CLAUDE.md` / `AGENTS.md` — Reglas del repo (incluye la regla de producir siempre salidas visuales en HTML para humanos).
+- `CLAUDE.md` / `AGENTS.md` — Reglas del repo (incluye la regla de producir siempre salidas visuales en HTML para humanos con `reportes/theme.css`).
+
+## Próximos Pasos (Roadmap)
+
+- [ ] **Script real de scrapeo para `ad-spy` y `pain-hunter`** (`skills/ad-spy/scripts/` y `skills/pain-hunter/scripts/`):
+  - Scraper con **Playwright / Apify** para Meta Ad Library que extraiga anuncios activos (`>30 días`), copy, fechas de inicio, EU Reach (DSA) y guarde capturas de pantalla automáticamente en los reportes.
+  - Utilidad reutilizable en Python para resolver URLs directas verificadas de YouTube (`watch?v=`) y minar Reddit / Upwork / tiendas de plugins sin hacerlo manual.
+- [ ] **Seleccionar 1 vertical prioritaria** (entre InDesign/Catálogos, Contabilidad/PDF Local-First, AutoCAD/Revit MEP o Agro) y diseñar el primer test de humo (**Quiz / Mini-VSL** + Laboratorio CBO en Meta Ads).
+- [ ] **Plantilla base anti-copia:** armar el esqueleto reutilizable de **Puente Tonto Local + Cerebro MCP Remoto (HTTPS + OAuth/licencia Stripe)** para las primeras mini-soluciones vendibles.
+- [ ] **Conectar Meta Ads MCP + System User Token** para montar el flujo de Laboratorio + El Juez.
