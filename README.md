@@ -48,20 +48,11 @@ Cada mañana `judge.py` evalúa las campañas con reglas matemáticas estrictas 
 
 ---
 
-## Arquitectura End-to-End (Los 7 Builds)
+## Mapa Visual Funcional y de Arquitectura (Capacidades, Flujo y Upgrade Path)
 
-```text
-[03 Pain Radar] ──▶ [01 Meta Ad Spy] ──▶ [02 Video Teardown (claude/agy CLI)]
-                                                     │
-                                                     ▼
-[04 Remote MCP Starter] ◀──── Producto Anti-Copia (Cerebro Remoto + Puente Local)
-                                                     │
-                                                     ▼
-[05 Quiz + CAPI Selectivo] ──(POST /api/ingest/quiz-event)──┐
-                                                             ▼
-[06 El Juez v2 (Meta API)] ──(POST /api/ingest/judge-metrics)─▶ [07 Operator Command Center :8070]
-                                                                (Embudo + Porqué + Descartados + CRM Caja)
-```
+Este mapa muestra cómo interactúan los **7 Builds** en 3 capas operativas (hoy $0 en APIs externas usando tus suscripciones locales `claude` / `agy`) y exactamente dónde enchufar la **Capa 4 de APIs Pagas a futuro** cuando escale el volumen:
+
+![Mapa Visual Funcional y de Arquitectura del Laboratorio](docs/screenshots/06-mapa-funcional-arquitectura.png)
 
 ### Política IA "Subscription-First" (Sin API keys obligatorias)
 Todos los módulos que usan análisis IA (`Build 02`, `Build 06 --ai-brief` y `Build 07`) **auto-detectan primero si el usuario tiene `claude` (Claude Code) o `agy` (Antigravity CLI) instalados** en el `PATH` para invocar su suscripción activa sin gastar API keys externas. Solo recurren a `GEMINI_API_KEY` / `ANTHROPIC_API_KEY` si no encuentran ningún CLI local.
@@ -106,6 +97,30 @@ python skills/meta-judge/scripts/judge.py --input skills/meta-judge/scripts/samp
 - `skills/` — Skills reutilizables ([ver guía](skills/README.md)): `youtube-transcribe`, `pain-hunter`, `ad-spy`, `meta-judge`.
 - `templates/` — Plantillas desplegables: `remote-mcp-starter/`, `quiz-capi-starter/`, `operator-command-center/`.
 - `reportes/theme.css` — Hoja de estilos Monograph compartida (los `reportes/*.html` se generan **solo en local**, ignorados en `.gitignore`).
-- `docs/screenshots/` — Capturas sanitizadas de la demo para documentación.
+- `docs/screenshots/` — Capturas sanitizadas de la demo y del mapa funcional para documentación.
 - `notas/` y `transcripts/` — Base de conocimiento interna para agentes.
 - `CLAUDE.md` / `AGENTS.md` — Reglas operativas obligatorias para cualquier agente que trabaje en este repo.
+
+---
+
+## Next Steps — Roadmap de APIs Pagas a Futuro y Sinergias Combinadas
+
+> **Estado actual:** Por diseño, **hoy no hay APIs pagas integradas por obligación** (solo hooks opcionales de `Stripe`, `Meta Graph API / CAPI` y `GEMINI_API_KEY`/`ANTHROPIC_API_KEY`). Todo corre a **$0 extra** con suscripciones locales `claude`/`agy` + Playwright + Arctic Shift + SQLite hasta validar tracción real.
+
+Cuando empiece a correr pauta real y aparezcan las primeras ventas, estas son las **integraciones pagas (o freemium) priorizadas** y **cómo combinarlas entre sí** para multiplicar resultados:
+
+| Etapa | API / Servicio | Costo ref. | En qué Build se enchufa | Qué mejora aporta |
+| :--- | :--- | :--- | :--- | :--- |
+| **Inmediato (Etapa 0)** | **PostHog** (Free tier 1M eventos) | `$0/mes` | Build 05 (`quiz-capi-starter`) | Muestra exactamente en qué pregunta del Quiz abandona la gente + grabaciones de sesión. |
+| **Inmediato (Etapa 0)** | **Meta Offline Conversions API** | `$0` (API propia) | Build 07 (`PATCH /api/deals/{id}`) | Al marcar un deal como `GANADO` ($) en el CRM, dispara `Purchase` real con `fbclid` a Meta para entrenar por caja cobrada. |
+| **Tracción ($1k–$5k/m ads)** | **Apify Meta Ad Library Actor** | `$10–$25/mes` (pay-as-you-go) | Build 01 (`spy_meta.py --source apify`) | Corre 20–50 búsquedas en paralelo en la nube con proxies residenciales sin bloqueos de IP ni Chromium local. |
+| **Tracción ($1k–$5k/m ads)** | **Higgsfield / ElevenLabs / HeyGen** | `$20–$40/mes` | Post-Build 02 (`teardowns.json`) | Convierte los hooks remix en 10–30 variaciones de estáticos/locuciones/video (*Lego System*) en minutos. |
+| **Tracción ($1k–$5k/m ads)** | **Stape.io (Server-Side GTM)** | `$20/mes` | Build 05 (`quiz-capi-starter`) | Cookies first-party que suben el *Event Match Quality* (EMQ) de Meta CAPI y bajan el CPL calificado. |
+| **Tracción ($1k–$5k/m ads)** | **Resend + WhatsApp Cloud API + Cal.com** | `$0–$20/mes` | Build 05 + Build 07 (CRM) | Respuesta automática en <60s al `QualifiedLead` con su diagnóstico ROI y link de demo. |
+| **Escala (>$10k/m ads)** | **Foreplay / Motion** | `$49–$250+/mes` | Complemento a Build 01 + Build 07 | Archivo perpetuo de anuncios rivales aunque los borren + colaboración para equipo creativo grande. |
+
+### Cómo combinarlas (4 Bucles de Sinergia Compuesta)
+1. **Fábrica Semanal de Creativos:** `Apify (batch lunes)` → `Build 02 (claude/agy CLI desarma 0–3s)` → `ElevenLabs / Higgsfield (genera 10 variantes Lego)` → carga automática de hipótesis en `Build 07 (Laboratorio 40%)`.
+2. **Optimización de Embudo:** `PostHog (detecta pregunta con mayor drop-off)` + `Stape sGTM (sube EMQ de CAPI)` → reduce fuga del Quiz y mejora calidad de tráfico entrante.
+3. **Velocidad Comercial (<60s):** `Build 05 (QualifiedLead)` → `Build 07 (crea deal)` → dispara `Resend / WhatsApp` con el cálculo de ahorro + agenda `Cal.com` → sube tasa de asistencia a demo.
+4. **Cierre del Bucle por Caja Real:** `Comercial marca GANADO ($) en Build 07` → `Meta Offline Conversions (Purchase con fbclid)` → `Build 06 (El Juez v2)` prioriza escalado sobre anuncios que generan facturas reales, no solo leads baratos.
