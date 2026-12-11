@@ -1,6 +1,6 @@
 # Meta Ads & AI Mini-Solutions Lab
 
-Sistema operativo open-source de **investigación de mercado, inteligencia competitiva, producto anti-copia y control comercial de pauta** para descubrir dolores reales en industrias tradicionales, construir mini-soluciones conectadas al software diario del trabajador (*Fórmula AutoCAD / MCP*) y medir en **una sola pantalla** qué anuncios generan caja real y cuáles queman presupuesto.
+**Knowledge base y toolkit open-source** de investigación de mercado, inteligencia competitiva, productos MCP anti-copia y control operativo de pauta/embudos. Reúne playbooks, skills reutilizables para agentes de IA y 7 implementaciones listas para clonar, adaptar a cualquier vertical y extender.
 
 > **Privacidad por diseño:** Todos los reportes HTML generados por las skills y scripts viven **únicamente en local** (`reportes/*.html` está en `.gitignore`) usando la hoja de estilos compartida [`reportes/theme.css`](reportes/theme.css). En GitHub solo se versiona el código, las skills, las plantillas y las capturas demo mockeadas de abajo.  
 > **Para Agentes IA (Claude Code, Antigravity, Codex, Cursor):** Leé primero [`llms.txt`](llms.txt) y [`AGENTS.md`](AGENTS.md) para ver todos los entrypoints, esquemas SQLite, endpoints REST y comandos de test en menos de 30 segundos.
@@ -103,24 +103,24 @@ python skills/meta-judge/scripts/judge.py --input skills/meta-judge/scripts/samp
 
 ---
 
-## Next Steps — Roadmap de APIs Pagas a Futuro y Sinergias Combinadas
+## Next Steps de Desarrollo (Roadmap Técnico del Repositorio)
 
-> **Estado actual:** Por diseño, **hoy no hay APIs pagas integradas por obligación** (solo hooks opcionales de `Stripe`, `Meta Graph API / CAPI` y `GEMINI_API_KEY`/`ANTHROPIC_API_KEY`). Todo corre a **$0 extra** con suscripciones locales `claude`/`agy` + Playwright + Arctic Shift + SQLite hasta validar tracción real.
+> **Estado actual:** Los 7 Builds base están completos y funcionan a **$0 en APIs externas** priorizando suscripciones locales (`claude` / `agy` CLI) + Playwright + Arctic Shift + SQLite. Las siguientes iteraciones son mejoras técnicas abiertas para extender la plataforma y combinar integraciones pagas/freemium de forma modular.
 
-Cuando empiece a correr pauta real y aparezcan las primeras ventas, estas son las **integraciones pagas (o freemium) priorizadas** y **cómo combinarlas entre sí** para multiplicar resultados:
+### 1. Integraciones Técnicas Planificadas (APIs & Conectores Modulares)
 
-| Etapa | API / Servicio | Costo ref. | En qué Build se enchufa | Qué mejora aporta |
-| :--- | :--- | :--- | :--- | :--- |
-| **Inmediato (Etapa 0)** | **PostHog** (Free tier 1M eventos) | `$0/mes` | Build 05 (`quiz-capi-starter`) | Muestra exactamente en qué pregunta del Quiz abandona la gente + grabaciones de sesión. |
-| **Inmediato (Etapa 0)** | **Meta Offline Conversions API** | `$0` (API propia) | Build 07 (`PATCH /api/deals/{id}`) | Al marcar un deal como `GANADO` ($) en el CRM, dispara `Purchase` real con `fbclid` a Meta para entrenar por caja cobrada. |
-| **Tracción ($1k–$5k/m ads)** | **Apify Meta Ad Library Actor** | `$10–$25/mes` (pay-as-you-go) | Build 01 (`spy_meta.py --source apify`) | Corre 20–50 búsquedas en paralelo en la nube con proxies residenciales sin bloqueos de IP ni Chromium local. |
-| **Tracción ($1k–$5k/m ads)** | **Higgsfield / ElevenLabs / HeyGen** | `$20–$40/mes` | Post-Build 02 (`teardowns.json`) | Convierte los hooks remix en 10–30 variaciones de estáticos/locuciones/video (*Lego System*) en minutos. |
-| **Tracción ($1k–$5k/m ads)** | **Stape.io (Server-Side GTM)** | `$20/mes` | Build 05 (`quiz-capi-starter`) | Cookies first-party que suben el *Event Match Quality* (EMQ) de Meta CAPI y bajan el CPL calificado. |
-| **Tracción ($1k–$5k/m ads)** | **Resend + WhatsApp Cloud API + Cal.com** | `$0–$20/mes` | Build 05 + Build 07 (CRM) | Respuesta automática en <60s al `QualifiedLead` con su diagnóstico ROI y link de demo. |
-| **Escala (>$10k/m ads)** | **Foreplay / Motion** | `$49–$250+/mes` | Complemento a Build 01 + Build 07 | Archivo perpetuo de anuncios rivales aunque los borren + colaboración para equipo creativo grande. |
+| Prioridad | Módulo / Integración | En qué Build se enchufa | Alcance de desarrollo |
+| :--- | :--- | :--- | :--- |
+| **P1** | **PostHog Analytics + Drop-off Tracking** | Build 05 (`quiz-capi-starter`) | Agregar emisión opcional de eventos por pregunta (`q1..q5`) vía `POSTHOG_API_KEY` + envío al endpoint `/api/ingest/quiz-event` del Build 07. |
+| **P1** | **Meta Offline Conversions Webhook** | Build 07 (`PATCH /api/deals/{id}`) | Cuando un deal pase a estado `GANADO`, disparar opcionalmente un evento server-side `Purchase` a Meta CAPI con `fbclid` y monto cobrado (controlado por `DRY_RUN`). |
+| **P1** | **Docker Compose Unificado** | Raíz (`docker-compose.yml`) | Levantar Builds 04 (`:8000`), 05 (`:3456`) y 07 (`:8070`) con un solo comando, volúmenes persistentes SQLite y `.env` compartido. |
+| **P2** | **Conector Batch en la Nube (`--source apify`)** | Build 01 (`spy_meta.py`) | Sumar flag opcional `--source apify` (Apify Meta Ad Library Actor) para correr 20–50 búsquedas en paralelo sin bloqueos de IP local manteniendo el mismo esquema `ads.json`. |
+| **P2** | **Generador de Variantes Creativas (*Lego System*)** | Post-Build 02 (`teardowns.json`) | Script puente que tome `remix_hooks_es` de `teardowns.json` y genere borradores de locución/estáticos vía APIs opcionales (`ElevenLabs`, `Higgsfield`, `HeyGen`) registrando la hipótesis automáticamente en Build 07. |
+| **P2** | **Notificaciones y Seguimiento Automático** | Build 05 + Build 07 | Webhooks opcionales hacia `Resend`, `WhatsApp Cloud API` o `Cal.com` al registrar un `QualifiedLead` en el Command Center. |
+| **P2** | **Server-Side GTM / Stape.io Adapter** | Build 05 (`quiz-capi-starter`) | Soporte para enviar eventos CAPI vía endpoint custom first-party (`STAPE_ENDPOINT`) para elevar el *Event Match Quality* (EMQ). |
+| **P3** | **Cron / GitHub Actions + Exportador Estático** | Build 06 + Build 07 | Plantilla de workflow programado para correr `judge.py --live --push-command-center` cada mañana y comando `export_snapshot.py` para generar un HTML autocontenido del tablero. |
 
-### Cómo combinarlas (4 Bucles de Sinergia Compuesta)
-1. **Fábrica Semanal de Creativos:** `Apify (batch lunes)` → `Build 02 (claude/agy CLI desarma 0–3s)` → `ElevenLabs / Higgsfield (genera 10 variantes Lego)` → carga automática de hipótesis en `Build 07 (Laboratorio 40%)`.
-2. **Optimización de Embudo:** `PostHog (detecta pregunta con mayor drop-off)` + `Stape sGTM (sube EMQ de CAPI)` → reduce fuga del Quiz y mejora calidad de tráfico entrante.
-3. **Velocidad Comercial (<60s):** `Build 05 (QualifiedLead)` → `Build 07 (crea deal)` → dispara `Resend / WhatsApp` con el cálculo de ahorro + agenda `Cal.com` → sube tasa de asistencia a demo.
-4. **Cierre del Bucle por Caja Real:** `Comercial marca GANADO ($) en Build 07` → `Meta Offline Conversions (Purchase con fbclid)` → `Build 06 (El Juez v2)` prioriza escalado sobre anuncios que generan facturas reales, no solo leads baratos.
+### 2. Arquitectura de Sinergias (Cómo se combinan estas mejoras entre sí)
+- **Pipeline Creativo Automatizado:** `Apify (batch)` → `Build 02 (claude/agy CLI desarma 0–3s)` → `Generador de variantes (ElevenLabs / Higgsfield)` → alta automática con hipótesis en `Build 07`.
+- **Optimización de Conversión:** `PostHog (drop-off por pregunta)` + `Stape sGTM (EMQ CAPI)` → iteración de `quiz.config.json` con datos reales de abandono.
+- **Bucle Cerrado de Atribución:** `Build 05 (QualifiedLead)` → `Build 07 (CRM + notificación Resend/WhatsApp)` → `Deal GANADO` → `Meta Offline Conversions (Purchase con fbclid)` → `Build 06 (El Juez v2)` ajusta recomendaciones sobre caja real.
