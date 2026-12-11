@@ -162,16 +162,20 @@ Puntuar cada oportunidad de 1 a 5 en 5 criterios:
 ## Automatización CLI incluida (Builds 01 y 02)
 1. **Build 01 — Captura automática de Meta Ad Library (`scripts/spy_meta.py`):**
 ```powershell
-python skills/ad-spy/scripts/spy_meta.py --query "Holded" --country ES --limit 15
+python skills/ad-spy/scripts/spy_meta.py --query "Holded" --country ES --max-ads 15
 ```
 Genera `ad-spy-data/<slug>/ads.json`, previews locales y `reportes/spy-<slug>.html`.
 
 2. **Build 02 — Video Ad Teardown Pipeline (`scripts/teardown_video.py`):**
 ```powershell
+# Con suscripción local SIN API KEY (invoca `claude -p` o `agy -p` sobre los 3 keyframes)
+python skills/ad-spy/scripts/teardown_video.py --ads-json ad-spy-data/holded-es/ads.json --max-videos 2 --provider claude-cli
+python skills/ad-spy/scripts/teardown_video.py --ads-json ad-spy-data/holded-es/ads.json --max-videos 2 --provider agy-cli
+
 # Offline (FFmpeg 3 keyframes + Whisper VAD local)
 python skills/ad-spy/scripts/teardown_video.py --ads-json ad-spy-data/holded-es/ads.json --max-videos 2 --provider none --whisper-model tiny
 
-# Multimodal con Gemini Flash (setear GEMINI_API_KEY)
+# Multimodal vía API opcional (Gemini Flash)
 python skills/ad-spy/scripts/teardown_video.py --ads-json ad-spy-data/holded-es/ads.json --max-videos 3 --provider gemini
 ```
 Genera `ad-spy-data/<slug>/teardowns.json` y `reportes/teardown-<slug>.html`.
