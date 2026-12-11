@@ -1,9 +1,50 @@
 # Meta Ads & AI Mini-Solutions Lab
 
-Repositorio operativo de investigación, inteligencia competitiva, plantillas anti-copia y tablero comercial para descubrir dolores reales en industrias tradicionales, construir mini-soluciones defendibles con Claude/MCP y operarlas con Meta Ads + Quiz CAPI + CRM.
+Sistema operativo open-source de **investigación de mercado, inteligencia competitiva, producto anti-copia y control comercial de pauta** para descubrir dolores reales en industrias tradicionales, construir mini-soluciones conectadas al software diario del trabajador (*Fórmula AutoCAD / MCP*) y medir en **una sola pantalla** qué anuncios generan caja real y cuáles queman presupuesto.
 
-> **Lectura humana (visual):** Abrí [`reportes/index.html`](reportes/index.html) en tu navegador (estética Stripe Press / FT Monograph).  
-> **Lectura rápida para Agentes IA (Claude Code, Antigravity, Codex, Cursor):** Leé primero [`llms.txt`](llms.txt) y [`AGENTS.md`](AGENTS.md) para ver todos los entrypoints, contratos y comandos de verificación en menos de 30 segundos.
+> **Privacidad por diseño:** Todos los reportes HTML generados por las skills y scripts viven **únicamente en local** (`reportes/*.html` está en `.gitignore`) usando la hoja de estilos compartida [`reportes/theme.css`](reportes/theme.css). En GitHub solo se versiona el código, las skills, las plantillas y las capturas demo mockeadas de abajo.  
+> **Para Agentes IA (Claude Code, Antigravity, Codex, Cursor):** Leé primero [`llms.txt`](llms.txt) y [`AGENTS.md`](AGENTS.md) para ver todos los entrypoints, esquemas SQLite, endpoints REST y comandos de test en menos de 30 segundos.
+
+---
+
+## Qué logra este repositorio (De Cero a Caja Real Medible)
+
+1. **Detecta dolores con intención de pago antes de escribir código (Build 03):** mina hilos reales de Reddit (vía Arctic Shift API, rankeados por ratio *comentarios/upvotes*) y resuelve videos directos de YouTube (`watch?v=`) para entender el flujo exacto del rubro.
+2. **Espía qué anuncios pagan cuentas hoy y desarma sus primeros 3 segundos (Builds 01 + 02):** captura anuncios activos de Meta Ad Library vía Playwright/GraphQL (días activos, variantes, landings, `.mp4` HD) y desarma los videos con FFmpeg + `faster-whisper` + **`claude` / `agy` CLI sin gastar API key**.
+3. **Empaqueta automatizaciones sin que te las copien (Build 04):** plantilla FastAPI de **Servidor MCP Remoto** (licencias, cuotas, rate-limit y webhooks Stripe) + *Puente Tonto Local* para que tus prompts y lógica nunca salgan de tu servidor.
+4. **Entrena a Meta solo con compradores calificados (Build 05):** Quiz interactivo con calculadora de ROI que dispara **Meta Conversions API (`QualifiedLead` con SHA-256)** únicamente si el lead supera el puntaje mínimo, reenviando automáticamente cada lead al CRM.
+5. **Controla cada dólar y atribuye ventas reales por creativo en una sola pantalla (Builds 06 + 07):** combina las reglas matemáticas de **El Juez v2** (Hook Rate vs. Hold Rate + memoria persistente) con el **Operator Command Center** (embudo completo Meta → Quiz → CRM, ficha del *"porqué"* de cada anuncio, cementerio de descartados con P&L y ROAS de caja real).
+
+---
+
+## Demo Visual End-to-End (Datos Mockeados)
+
+Todas las capturas siguientes fueron generadas levantando los servidores reales del repositorio con datos de demostración (`seed_demo.py` + `sample_ads.json`):
+
+### 1. Pantalla Única del Comercial: KPIs, Mix 40/40/20 y Embudo Completo (Build 07)
+Arriba a la derecha el tablero **auto-detecta `claude-cli` o `agy-cli`** para generar briefs comerciales usando tu suscripción local sin API key. Debajo muestra el gasto total (y qué % se quemó en descartados), Leads Calificados (CAPI), **Caja Real Cobrada ($)**, ROAS de caja, el mix presupuestario *Laboratorio / Scaling / Remarketing* y el embudo de 10 pasos filtrable por creativo.
+
+![Operator Command Center — KPIs, Mix 40/40/20 y Embudo Completo](docs/screenshots/01-command-center-overview.png)
+
+### 2. Creativos Activos + Ficha Desplegable del "Porqué" (Build 07)
+Al hacer clic en cualquier anuncio se despliega su **hipótesis exacta (*por qué se creó*)**, el formato (`video_7s`, `demo_ui`, `ugc`, `static`, `carousel`), el hook `0–3s`, el competidor de referencia, la fatiga por frecuencia y los controles para **escalar** o **enviar al cementerio de descartados** dejando motivo y lección en bitácora.
+
+![Operator Command Center — Tabla de Creativos y Ficha del Porqué](docs/screenshots/02-command-center-why-and-graveyard.png)
+
+### 3. Cementerio de Descartados (P&L), Rendimiento por Formato/Ángulo y CRM (Build 07)
+El comercial ve qué anuncios se apagaron (cuánto quemaron vs. cuánto facturaron y la lección aprendida), qué **formato** y qué **ángulo** convierten más barato, y el **CRM conectado por `ad_id` / `fbclid`**: al mover un lead a `GANADO` con su monto cobrado, la Caja Real y el ROAS del anuncio se recalculan al instante.
+
+![Operator Command Center — Cementerio, Rendimiento por Tipo/Ángulo y Pipeline CRM](docs/screenshots/03-command-center-angles-and-crm.png)
+
+### 4. Quiz Funnel + Calculadora ROI + Meta CAPI Selectivo (Build 05)
+El usuario responde 4 preguntas rápidas, recibe el diagnóstico de horas/USD perdidos por mes y la oferta según su perfil. El servidor calcula el score, hashea email/teléfono con SHA-256, dispara `QualifiedLead` a Meta CAPI **solo si califica** y crea automáticamente el deal en el CRM del Build 07.
+
+![Quiz Funnel + Calculadora ROI + Meta CAPI Selectivo](docs/screenshots/04-quiz-funnel-capi.png)
+
+### 5. Auditoría Matutina Automática: El Juez v2 + Matriz 2×2 Hook/Hold (Build 06)
+Cada mañana `judge.py` evalúa las campañas con reglas matemáticas estrictas (`ESCALAR`, `APAGAR`, `ITERAR_HOOK`, `ITERAR_CUERPO`, `REVISAR_LANDING`, `ESPERAR_DATOS`), separa problemas de apertura `0–3s` vs. cuerpo vs. landing en la matriz 2×2 y guarda los aprendizajes en `memory/judge-learnings.jsonl`.
+
+![El Juez v2 — Parte Diario, Matriz 2x2 Hook/Hold y Memoria Persistente](docs/screenshots/05-el-juez-diario.png)
 
 ---
 
@@ -31,40 +72,20 @@ Todos los módulos que usan análisis IA (`Build 02`, `Build 06 --ai-brief` y `B
 
 | Build | Ruta | Qué hace | Comando rápido de prueba / ejecución |
 | :--- | :--- | :--- | :--- |
-| **01 · Meta Ad Spy** | `skills/ad-spy/scripts/spy_meta.py` | Scraper Playwright con intercepción GraphQL/SSR de Meta Ad Library (textos, CTA, landings, `.mp4`, longevidad, HTML Monograph). | `python skills/ad-spy/scripts/spy_meta.py --query "Holded" --country ES --max-ads 15` |
+| **01 · Meta Ad Spy** | `skills/ad-spy/scripts/spy_meta.py` | Scraper Playwright con intercepción GraphQL/SSR de Meta Ad Library (textos, CTA, landings, `.mp4`, longevidad, HTML Monograph local). | `python skills/ad-spy/scripts/spy_meta.py --query "Holded" --country ES --max-ads 15` |
 | **02 · Video Teardown** | `skills/ad-spy/scripts/teardown_video.py` | FFmpeg (3 keyframes + WAV) + `faster-whisper` VAD + análisis multimodal vía **`claude-cli` / `agy-cli`** (sin API key) o Gemini/Anthropic. | `python skills/ad-spy/scripts/teardown_video.py --ads-json ad-spy-data/holded-es/ads.json --max-videos 2 --provider auto` |
 | **03 · Pain Radar** | `skills/pain-hunter/scripts/radar.py` | Mina Reddit vía Arctic Shift API (ratio comentarios/upvotes) + resuelve videos directos YouTube (`watch?v=`) + links G2/Upwork. | `python skills/pain-hunter/scripts/radar.py --industry "InDesign Catalogs" --subreddits indesign --youtube "EasyCatalog InDesign"` |
 | **04 · Remote MCP** | `templates/remote-mcp-starter/` | Plantilla anti-copia: FastAPI Streamable HTTP MCP + SQLite + cuotas + rate-limit + webhooks Stripe + Puente Tonto Local (`local_bridge/bridge.py`). | `cd templates/remote-mcp-starter; python test_server.py` |
 | **05 · Quiz + CAPI** | `templates/quiz-capi-starter/` | Quiz interactivo zero-deps en Node 24 + ROI + Meta CAPI selectivo SHA-256 (`QualifiedLead`) + forward opcional a Build 07 (`COMMAND_CENTER_URL`). | `cd templates/quiz-capi-starter; node test_quiz.mjs` |
-| **06 · El Juez v2** | `skills/meta-judge/scripts/judge.py` | Auditor diario Meta Ads (offline o Graph API v21.0) con reglas de apagado/escalado, Matriz 2×2 Hook/Hold, memoria JSONL, `--push-command-center` y `--ai-brief`. | `python skills/meta-judge/scripts/judge.py --input skills/meta-judge/scripts/sample_ads.json --dry-run` |
-| **07 · Command Center** | `templates/operator-command-center/` | **Pantalla única para el operador comercial/marketing:** Embudo Meta→Quiz→CRM, ficha creativa del *porqué*, Cementerio de descartados (P&L), Mix 40/40/20, CRM editable con ROAS de caja real y Brief IA por `claude`/`agy` CLI. | `cd templates/operator-command-center; python test_command_center.py`<br>`uvicorn app:app --reload --port 8070` |
+| **06 · El Juez v2** | `skills/meta-judge/scripts/judge.py` | Auditor diario Meta Ads (offline o Graph API v21.0) con reglas de apagado/escalado, Matriz 2×2 Hook/Hold, memoria JSONL, `--push-command-center` y `--ai-brief`. | `python skills/meta-judge/scripts/judge.py --input skills/meta-judge/scripts/sample_ads.json --dry-run --ai-brief` |
+| **07 · Command Center** | `templates/operator-command-center/` | **Pantalla única comercial/marketing:** Embudo Meta→Quiz→CRM, ficha del *porqué*, Cementerio de descartados (P&L), Mix 40/40/20, CRM editable con ROAS de caja real y Brief IA por `claude`/`agy` CLI. | `cd templates/operator-command-center; python test_command_center.py`<br>`uvicorn app:app --reload --port 8070` |
 
 ---
 
-## Estructura del Repositorio
-
-- `llms.txt` — Índice ultra-compacto orientado a agentes IA (contratos, puertos, esquemas SQLite y comandos).
-- `reportes/` — **Entregables visuales en HTML (estética Monograph `theme.css`)**:
-  - [`index.html`](reportes/index.html) — Hub visual interactivo con todo el conocimiento del laboratorio.
-  - [`deep-dive-3-industrias.html`](reportes/deep-dive-3-industrias.html) — Dossier 01: InDesign/Illustrator, Contabilidad/Excel y AutoCAD/Revit.
-  - [`deep-dive-agro.html`](reportes/deep-dive-agro.html) — Dossier 02: Agro & Agricultura de Precisión (QGIS, Ag Leader SMS, VRA).
-  - [`economia-pricing-y-proyecciones.html`](reportes/economia-pricing-y-proyecciones.html) — Dossier 03: Pricing MCP, costos API/infra, SOM y simulador 12 meses.
-  - [`ad-spy-4-industrias.html`](reportes/ad-spy-4-industrias.html) — Dossier 04: Espionaje en 4 industrias, fórmulas UE/DSA y arbitraje USA → LATAM.
-  - [`playbooks-y-arquitectura-tecnica.html`](reportes/playbooks-y-arquitectura-tecnica.html) — Dossier 05: Playbooks 2025–2026, Matriz Hook/Hold y repos open-source.
-  - [`guia-builds-tecnicos.html`](reportes/guia-builds-tecnicos.html) — Dossier 06: Manual operativo de los builds técnicos y comandos de prueba.
-  - [`arquitectura-plan-y-observabilidad.html`](reportes/arquitectura-plan-y-observabilidad.html) — Dossier 07: Plan maestro, APIs pagas vs. gratis y observabilidad comercial.
-- `skills/` — **Skills reutilizables** para agentes ([ver guía](skills/README.md)): `youtube-transcribe`, `pain-hunter`, `ad-spy`, `meta-judge`.
-- `templates/` — **Plantillas desplegables**: `remote-mcp-starter/`, `quiz-capi-starter/`, `operator-command-center/`.
-- `notas/` — Base de conocimiento en Markdown (exclusiva para lectura de agentes).
-- `transcripts/` — Transcripciones estructuradas de videos de referencia.
-- `CLAUDE.md` / `AGENTS.md` — Reglas operativas obligatorias para cualquier agente que trabaje en este repo.
-
----
-
-## Cómo levantar el flujo integrado local (Quiz + Juez + Command Center)
+## Cómo correr la demo integrada en tu máquina (3 terminales)
 
 ```powershell
-# Terminal 1 — Operator Command Center (UI comercial + SQLite + detección claude/agy CLI)
+# Terminal 1 — Operator Command Center (UI comercial + SQLite demo + auto-detect claude/agy CLI)
 cd templates/operator-command-center; uvicorn app:app --reload --port 8070
 # Abrir http://127.0.0.1:8070
 
@@ -73,6 +94,18 @@ $env:COMMAND_CENTER_URL = "http://127.0.0.1:8070"
 cd templates/quiz-capi-starter; node server.mjs
 # Abrir http://127.0.0.1:3456
 
-# Terminal 3 — Sincronizar auditoría de El Juez hacia el Command Center
-python skills/meta-judge/scripts/judge.py --input skills/meta-judge/scripts/sample_ads.json --dry-run --push-command-center http://127.0.0.1:8070
+# Terminal 3 — Sincronizar auditoría de El Juez hacia el Command Center + brief IA local
+python skills/meta-judge/scripts/judge.py --input skills/meta-judge/scripts/sample_ads.json --dry-run --push-command-center http://127.0.0.1:8070 --ai-brief
 ```
+
+---
+
+## Estructura del Repositorio
+
+- `llms.txt` — Índice ultra-compacto para agentes IA (contratos, puertos, esquemas SQLite y comandos).
+- `skills/` — Skills reutilizables ([ver guía](skills/README.md)): `youtube-transcribe`, `pain-hunter`, `ad-spy`, `meta-judge`.
+- `templates/` — Plantillas desplegables: `remote-mcp-starter/`, `quiz-capi-starter/`, `operator-command-center/`.
+- `reportes/theme.css` — Hoja de estilos Monograph compartida (los `reportes/*.html` se generan **solo en local**, ignorados en `.gitignore`).
+- `docs/screenshots/` — Capturas sanitizadas de la demo para documentación.
+- `notas/` y `transcripts/` — Base de conocimiento interna para agentes.
+- `CLAUDE.md` / `AGENTS.md` — Reglas operativas obligatorias para cualquier agente que trabaje en este repo.

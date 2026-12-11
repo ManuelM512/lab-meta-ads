@@ -4,7 +4,7 @@
 
 ## 1. Regla de Salidas Visuales vs. Base de Conocimiento (OBLIGATORIA)
 - **Para el usuario humano (siempre visual):** NO entregar reportes, investigaciones, catálogos, guías o análisis únicamente como archivos `.md` crudos.
-- Siempre que se genere un entregable pensado para que el usuario lo lea o revise, producir un **archivo HTML visual** en `reportes/` enlazando la hoja de estilos compartida [`reportes/theme.css`](reportes/theme.css) (sin build steps, listo para abrir con doble clic en cualquier navegador) y enlazándolo desde `reportes/index.html`.
+- Siempre que se genere un entregable pensado para que el usuario lo lea o revise, producir un **archivo HTML visual** local en `reportes/` enlazando la hoja de estilos compartida [`reportes/theme.css`](reportes/theme.css) (sin build steps, listo para abrir con doble clic en cualquier navegador). Los archivos `reportes/*.html` están en `.gitignore` y **no se suben a GitHub**; solo se versionan `reportes/theme.css` y capturas demo sanitizadas en `docs/screenshots/`.
 - **Estilo visual obligatorio — Monograph Editorial (referente: Stripe Press / Financial Times Research):**
   - Fondo papel crema `#FFFBF5`, tinta `#1A1816`, acento burdeos `#990F3D` y petróleo `#0D7680`.
   - Tipografía editorial serif + monospace con cifras tabulares (`tabular-nums`).
