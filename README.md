@@ -50,9 +50,45 @@ Cada mañana `judge.py` evalúa las campañas con reglas matemáticas estrictas 
 
 ## Mapa Visual Funcional y de Arquitectura (Capacidades, Flujo y Upgrade Path)
 
-Este mapa muestra cómo interactúan los **7 Builds** en 3 capas operativas (hoy $0 en APIs externas usando tus suscripciones locales `claude` / `agy`) y exactamente dónde enchufar la **Capa 4 de APIs Pagas a futuro** cuando escale el volumen:
+Este mapa resume el funcionamiento completo del laboratorio en **4 capas conectadas**: las primeras 3 ya están implementadas y corren a **$0 en APIs externas** (usando tus suscripciones locales `claude` / `agy`), y la Capa 4 marca los puntos exactos donde enchufar APIs pagas cuando el volumen lo justifique.
 
 ![Mapa Visual Funcional y de Arquitectura del Laboratorio](docs/screenshots/06-mapa-funcional-arquitectura.png)
+
+### Recorrido narrativo del pipeline (Cómo leer el mapa de arriba hacia abajo)
+
+El sistema está diseñado como una **cadena de evidencia**: ninguna capa inventa suposiciones; cada una consume datos reales validados por la capa anterior y alimenta a la siguiente.
+
+#### Capa 1 · Inteligencia de Mercado y Creativos (Descubrir dolor real y desarmar qué ya convierte)
+Todo arranca evitando el error más caro en software y marketing: *construir algo que nadie está buscando o grabar anuncios desde cero sin saber qué frena el scroll*.
+
+1. **Primero, encontrar dolores vivos con intención de pago (`Build 03 · radar.py`):** en vez de hacer lluvia de ideas, el radar aplica la técnica de los **4 Motores de Greg Isenberg** sobre Reddit (vía la API pública de archivo *Arctic Shift*, evitando bloqueos `403` sin OAuth). Su métrica clave es el **ratio de debate** (`comentarios / max(upvotes, 1)`): un hilo con 3 upvotes y 25 comentarios donde trabajadores preguntan *"¿hay algún script o plugin para dejar de hacer esto a mano?"* vale oro operativo. En paralelo, el script resuelve **videos directos de YouTube (`watch?v=`)** para observar desde afuera el software real que usa esa industria hoy, y genera enlaces de auditoría rápida a tiendas de plugins pagos, G2 y Upwork.
+2. **Segundo, validar si alguien ya paga pauta por ese dolor (`Build 01 · spy_meta.py`):** con el nicho o problema detectado, el scraper abre Meta Ad Library con Playwright headless e intercepta directamente el tráfico GraphQL/SSR interno (limpiando variables dinámicas como `{{product.name}}`). Aquí aplica tres técnicas forenses:
+   - **Filtro de longevidad:** un anuncio activo `<14 días` es solo una prueba; `30–89 días` es un ganador probable (`WINNER`); y **`90+ días` es un `CONTROL`** (nadie paga 3 meses seguidos un anuncio que pierde plata).
+   - **Transparencia europea (UE / DSA):** cuando una marca pauta en España/UE, se desbloquea alcance estimado para inferir inversión aproximada por CPM.
+   - **Arbitraje de mercados (USA/EN → ES/LATAM):** detectar qué ángulos ya están validados y escalando en inglés donde aún casi no hay competencia pautando en español.
+3. **Tercero, diseccionar los primeros 3 segundos del video ganador (`Build 02 · teardown_video.py`):** recibe el `ads.json` del paso anterior, descarga los `.mp4` ganadores y ejecuta un desarme multimodal en tres pasos: **FFmpeg** extrae 3 keyframes críticos (`0.5s` apertura, `2.5s` cierre del gancho y cuerpo medio) más la pista de audio; **`faster-whisper` local con filtro VAD** transcribe el gancho hablado exacto de `0–3s` (evitando alucinaciones en videos solo-música); y finalmente el script **auto-detecta si tenés `claude` o `agy` CLI instalados** para que el agente lea visualmente esas 3 imágenes usando tu suscripción activa (**$0 en API key**), reconstruya la estructura persuasiva y genere **4 variaciones de hooks en español** listas para el *Lego System* (mezclar 10 hooks × varios cuerpos × CTAs).
+
+#### Capa 2 · Producto Defendible y Embudo de Adquisición Selectiva
+Una vez validado el dolor y diseñada la promesa, el sistema resuelve los dos cuellos de botella clásicos al salir a vender: *que te copien el producto el primer día* y *que Meta Ads te llene de leads curiosos que nunca compran*.
+
+4. **Proteger el producto sin perder velocidad (`Build 04 · remote-mcp-starter`):** aplica la **Fórmula AutoCAD** (conectar la IA al software que el trabajador ya usa todos los días) combinada con el patrón anti-copia **Puente Tonto Local + Cerebro en la Nube**. Si vendés un prompt o script local suelto, un comprador lo reenvía en 5 minutos. En cambio, esta plantilla FastAPI aloja la lógica valiosa detrás de un **Servidor MCP Remoto** (JSON-RPC 2.0 Streamable HTTP) con SQLite para licencias `Bearer`, *rate-limiting* por minuto, cuotas mensuales y webhooks de **Stripe** que activan o revocan el acceso automáticamente. En la PC del cliente solo corre un ejecutor mínimo (`bridge.py`) sin lógica sensible.
+5. **Entrenar al algoritmo solo con compradores calificados (`Build 05 · quiz-capi-starter`):** el tráfico frío que llega desde los anuncios construidos en Capa 1 no aterriza en una página genérica, sino en un **Quiz Funnel interactivo con calculadora de ROI** (Node 24 sin dependencias externas). El visitante responde 4–5 preguntas rápidas y ve cuánto tiempo/dinero pierde por mes. Por detrás aplica **Meta Conversions API (CAPI) Selectivo**: hashea email y teléfono en **SHA-256** con `event_id` deduplicado, pero **dispara el evento `QualifiedLead` a Meta únicamente si el puntaje supera el umbral comercial** (evitando optimizar campañas para curiosos baratos). En el mismo instante, reenvía automáticamente el lead, su `utm_content` (`ad_id`) y `fbclid` hacia la Capa 3 vía `POST /api/ingest/quiz-event`.
+
+#### Capa 3 · Control Diario, Atribución Comercial y Caja Real
+Esta capa elimina la ceguera típica entre el equipo de anuncios (que mira clics y CPL) y el comercial (que mira quién pagó la factura 15 días después).
+
+6. **Auditar cada mañana sin sesgo emocional (`Build 06 · judge.py`):** consulta las métricas de campaña (desde JSON o en vivo solo-lectura contra Meta Marketing API v21.0, complementable con `mcp.facebook.com/ads`) y cruza dos marcos de decisión:
+   - **Reglas matemáticas de apagado y escalado (Benjamín Cordero):** no tocar anuncios jóvenes (`ESPERAR_DATOS`), apagar sin dudar lo que supera el tope de gasto sin ventas o el CPA límite (`APAGAR`), y escalar solo ganadores consistentes (`ESCALAR`).
+   - **Matriz 2×2 Hook Rate (`vistas 3s / impresiones`) vs. Hold Rate (`thruplays / vistas 3s`):** separa con bisturí por qué un video no vende: si tiene bajo Hook y alto Hold solo hay que regrabar los primeros 3 segundos (`ITERAR_HOOK`); si tiene alto Hook y bajo Hold se recorta el desarrollo (`ITERAR_CUERPO`); y si tiene ambos altos pero 0 ventas, el video funciona y el cuello de botella está en el Quiz o la oferta (`REVISAR_LANDING`). Cada decisión se guarda en memoria persistente (`memory/judge-learnings.jsonl`), puede pedir un resumen accionable con `--ai-brief` vía `claude`/`agy` CLI y sincroniza todo al tablero central con `--push-command-center`.
+7. **Ver todo en una sola pantalla comercial (`Build 07 · operator-command-center`):** unifica sobre 5 tablas SQLite (`creatives`, `daily_metrics`, `funnel_events`, `deals`, `operator_log`) todo lo que entra desde Meta, el Quiz y el equipo de ventas. El operador ve:
+   - El **Mix Presupuestario real** contra el estándar **40% Laboratorio / 40% Scaling / 20% Remarketing**.
+   - El **Embudo completo de 10 pasos** (`Impresiones → Hook 3s → Clics → Q1 → Q3 → Email → QualifiedLead CAPI → Demo → Propuesta → Venta Cerrada`), filtrable por creativo individual para detectar dónde se fuga el tráfico.
+   - La **Ficha del "Porqué"** de cada anuncio (su hipótesis original, formato, ángulo, gancho `0–3s`, competidor fuente y nivel de fatiga por frecuencia).
+   - El **Cementerio de Descartados (*Graveyard*) con P&L real**: cuánto dinero quemó cada anuncio apagado, cuánto generó antes de morir y la lección exacta para que nadie repita el error dos meses después.
+   - El **CRM atribuido por anuncio** donde mover un deal a `GANADO` con el monto cobrado recalcula al instante la **Caja Real** y el **ROAS de Caja** del creativo que lo trajo, más un botón de **Brief Comercial IA** que auto-detecta `claude` o `agy` CLI.
+
+#### Capa 4 · Upgrade Path (Cómo enchufar APIs Pagas sin rehacer el sistema)
+La franja punteada inferior del mapa muestra que las herramientas pagas no reemplazan el núcleo: se conectan como aceleradores modulares sobre los contratos ya existentes (`ads.json`, `teardowns.json`, `/api/ingest/*` y `PATCH /api/deals/{id}`) para formar 4 bucles compuestos cuando crece el volumen de pauta (detallados en el Roadmap Técnico al final).
 
 ### Política IA "Subscription-First" (Sin API keys obligatorias)
 Todos los módulos que usan análisis IA (`Build 02`, `Build 06 --ai-brief` y `Build 07`) **auto-detectan primero si el usuario tiene `claude` (Claude Code) o `agy` (Antigravity CLI) instalados** en el `PATH` para invocar su suscripción activa sin gastar API keys externas. Solo recurren a `GEMINI_API_KEY` / `ANTHROPIC_API_KEY` si no encuentran ningún CLI local.
