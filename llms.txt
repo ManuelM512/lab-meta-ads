@@ -67,3 +67,10 @@ Reference implementation: `templates/operator-command-center/ai_runtime.py` and 
 ## 5. Human Visual Deliverables (`reportes/*.html` are gitignored / local-only; `reportes/theme.css` & `docs/screenshots/*.png` are tracked)
 - Generate human reports locally in `reportes/<name>.html` linking `theme.css` (Stripe Press / FT Monograph).
 - Do NOT force-add `reportes/*.html` to Git. Keep `docs/screenshots/` for sanitized README demos only.
+
+## 6. Planned Future Paid API Integrations (Not Yet Implemented — Upgrade Path)
+- `Apify Meta Ad Library Actor` -> plug into Build 01 (`--source apify`) for cloud batch scraping without IP blocks.
+- `Higgsfield / ElevenLabs` -> plug after Build 02 (`teardowns.json`) to auto-generate Lego System creative variants.
+- `PostHog (Free)` + `Stape sGTM` -> plug into Build 05 for per-question Quiz drop-off & higher CAPI Event Match Quality.
+- `Resend / WhatsApp Cloud API` -> plug into Build 05+07 for <60s automated follow-up on QualifiedLeads.
+- `Meta Offline Conversions API` -> plug into Build 07 (`PATCH /api/deals/{id}` when `stage == GANADO`) to send real `Purchase` + `fbclid` back to Meta.
