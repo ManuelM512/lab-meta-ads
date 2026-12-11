@@ -128,8 +128,8 @@
     <div class="kpi-band">
       <div class="kpi-item">
         <div class="kpi-label">Builds Operativos</div>
-        <div class="kpi-num teal">6 / 6</div>
-        <div class="kpi-note">De investigación a ejecución completa</div>
+        <div class="kpi-num teal">7 / 7</div>
+        <div class="kpi-note">De investigación a tablero comercial CRM</div>
       </div>
       <div class="kpi-item">
         <div class="kpi-label">Verificación Live</div>
@@ -208,8 +208,15 @@
             <tr>
               <td><strong>06</strong></td>
               <td><code>skills/meta-judge/scripts/judge.py</code></td>
-              <td>Benjamín Cordero (reglas del Juez) + Dossier 05 (Matriz 2×2 Hook/Hold + memoria JSONL)</td>
-              <td>7 anuncios de demo cubriendo los 6 veredictos + JSONL + reporte diario</td>
+              <td>Benjamín Cordero (reglas del Juez) + Dossier 05 (Matriz 2×2 Hook/Hold + memoria JSONL + CLI brief)</td>
+              <td>7 anuncios de demo cubriendo los 6 veredictos + <code>--ai-brief</code> vía <code>claude-cli</code></td>
+              <td><span class="status-pill">VERIFICADO</span></td>
+            </tr>
+            <tr>
+              <td><strong>07</strong></td>
+              <td><code>templates/operator-command-center/</code></td>
+              <td>Dossier 07 (Auditoría de 7 puntos ciegos comerciales + unificación Builds 05 + 06 + CRM SQLite)</td>
+              <td>Suite <code>test_command_center.py</code>: 7/7 checks (embudo, graveyard P&amp;L, CRM ROAS caja, auto-detect <code>claude-cli</code>)</td>
               <td><span class="status-pill">VERIFICADO</span></td>
             </tr>
           </tbody>
@@ -381,13 +388,33 @@ cd templates/quiz-capi-starter; node server.mjs</div>
             <p>En las <strong>reglas matemáticas del Juez de Benjamín Cordero</strong> (transcripción del curso de Meta Ads con Claude: apagar sin emoción cuando se pasa el tope de gasto sin ventas o CPA límite, y escalar ganadores) combinadas con la <strong>Matriz 2×2 Hook/Hold y Memoria Persistente de Dossier 05</strong> para no repetir ángulos quemados y saber exactamente si arreglar los 3 primeros segundos, el cuerpo del video o la landing.</p>
           </div>
         </div>
-        <div class="cmd-block"><span class="comment"># Prueba offline inmediata con los 7 anuncios de ejemplo (dispara todos los veredictos)</span>
-python skills/meta-judge/scripts/judge.py --input skills/meta-judge/scripts/sample_ads.json --dry-run
+        <div class="cmd-block"><span class="comment"># Prueba offline inmediata con los 7 anuncios de ejemplo + brief matutino vía claude/agy CLI</span>
+python skills/meta-judge/scripts/judge.py --input skills/meta-judge/scripts/sample_ads.json --dry-run --ai-brief
 
-<span class="comment"># Auditoría en vivo contra tu cuenta publicitaria de Meta (solo lectura, últimos 7 días)</span>
-$env:META_ACCESS_TOKEN = "EAAB..."
-$env:META_AD_ACCOUNT_ID = "act_1234567890"
-python skills/meta-judge/scripts/judge.py --live --date-preset last_7d --max-cpa 80 --max-spend-no-sale 80</div>
+<span class="comment"># Sincronizar métricas al Command Center (Build 07)</span>
+python skills/meta-judge/scripts/judge.py --input skills/meta-judge/scripts/sample_ads.json --dry-run --push-command-center http://127.0.0.1:8070</div>
+      </div>
+
+      <div class="build-card teal">
+        <div class="build-head">
+          <h3>Build 07 — Operator Command Center (Pantalla Única Comercial &amp; Marketing)</h3>
+          <span class="status-pill">templates/operator-command-center/</span>
+        </div>
+        <div class="kv-grid">
+          <div class="kv-box">
+            <h4>Qué hace</h4>
+            <p>Unifica en una sola pantalla Monograph (FastAPI + SQLite) el embudo completo (Meta &rarr; Hook 3s &rarr; Quiz Q1..Q5 &rarr; CAPI &rarr; Demo &rarr; Venta Cerrada $), la ficha desplegable del <em>porqué</em> de cada anuncio, el Cementerio de descartados con P&amp;L, rendimiento por tipo/ángulo, CRM editable en vivo (recalcula ROAS de caja real) y botón de Brief IA con auto-detección de <code>claude</code> / <code>agy</code> CLI.</p>
+          </div>
+          <div class="kv-box">
+            <h4>En qué está basado</h4>
+            <p>En la auditoría de los <strong>7 puntos ciegos comerciales del Dossier 07</strong>, reemplazando herramientas de $300–$500/mes (Motion + Hyros) en etapa temprana conectando directamente Build 05 y Build 06 sobre 5 tablas SQLite.</p>
+          </div>
+        </div>
+        <div class="cmd-block"><span class="comment"># Correr la suite automatizada (7 checks: runtime CLI, embudo, ingesta Quiz/Juez, CRM ROAS y Graveyard)</span>
+cd templates/operator-command-center; python test_command_center.py
+
+<span class="comment"># Levantar el tablero comercial interactivo en http://127.0.0.1:8070</span>
+cd templates/operator-command-center; uvicorn app:app --reload --port 8070</div>
       </div>
     </section>
 
