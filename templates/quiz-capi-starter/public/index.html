@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quiz Funnel + Selective Meta CAPI</title>
+  <link rel="stylesheet" href="/theme.css" />
+  <style>
+    .opt-btn {
+      display: block; width: 100%; text-align: left; padding: 14px 16px; margin-bottom: 10px;
+      background: var(--bg); border: 1px solid var(--border-strong); border-radius: var(--radius);
+      font-family: var(--font-sans); font-size: 14.5px; color: var(--ink); cursor: pointer;
+    }
+    .opt-btn:hover { background: var(--surface); border-color: var(--accent); }
+    .progress-bar { height: 4px; background: var(--border); margin-bottom: 24px; }
+    .progress-fill { height: 100%; background: var(--accent); transition: width .2s; }
+    .field { width: 100%; padding: 11px 12px; border: 1px solid var(--border-strong); background: var(--bg); font-family: var(--font-mono); font-size: 13px; margin-bottom: 12px; }
+    .submit-btn {
+      font-family: var(--font-mono); font-size: 13px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: .06em; padding: 12px 20px; background: var(--ink); color: var(--bg);
+      border: 1px solid var(--ink); cursor: pointer;
+    }
+    .submit-btn:hover { background: var(--accent); border-color: var(--accent); }
+  </style>
+</head>
+<body>
+  <main class="page" style="max-width:740px;">
+    <div class="kicker-row">
+      <span class="kicker-tag" id="kicker">DIAGNÓSTICO</span>
+      <span id="stepLbl">PASO 1</span>
+    </div>
+    <h1 id="title" style="font-size:32px;">Cargando diagnóstico...</h1>
+    <p class="dek" id="subtitle" style="font-size:16px;"></p>
+
+    <div class="progress-bar"><div class="progress-fill" id="pFill" style="width:0%"></div></div>
+    <div id="stage" class="box top-accent"></div>
+  </main>
+
+  <script>
+    let cfg = null, step = 0, answers = {};
+
+    async function boot() {
+      cfg = await (await fetch('/api/config')).json();
+      document.getElementById('kicker').innerText = cfg.kicker;
+      document.getElementById('title').innerText = cfg.title;
+      document.getElementById('subtitle').innerText = cfg.subtitle;
+      render();
+    }
+
+    function render() {
+      const total = cfg.questions.length + 1;
+      const pct = Math.round((step / total) * 100);
+      document.getElementById('pFill').style.width = pct + '%';
+      const stage = document.getElementById('stage');
+
+      if (step < cfg.questions.length) {
+        const q = cfg.questions[step];
+        document.getElementById('stepLbl').innerText = `PREGUNTA ${step + 1} DE ${cfg.questions.length}`;
+        stage.innerHTML = `<h4 style="margin-bottom:14px;">${q.text}</h4>` +
+          q.options.map((o, i) => `<button class="opt-btn" onclick="pick('${q.id}', ${i})">${o.label}</button>`).join('');
+      } else {
+        document.getElementById('stepLbl').innerText = 'ÚLTIMO PASO · VER RESULTADO';
+        stage.innerHTML = `
+          <h4>¿A qué correo te enviamos tu diagnóstico y la demo de 3 minutos?</h4>
+          <p class="muted" style="font-size:13.5px;">Calculamos tus horas/mes perdidas y te mostramos el camino recomendado.</p>
+          <input class="field" id="email" type="email" placeholder="nombre@empresa.com" required />
+          <input class="field" id="phone" type="text" placeholder="WhatsApp opcional (+598...)" />
+          <button class="submit-btn" onclick="submitQuiz()">Calcular mi ahorro →</button>
+        `;
+      }
+    }
+
+    function pick(qid, idx) { answers[qid] = idx; step++; render(); }
+
+    async function submitQuiz() {
+      const email = document.getElementById('email').value.trim();
+      const phone = document.getElementById('phone').value.trim();
+      if (!email) { alert('Ingresá tu email para ver el resultado.'); return; }
+      const eventId = 'quiz_' + (crypto.randomUUID ? crypto.randomUUID() : Date.now());
+      const res = await (await fetch('/api/submit-quiz', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ answers, email, phone, eventId, sourceUrl: location.href })
+      })).json();
+
+      document.getElementById('pFill').style.width = '100%';
+      document.getElementById('stepLbl').innerText = res.isQualified ? 'CALIFICADO · CAPI DISPARADO' : 'RESULTADO PERSONALIZADO';
+      document.getElementById('stage').innerHTML = `
+        <div class="dossier-kicker ${res.isQualified ? '' : 'teal'}">${res.offer.badge}</div>
+        <h4>${res.offer.headline}</h4>
+        <div class="kpi-band" style="grid-template-columns:repeat(3,1fr); margin:16px 0;">
+          <div class="kpi-item"><div class="kpi-label">Score</div><div class="kpi-num">${res.score}</div></div>
+          <div class="kpi-item"><div class="kpi-label">Horas / Mes</div><div class="kpi-num teal">${res.hoursPerMonth}h</div></div>
+          <div class="kpi-item"><div class="kpi-label">Costo / Mes</div><div class="kpi-num accent">$${res.monthlyUsdWaste.toLocaleString('en-US')}</div></div>
+        </div>
+        <p>${res.offer.vslEmbedNote}</p>
+        <p style="margin:18px 0;"><a class="dossier-link" href="${res.offer.ctaUrl}" target="_blank">${res.offer.ctaLabel}</a></p>
+        <div class="note-box teal"><strong class="lbl">Estado Meta CAPI (Server-Side)</strong>
+          <code>${JSON.stringify(res.capi)}</code>
+        </div>
+      `;
+    }
+    boot();
+  </script>
+</body>
+</html>

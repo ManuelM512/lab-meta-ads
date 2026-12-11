@@ -1,0 +1,64 @@
+{
+  "slug": "indesign-catalog-audit",
+  "kicker": "DIAGNÓSTICO INTERACTIVO · 60 SEGUNDOS",
+  "title": "¿Cuántas horas pierde tu equipo actualizando catálogos en InDesign?",
+  "subtitle": "Respondé 4 preguntas rápidas para estimar tu costo operativo mensual y ver una demo de 3 minutos adaptada a tu volumen.",
+  "hourlyCostUsd": 22,
+  "minQualificationScore": 60,
+  "questions": [
+    {
+      "id": "skus",
+      "text": "1. ¿Cuántos productos (SKUs) tiene tu catálogo principal?",
+      "options": [
+        { "label": "Menos de 50 productos", "score": 10, "hoursPerMonth": 4 },
+        { "label": "Entre 50 y 250 productos", "score": 25, "hoursPerMonth": 14 },
+        { "label": "Entre 250 y 1.000 productos", "score": 35, "hoursPerMonth": 32 },
+        { "label": "Más de 1.000 productos", "score": 40, "hoursPerMonth": 55 }
+      ]
+    },
+    {
+      "id": "frequency",
+      "text": "2. ¿Cada cuánto actualizan precios, stock o fichas?",
+      "options": [
+        { "label": "1 vez al año", "score": 5, "hoursPerMonth": 2 },
+        { "label": "Cada trimestre / temporada", "score": 20, "hoursPerMonth": 8 },
+        { "label": "Todos los meses o quincenal", "score": 35, "hoursPerMonth": 18 }
+      ]
+    },
+    {
+      "id": "tool",
+      "text": "3. ¿Cómo lo resuelven hoy?",
+      "options": [
+        { "label": "Copiando y pegando desde Excel a InDesign a mano", "score": 25, "hoursPerMonth": 10 },
+        { "label": "Data Merge nativo (pero se descuadra seguido)", "score": 25, "hoursPerMonth": 8 },
+        { "label": "Pagamos EasyCatalog / plugin enterprise caro", "score": 20, "hoursPerMonth": 4 },
+        { "label": "Todavía no usamos InDesign", "score": 0, "hoursPerMonth": 0 }
+      ]
+    },
+    {
+      "id": "role",
+      "text": "4. ¿Cuál es tu rol en el equipo?",
+      "options": [
+        { "label": "Dueño / Director / Gerente Comercial", "score": 20, "hoursPerMonth": 0 },
+        { "label": "Diseñador editorial / Jefe de estudio", "score": 15, "hoursPerMonth": 0 },
+        { "label": "Solo estoy investigando por curiosidad", "score": 0, "hoursPerMonth": 0 }
+      ]
+    }
+  ],
+  "offers": {
+    "qualified": {
+      "badge": "PERFIL CALIFICADO · SETUP B2B / LICENCIA PRO",
+      "headline": "Tu estudio puede recuperar más de {{hours}} horas/mes (~${{usd}}/mes)",
+      "ctaLabel": "Ver Mini-VSL (3 min) y agendar demo →",
+      "ctaUrl": "https://cal.com/tu-equipo/demo-indesign",
+      "vslEmbedNote": "Demo en vivo: Excel de 400 SKUs actualizando un catálogo nativo de InDesign en 30 segundos."
+    },
+    "standard": {
+      "badge": "PERFIL AUTOGESTIONADO · LICENCIA SELF-SERVE",
+      "headline": "Ahorrá {{hours}} horas/mes con nuestro puente InDesign + Claude ($49/mes)",
+      "ctaLabel": "Acceder a la licencia Self-Serve ($49/mes) →",
+      "ctaUrl": "https://buy.stripe.com/tu-link-self-serve",
+      "vslEmbedNote": "Instalación guiada en 10 minutos + actualización automática de precios desde Excel."
+    }
+  }
+}

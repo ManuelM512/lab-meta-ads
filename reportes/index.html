@@ -17,6 +17,7 @@
         <a href="economia-pricing-y-proyecciones.html">03 · Pricing &amp; SOM</a>
         <a href="ad-spy-4-industrias.html">04 · Ad Spy</a>
         <a href="playbooks-y-arquitectura-tecnica.html">05 · Playbooks &amp; Dev</a>
+        <a href="guia-builds-tecnicos.html">06 · Builds</a>
       </nav>
     </div>
   </header>
@@ -33,10 +34,10 @@
     </p>
 
     <div class="meta-bar">
-      <span><strong>Reportes activos:</strong> 5 dossiers interactivos</span>
+      <span><strong>Reportes activos:</strong> 6 dossiers interactivos</span>
       <span><strong>Industrias catalogadas:</strong> 15 verticales</span>
-      <span><strong>Skills compartidas:</strong> youtube-transcribe, pain-hunter (v3), ad-spy (v2)</span>
-      <span><strong>Base agentes:</strong> notas/ &amp; transcripts/</span>
+      <span><strong>Skills compartidas:</strong> youtube-transcribe, pain-hunter (v3), ad-spy (v2), meta-judge (v2)</span>
+      <span><strong>Builds operativos:</strong> 6 / 6 verificados</span>
     </div>
 
     <!-- FEATURED DOSSIERS -->
@@ -77,13 +78,22 @@
         <a class="dossier-link" href="ad-spy-4-industrias.html">Abrir Ad Spy →</a>
       </article>
 
-      <article class="dossier-card" style="grid-column: 1 / -1; border-right: none; padding-left: 0; padding-right: 0; border-top: 1px solid var(--border);">
+      <article class="dossier-card" style="border-top: 1px solid var(--border);">
         <div>
           <div class="dossier-kicker">DOSSIER 05 · PLAYBOOKS 2025–2026 &amp; ARQUITECTURA DEV</div>
-          <h3>Cómo espían y minan dolores los equipos top — y 6 Builds Técnicos para construir en este repo</h3>
-          <p>Pipeline multimodal de video ads (Crawl4AI/Apify → Whisper → Gemini → Claude), matriz 2×2 Hook Rate vs. Hold Rate, repos GitHub open-source, 4 motores de Greg Isenberg, 8 videos verificados y roadmap dev priorizado.</p>
+          <h3>Cómo espían y minan dolores los equipos top — y 6 Builds Técnicos</h3>
+          <p>Pipeline multimodal de video ads (Crawl4AI/Apify → Whisper → Gemini → Claude), matriz 2×2 Hook Rate vs. Hold Rate, repos GitHub open-source, 4 motores de Greg Isenberg y 8 videos verificados.</p>
         </div>
         <a class="dossier-link" href="playbooks-y-arquitectura-tecnica.html">Abrir Playbooks &amp; Builds →</a>
+      </article>
+
+      <article class="dossier-card" style="border-top: 1px solid var(--border);">
+        <div>
+          <div class="dossier-kicker teal">DOSSIER 06 · GUÍA OPERATIVA DE BUILDS</div>
+          <h3>Los 6 Builds Técnicos Construidos — Qué Hacen, Origen y Cómo Probarlos</h3>
+          <p>Manual paso a paso de <code>spy_meta.py</code>, <code>teardown_video.py</code>, <code>radar.py</code>, <code>remote-mcp-starter</code>, <code>quiz-capi-starter</code> y <code>meta-judge</code> con comandos listos para ejecutar.</p>
+        </div>
+        <a class="dossier-link" href="guia-builds-tecnicos.html">Abrir Guía de Builds →</a>
       </article>
     </div>
 
@@ -280,30 +290,30 @@
       </div>
       <div class="grid-3">
         <div class="box top-accent">
-          <div class="dossier-kicker">skills/pain-hunter/SKILL.md · v2</div>
+          <div class="dossier-kicker">skills/pain-hunter/SKILL.md · v3 + radar.py</div>
           <h4>Pain Hunter (Dolores Vivos)</h4>
           <ul>
             <li>Explica el flujo del rubro desde afuera (Antes/Después + videos directos YouTube).</li>
-            <li>Audita tiendas de plugins pagos y guarda citas literales + links de Reddit/foros.</li>
+            <li>Incluye CLI <code>scripts/radar.py</code> (Arctic Shift Reddit high-debate + YT directos).</li>
             <li>Entrega reporte HTML bajo <code>theme.css</code> y resumen en <code>notas/</code>.</li>
           </ul>
         </div>
         <div class="box top-teal">
-          <div class="dossier-kicker teal">skills/ad-spy/SKILL.md</div>
-          <h4>Ad Spy (Anuncios &amp; Arbitraje)</h4>
+          <div class="dossier-kicker teal">skills/ad-spy/SKILL.md · v2 + scripts</div>
+          <h4>Ad Spy (Anuncios, Video &amp; Arbitraje)</h4>
           <ul>
-            <li>Aplica las 5 señales forenses + fórmulas UE/DSA (Meta y LinkedIn Ad Library).</li>
+            <li>Incluye <code>spy_meta.py</code> (scraper GraphQL) y <code>teardown_video.py</code> (FFmpeg + Whisper + Vision).</li>
             <li>Detecta brechas de arbitraje USA/EN → España/LATAM y puntúa 0–25.</li>
-            <li>Incluye URL builders directos, keywords EN/ES y guía Playwright/Apify.</li>
+            <li>Aplica fórmulas forenses UE/DSA y Matriz 2×2 Hook/Hold Rate.</li>
           </ul>
         </div>
         <div class="box top-accent">
-          <div class="dossier-kicker">skills/youtube-transcribe/SKILL.md</div>
-          <h4>YouTube Transcribe</h4>
+          <div class="dossier-kicker">skills/meta-judge/SKILL.md · v2 + judge.py</div>
+          <h4>Meta Judge (El Juez Diario)</h4>
           <ul>
-            <li>Convierte videos/cursos de YouTube en Markdown estructurado en <code>transcripts/</code>.</li>
-            <li>Extrae capturas cuadro a cuadro en timestamps exactos (<code>--frame-at</code> / <code>--frames</code>).</li>
-            <li>Requiere <code>yt-transcribe</code> en el PATH local.</li>
+            <li>Audita campañas Meta Ads con reglas de apagado/escalado + Matriz Hook/Hold.</li>
+            <li>Registra aprendizajes en <code>memory/judge-learnings.jsonl</code> y genera parte HTML diario.</li>
+            <li>Complementado por <code>youtube-transcribe</code> para análisis de cursos y demos.</li>
           </ul>
         </div>
       </div>

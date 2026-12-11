@@ -8,8 +8,12 @@
 # Secretos y entorno
 .env
 .env.*
+!.env.example
 *.key
 *.pem
+*.db
+*.sqlite
+*.sqlite3
 
 # Python / Node / OS
 __pycache__/
@@ -23,6 +27,11 @@ Thumbs.db
 # Frames extraidos de videos (pesados)
 transcripts/*_frames/
 
-# Capturas y JSONs crudos de ad-spy (generados localmente)
+# Capturas, memoria y JSONs crudos (generados localmente)
 ad-spy-data/
+pain-radar-data/
+memory/
 reportes/spy-*.html
+reportes/teardown-*.html
+reportes/radar-*.html
+reportes/juez-diario-*.html

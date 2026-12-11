@@ -75,3 +75,14 @@ site:reddit.com/r/<SUBREDDIT> ("alternative to <PLUGIN_CARO>" OR "too expensive"
    - **Arquitectura técnica anti-copia + Funnel + Score (0–25) + Mini-economía**.
 2. **Enlazar el nuevo reporte** en `reportes/index.html`.
 3. **Resumen liviano para agentes:** Guardar en `notas/deep-dive-<slug-industria>.md` (solo base de conocimiento interna).
+
+---
+
+## Automatización CLI incluida (Build 03 — Pain Radar)
+Para acelerar la recolección de señales primarias en cualquier vertical antes de redactar el dossier:
+```powershell
+python skills/pain-hunter/scripts/radar.py --industry "InDesign Catalogs" --subreddits indesign --youtube "EasyCatalog InDesign"
+```
+- Mina hilos de Reddit vía **Arctic Shift API** rankeados por ratio de debate (`comentarios / max(upvotes, 1)`).
+- Resuelve URLs directas verificadas de YouTube (`watch?v=...`), nunca páginas de búsqueda.
+- Genera `pain-radar-data/<slug>/radar.json` y un borrador visual en `reportes/radar-<slug>.html`.

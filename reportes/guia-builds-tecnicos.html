@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dossier 06 — Guía Operativa de los 6 Builds Técnicos</title>
+  <link rel="stylesheet" href="theme.css" />
+  <style>
+    .cmd-block {
+      background: #1A1816;
+      color: #F6F1E7;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      line-height: 1.55;
+      padding: 14px 16px;
+      border-radius: var(--radius);
+      overflow-x: auto;
+      margin: 12px 0 18px;
+      border-left: 3px solid var(--accent-2);
+    }
+    .cmd-block .comment { color: #A69E94; }
+    .status-pill {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 2px 7px;
+      border-radius: var(--radius);
+      border: 1px solid var(--accent-2);
+      color: var(--accent-2);
+      background: var(--teal-soft);
+    }
+    .build-card {
+      border: 1px solid var(--border);
+      border-top: 3px solid var(--border-strong);
+      background: var(--surface);
+      padding: 22px 24px;
+      border-radius: var(--radius);
+      margin-bottom: 24px;
+    }
+    .build-card.teal { border-top-color: var(--accent-2); }
+    .build-card.burgundy { border-top-color: var(--accent); }
+    .build-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .build-head h3 {
+      font-family: var(--font-display);
+      font-size: 21px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+    .kv-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      margin: 12px 0;
+    }
+    @media (max-width: 760px) { .kv-grid { grid-template-columns: 1fr; } }
+    .kv-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      padding: 14px 16px;
+      border-radius: var(--radius);
+    }
+    .kv-box h4 {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .kv-box p, .kv-box ul { font-size: 14.5px; line-height: 1.55; }
+    .kv-box ul { margin-left: 18px; }
+    .pipeline-strip {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      border-top: 3px solid var(--border-strong);
+      border-bottom: 1px solid var(--border);
+      margin-top: 16px;
+    }
+    @media (max-width: 860px) { .pipeline-strip { grid-template-columns: repeat(2, 1fr); } }
+    .pipe-step {
+      padding: 14px 12px;
+      border-right: 1px solid var(--border);
+    }
+    .pipe-step:last-child { border-right: none; }
+    .pipe-num { font-family: var(--font-mono); font-size: 11px; color: var(--accent); font-weight: 700; }
+    .pipe-name { font-family: var(--font-display); font-size: 15px; font-weight: 600; margin: 4px 0; }
+    .pipe-desc { font-family: var(--font-sans); font-size: 12.5px; color: var(--muted); line-height: 1.4; }
+  </style>
+</head>
+<body>
+  <header class="masthead">
+    <div class="masthead-inner">
+      <a class="brand" href="index.html">LAB <span>//</span> META ADS &amp; AI RESEARCH</a>
+      <nav class="top-nav">
+        <a href="index.html">Índice</a>
+        <a href="deep-dive-3-industrias.html">01 · 3 Industrias</a>
+        <a href="deep-dive-agro.html">02 · Agro</a>
+        <a href="economia-pricing-y-proyecciones.html">03 · Pricing &amp; SOM</a>
+        <a href="ad-spy-4-industrias.html">04 · Ad Spy</a>
+        <a href="playbooks-y-arquitectura-tecnica.html">05 · Playbooks &amp; Dev</a>
+        <a class="active" href="guia-builds-tecnicos.html">06 · Builds</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="page">
+    <div class="kicker-row">
+      <span><span class="kicker-tag teal">DOSSIER 06</span> &nbsp;/&nbsp; INGENIERÍA APLICADA &amp; MANUAL DE PRUEBAS</span>
+      <span>BUILDS 01–06 · VERIFICADOS EN VIVO</span>
+    </div>
+
+    <h1>Guía Operativa de los 6 Builds Técnicos del Laboratorio</h1>
+    <p class="dek">
+      Documentación ejecutable de las 6 piezas de software construidas a partir de la investigación del repositorio: qué hace cada una, exactamente en qué playbook o evidencia está basada y los comandos literales para probarlas hoy en tu máquina.
+    </p>
+
+    <div class="kpi-band">
+      <div class="kpi-item">
+        <div class="kpi-label">Builds Operativos</div>
+        <div class="kpi-num teal">6 / 6</div>
+        <div class="kpi-note">De investigación a ejecución completa</div>
+      </div>
+      <div class="kpi-item">
+        <div class="kpi-label">Verificación Live</div>
+        <div class="kpi-num">100%</div>
+        <div class="kpi-note">Todos ejecutados con salida real</div>
+      </div>
+      <div class="kpi-item">
+        <div class="kpi-label">Dependencias Pagas</div>
+        <div class="kpi-num">0 USD</div>
+        <div class="kpi-note">Gemini/Claude/Meta/Stripe opcionales</div>
+      </div>
+      <div class="kpi-item">
+        <div class="kpi-label">Stack Verificado</div>
+        <div class="kpi-num">Py 3.13 + Node 24</div>
+        <div class="kpi-note">Playwright, FFmpeg, Whisper, FastAPI</div>
+      </div>
+    </div>
+
+    <!-- 01. TABLA RESUMEN -->
+    <section>
+      <div class="sec-head">
+        <span class="sec-num">01</span>
+        <h2>Mapa Completo de Builds, Fundamento y Verificación</h2>
+      </div>
+      <p class="lead-p">
+        Cada build automatiza un cuello de botella real documentado en los Dossiers 01–05 y las notas del curso de Meta Ads con Claude.
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Build</th>
+              <th>Herramienta / Plantilla</th>
+              <th>Basado en (Fuente)</th>
+              <th>Prueba ejecutada</th>
+              <th>Estado</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>01</strong></td>
+              <td><code>skills/ad-spy/scripts/spy_meta.py</code></td>
+              <td>Dossier 04 (Fórmula DSA UE) + Dossier 05 (captura GraphQL sin API paga)</td>
+              <td>50 anuncios en vivo de <em>Holded ES</em> + previews + HTML</td>
+              <td><span class="status-pill">VERIFICADO</span></td>
+            </tr>
+            <tr>
+              <td><strong>02</strong></td>
+              <td><code>skills/ad-spy/scripts/teardown_video.py</code></td>
+              <td>Dossier 05 (Pipeline Whisper + 3 keyframes + Gemini/Claude Vision)</td>
+              <td>2 videos reales de <em>Holded ES</em> (FFmpeg + Whisper VAD + HTML)</td>
+              <td><span class="status-pill">VERIFICADO</span></td>
+            </tr>
+            <tr>
+              <td><strong>03</strong></td>
+              <td><code>skills/pain-hunter/scripts/radar.py</code></td>
+              <td>Greg Isenberg 4-Engine Pain Mining + Dossier 01/05 (ratio bajo-upvote/alto-comentario)</td>
+              <td>24 hilos reales de <code>r/indesign</code> (Arctic Shift) + 2 videos YT directos</td>
+              <td><span class="status-pill">VERIFICADO</span></td>
+            </tr>
+            <tr>
+              <td><strong>04</strong></td>
+              <td><code>templates/remote-mcp-starter/</code></td>
+              <td>Dossier 03 (Pricing MCP / dotMCP) + Arquitectura anti-copia Puente Tonto Local</td>
+              <td>Suite <code>test_server.py</code>: 6/6 checks de licencia, cuota, rate-limit y Stripe</td>
+              <td><span class="status-pill">VERIFICADO</span></td>
+            </tr>
+            <tr>
+              <td><strong>05</strong></td>
+              <td><code>templates/quiz-capi-starter/</code></td>
+              <td>Notas Quiz Funnel / VSL + envío selectivo de eventos Meta CAPI SHA-256</td>
+              <td>Suite <code>test_quiz.mjs</code>: descarte no calificado + payload CAPI calificado</td>
+              <td><span class="status-pill">VERIFICADO</span></td>
+            </tr>
+            <tr>
+              <td><strong>06</strong></td>
+              <td><code>skills/meta-judge/scripts/judge.py</code></td>
+              <td>Benjamín Cordero (reglas del Juez) + Dossier 05 (Matriz 2×2 Hook/Hold + memoria JSONL)</td>
+              <td>7 anuncios de demo cubriendo los 6 veredictos + JSONL + reporte diario</td>
+              <td><span class="status-pill">VERIFICADO</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 02. AD SPY + VIDEO TEARDOWN -->
+    <section>
+      <div class="sec-head">
+        <span class="sec-num">02</span>
+        <h2>Inteligencia Competitiva: Build 01 (Meta Ad Spy) y Build 02 (Video Teardown)</h2>
+      </div>
+
+      <div class="build-card teal">
+        <div class="build-head">
+          <h3>Build 01 — Meta Ad Library Scraper + Reporte Monograph</h3>
+          <span class="status-pill">skills/ad-spy/scripts/spy_meta.py</span>
+        </div>
+        <div class="kv-grid">
+          <div class="kv-box">
+            <h4>Qué hace</h4>
+            <p>Abre Meta Ad Library con Playwright headless, intercepta directamente el tráfico GraphQL interno (<code>/api/graphql/</code>), limpia placeholders dinámicos (<code>{{product.name}}</code>), extrae textos, CTA, landings, días activos, enlaces directos a <code>.mp4</code> HD y datos de alcance UE/DSA cuando están presentes, y genera <code>ad-spy-data/&lt;slug&gt;/ads.json</code> más un dossier HTML visual en <code>reportes/spy-&lt;slug&gt;.html</code>.</p>
+          </div>
+          <div class="kv-box">
+            <h4>En qué está basado</h4>
+            <p>En la metodología forense de <strong>Dossier 04</strong> (longevidad &ge; 60 días + estimación de gasto UE por CPM) y el estándar 2025–2026 de <strong>Dossier 05</strong> (extraer datos estructurados antes de analizar creativos, evitando pagar $50–$200/mes en herramientas spy SaaS en etapa de validación).</p>
+          </div>
+        </div>
+        <div class="cmd-block"><span class="comment"># Capturar hasta 15 anuncios activos de Holded en España (genera JSON + HTML Monograph)</span>
+python skills/ad-spy/scripts/spy_meta.py --query "Holded" --country ES --limit 15
+
+<span class="comment"># Ejemplo de arbitraje USA -&gt; LATAM buscando software de presupuestos en EE.UU.</span>
+python skills/ad-spy/scripts/spy_meta.py --query "EasyCatalog" --country US --limit 15</div>
+      </div>
+
+      <div class="build-card">
+        <div class="build-head">
+          <h3>Build 02 — Video Ad Teardown Pipeline (FFmpeg + Whisper + Vision LLM)</h3>
+          <span class="status-pill">skills/ad-spy/scripts/teardown_video.py</span>
+        </div>
+        <div class="kv-grid">
+          <div class="kv-box">
+            <h4>Qué hace</h4>
+            <p>Toma el <code>ads.json</code> producido por el Build 01 (o cualquier <code>.mp4</code> local), descarga los videos de los anuncios ganadores, extrae 3 keyframes críticos con FFmpeg (<code>0.5s</code>, <code>2.5s</code> y cuerpo medio) más audio WAV, transcribe el gancho hablado exacto de <code>0–3s</code> con <code>faster-whisper</code> (usando filtro VAD para evitar alucinaciones en videos solo-música) y, si configurás API key de Gemini Flash o Anthropic, genera el desarme creativo estructurado en JSON y HTML Monograph (<code>reportes/teardown-&lt;slug&gt;.html</code>).</p>
+          </div>
+          <div class="kv-box">
+            <h4>En qué está basado</h4>
+            <p>En el <strong>Pipeline Multimodal de Video Ads de Dossier 05</strong> (Apify/Playwright &rarr; FFmpeg keyframes &rarr; Whisper &rarr; Gemini 2.5 Flash / Claude Vision) usado por equipos de creative strategy para diseccionar los primeros 3 segundos y generar variaciones de hooks en español.</p>
+          </div>
+        </div>
+        <div class="cmd-block"><span class="comment"># Modo offline gratis (FFmpeg + Whisper local, sin API keys externas)</span>
+python skills/ad-spy/scripts/teardown_video.py --ads-json ad-spy-data/holded-es/ads.json --max-videos 2 --provider none --whisper-model tiny
+
+<span class="comment"># Modo multimodal completo con Gemini Flash (desarma hook visual, ángulo, oferta y 2 remixes ES)</span>
+$env:GEMINI_API_KEY = "tu-api-key"
+python skills/ad-spy/scripts/teardown_video.py --ads-json ad-spy-data/holded-es/ads.json --max-videos 3 --provider gemini</div>
+      </div>
+    </section>
+
+    <!-- 03. PAIN RADAR -->
+    <section>
+      <div class="sec-head">
+        <span class="sec-num">03</span>
+        <h2>Descubrimiento de Dolores: Build 03 (Pain Radar CLI)</h2>
+      </div>
+
+      <div class="build-card teal">
+        <div class="build-head">
+          <h3>Build 03 — Pain Radar CLI (Reddit High-Debate + Direct YouTube + Audit Links)</h3>
+          <span class="status-pill">skills/pain-hunter/scripts/radar.py</span>
+        </div>
+        <div class="kv-grid">
+          <div class="kv-box">
+            <h4>Qué hace</h4>
+            <p>Mina hilos reales de Reddit vía la API pública de archivo <strong>Arctic Shift</strong> (sin OAuth y esquivando los bloqueos 403 de <code>reddit.com</code>), rankea cada conversación por el <strong>ratio de debate</strong> (<code>comentarios / max(upvotes, 1)</code>), resuelve URLs directas verificadas de YouTube (<code>watch?v=...</code>, nunca páginas de búsqueda) para entender el flujo actual de la industria, agrega enlaces de 1 clic a Meta/LinkedIn Ad Library, G2 y Upwork, y genera <code>pain-radar-data/&lt;slug&gt;/radar.json</code> + <code>reportes/radar-&lt;slug&gt;.html</code>.</p>
+          </div>
+          <div class="kv-box">
+            <h4>En qué está basado</h4>
+            <p>En los <strong>4 Motores de Greg Isenberg</strong> y el protocolo <code>pain-hunter v3</code> (Dossier 01 y Dossier 05): los mejores dolores B2B para construir skills/MCPs aparecen en hilos con pocos upvotes pero muchos comentarios donde trabajadores preguntan <em>"is there a script/plugin"</em> o <em>"how to automate..."</em>.</p>
+          </div>
+        </div>
+        <p style="font-size:14px; color:var(--muted); margin-bottom:8px;">
+          <strong>Hallazgo real en prueba live sobre <code>r/indesign</code>:</strong> capturó 24 hilos en segundos, destacando <em>"Please help! How to automate a strict 4-page layout..."</em> (3 upvotes / 19 comentarios = ratio <strong>6.3x</strong>) y <em>"How do medium/large B2B manufacturers automate InDesign technical catalogs"</em> (17 upvotes / 23 comentarios).
+        </p>
+        <div class="cmd-block"><span class="comment"># Minar dolor en r/indesign + videos directos de referencia</span>
+python skills/pain-hunter/scripts/radar.py --industry "InDesign Catalogs" --subreddits indesign --youtube "EasyCatalog InDesign"
+
+<span class="comment"># Probar con otra vertical (ej. AutoCAD / Revit / Agro GIS)</span>
+python skills/pain-hunter/scripts/radar.py --industry "AutoCAD HVAC" --subreddits AutoCAD,HVAC --youtube "AutoCAD HVAC duct drawing workflow"</div>
+      </div>
+    </section>
+
+    <!-- 04. ANTI-COPY MCP + QUIZ CAPI -->
+    <section>
+      <div class="sec-head">
+        <span class="sec-num">04</span>
+        <h2>Producto Anti-Copia y Embudo Rentable: Builds 04 y 05</h2>
+      </div>
+
+      <div class="build-card burgundy">
+        <div class="build-head">
+          <h3>Build 04 — Remote MCP Server Starter (Licencias + Cuotas + Stripe + Puente Local)</h3>
+          <span class="status-pill">templates/remote-mcp-starter/</span>
+        </div>
+        <div class="kv-grid">
+          <div class="kv-box">
+            <h4>Qué hace</h4>
+            <p>Plantilla lista para desplegar en Railway/Fly.io/Docker de un servidor MCP remoto por Streamable HTTP (<code>POST /mcp</code> JSON-RPC 2.0) en FastAPI con base SQLite: valida <code>Bearer &lt;api_key&gt;</code>, controla cuota mensual de llamadas, aplica rate-limit por minuto, aprovisiona o revoca licencias automáticamente desde webhooks de Stripe (<code>/webhooks/stripe</code>) e incluye <code>local_bridge/bridge.py</code> como ejemplo de "Puente Tonto Local" compilable con PyInstaller sin exponer prompts ni lógica de negocio.</p>
+          </div>
+          <div class="kv-box">
+            <h4>En qué está basado</h4>
+            <p>En la estrategia <strong>Anti-Copia</strong> (<code>notas/funnels-quiz-vsl-y-anticopia.md</code>) y el modelo económico de <strong>Dossier 03</strong> (casos tipo dotMCP): si vendés un archivo <code>.md</code> o script local suelto, un comprador lo reenvía en 5 minutos; si el "cerebro" corre en tu servidor MCP detrás de una licencia Stripe y en la PC del cliente solo vive un ejecutor tonto, protegés el margen recurrente.</p>
+          </div>
+        </div>
+        <div class="cmd-block"><span class="comment"># Correr la suite automatizada (6 checks: auth, cuota, rate-limit, Stripe provision/revoke)</span>
+cd templates/remote-mcp-starter; python test_server.py
+
+<span class="comment"># Levantar el servidor MCP localmente en puerto 8000</span>
+cd templates/remote-mcp-starter; uvicorn server.app:app --reload --port 8000</div>
+      </div>
+
+      <div class="build-card teal">
+        <div class="build-head">
+          <h3>Build 05 — Quiz Funnel + Meta CAPI Selectivo (Zero-Dependencies Node 24)</h3>
+          <span class="status-pill">templates/quiz-capi-starter/</span>
+        </div>
+        <div class="kv-grid">
+          <div class="kv-box">
+            <h4>Qué hace</h4>
+            <p>Aplicación web liviana en Node.js puro (cero <code>npm install</code>) con preguntas configurables en <code>quiz.config.json</code>, interfaz editorial Monograph (<code>public/index.html</code>), cálculo automático de horas desperdiciadas y ahorro anual en USD, ruteo por ticket (kit self-serve vs. setup consultivo) y disparo <strong>selectivo</strong> de Meta Conversions API (<code>QualifiedLead</code> con <code>email</code>/<code>phone</code> hasheados en SHA-256 y <code>event_id</code> para deduplicación con Pixel) <strong>solo</strong> cuando el lead supera el puntaje mínimo. Corre en <code>DRY_RUN=true</code> por defecto.</p>
+          </div>
+          <div class="kv-box">
+            <h4>En qué está basado</h4>
+            <p>En la arquitectura <strong>Quiz Funnel + CAPI Selectivo</strong> (<code>notas/funnels-quiz-vsl-y-anticopia.md</code> y Dossier 05): si disparás el Pixel a todos los leads, el algoritmo de Meta optimiza para curiosos baratos; al entrenar CAPI únicamente con leads calificados (volumen de catálogo/equipo + dolor medible), baja el costo por cierre real.</p>
+          </div>
+        </div>
+        <div class="cmd-block"><span class="comment"># Ejecutar prueba automatizada (verifica descarte no calificado + hash SHA-256 + CAPI)</span>
+cd templates/quiz-capi-starter; node test_quiz.mjs
+
+<span class="comment"># Levantar el Quiz interactivo en el navegador (http://localhost:3080)</span>
+cd templates/quiz-capi-starter; node server.mjs</div>
+      </div>
+    </section>
+
+    <!-- 05. EL JUEZ V2 -->
+    <section>
+      <div class="sec-head">
+        <span class="sec-num">05</span>
+        <h2>Operación Diaria de Pauta: Build 06 (El Juez v2)</h2>
+      </div>
+
+      <div class="build-card burgundy">
+        <div class="build-head">
+          <h3>Build 06 — El Juez v2 (Auditor Diario + Matriz 2×2 Hook/Hold + Memoria JSONL)</h3>
+          <span class="status-pill">skills/meta-judge/scripts/judge.py</span>
+        </div>
+        <div class="kv-grid">
+          <div class="kv-box">
+            <h4>Qué hace</h4>
+            <p>Audita una cuenta de Meta Ads (desde <code>--input</code> JSON offline o <code>--live</code> contra Meta Marketing API v21.0 en modo solo-lectura), calcula CPA, ROAS, <strong>Hook Rate</strong> (<code>3s_plays / impresiones</code>) y <strong>Hold Rate</strong> (<code>thruplays / 3s_plays</code>), clasifica cada anuncio en uno de 6 veredictos accionables (<code>ESCALAR</code>, <code>APAGAR</code>, <code>ITERAR_HOOK</code>, <code>ITERAR_CUERPO</code>, <code>REVISAR_LANDING</code>, <code>ESPERAR_DATOS</code>), guarda aprendizajes en <code>memory/judge-learnings.jsonl</code> y genera un parte matutino visual en <code>reportes/juez-diario-YYYY-MM-DD.html</code>.</p>
+          </div>
+          <div class="kv-box">
+            <h4>En qué está basado</h4>
+            <p>En las <strong>reglas matemáticas del Juez de Benjamín Cordero</strong> (transcripción del curso de Meta Ads con Claude: apagar sin emoción cuando se pasa el tope de gasto sin ventas o CPA límite, y escalar ganadores) combinadas con la <strong>Matriz 2×2 Hook/Hold y Memoria Persistente de Dossier 05</strong> para no repetir ángulos quemados y saber exactamente si arreglar los 3 primeros segundos, el cuerpo del video o la landing.</p>
+          </div>
+        </div>
+        <div class="cmd-block"><span class="comment"># Prueba offline inmediata con los 7 anuncios de ejemplo (dispara todos los veredictos)</span>
+python skills/meta-judge/scripts/judge.py --input skills/meta-judge/scripts/sample_ads.json --dry-run
+
+<span class="comment"># Auditoría en vivo contra tu cuenta publicitaria de Meta (solo lectura, últimos 7 días)</span>
+$env:META_ACCESS_TOKEN = "EAAB..."
+$env:META_AD_ACCOUNT_ID = "act_1234567890"
+python skills/meta-judge/scripts/judge.py --live --date-preset last_7d --max-cpa 80 --max-spend-no-sale 80</div>
+      </div>
+    </section>
+
+    <!-- 06. FLUJO INTEGRADO -->
+    <section>
+      <div class="sec-head">
+        <span class="sec-num">06</span>
+        <h2>Ciclo Operativo Completo (De Idea a Campaña Rentable)</h2>
+      </div>
+      <p class="lead-p">
+        Los 6 builds no son scripts aislados: forman una línea de ensamblaje repetible para validar cualquier vertical nueva en menos de una semana.
+      </p>
+
+      <div class="pipeline-strip">
+        <div class="pipe-step">
+          <div class="pipe-num">01 · RADAR</div>
+          <div class="pipe-name">Detectar Dolor</div>
+          <div class="pipe-desc"><code>radar.py</code> encuentra quejas de alto debate en Reddit + videos reales del flujo actual.</div>
+        </div>
+        <div class="pipe-step">
+          <div class="pipe-num">02 · AD SPY</div>
+          <div class="pipe-name">Validar Demanda</div>
+          <div class="pipe-desc"><code>spy_meta.py</code> comprueba quién paga anuncios activos y dónde hay brecha EN &rarr; ES.</div>
+        </div>
+        <div class="pipe-step">
+          <div class="pipe-num">03 · TEARDOWN</div>
+          <div class="pipe-name">Desarmar Hooks</div>
+          <div class="pipe-desc"><code>teardown_video.py</code> extrae 0–3s visuales/hablados y propone guiones remix.</div>
+        </div>
+        <div class="pipe-step">
+          <div class="pipe-num">04 · REMOTE MCP</div>
+          <div class="pipe-name">Proteger Producto</div>
+          <div class="pipe-desc"><code>remote-mcp-starter</code> aloja el cerebro tras licencias Stripe + puente local tonto.</div>
+        </div>
+        <div class="pipe-step">
+          <div class="pipe-num">05 · QUIZ + CAPI</div>
+          <div class="pipe-name">Filtrar Leads</div>
+          <div class="pipe-desc"><code>quiz-capi-starter</code> califica compradores y entrena a Meta solo con leads rentables.</div>
+        </div>
+        <div class="pipe-step">
+          <div class="pipe-num">06 · EL JUEZ</div>
+          <div class="pipe-name">Escalar o Apagar</div>
+          <div class="pipe-desc"><code>judge.py</code> audita cada mañana CPA + Hook/Hold y acumula memoria en JSONL.</div>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

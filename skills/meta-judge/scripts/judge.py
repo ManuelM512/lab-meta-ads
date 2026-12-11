@@ -1,0 +1,636 @@
+#!/usr/bin/env python3
+"""
+Build 06 — El Juez v2 (Meta Ads Daily Auditor + Hook/Hold 2x2 Matrix + Persistent Memory)
+
+Basado en:
+- Benjamín Cordero (transcripts/META-ADS-con-CLAUDE...): reglas matemáticas de apagado y escalado.
+- Dossier 05 (reportes/playbooks-y-arquitectura-tecnica.html): matriz 2x2 Hook Rate vs Hold Rate,
+  arquitectura híbrida Graph API + Meta Ads MCP oficial y memoria persistente JSONL.
+
+Uso offline (prueba):
+  python skills/meta-judge/scripts/judge.py --input skills/meta-judge/scripts/sample_ads.json --dry-run
+
+Uso live (Meta Graph API v21.0, solo lectura):
+  python skills/meta-judge/scripts/judge.py --live --date-preset last_7d
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import html
+import json
+import os
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+from typing import Any
+
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+DEFAULT_MEMORY_FILE = REPO_ROOT / "memory" / "judge-learnings.jsonl"
+REPORTES_DIR = REPO_ROOT / "reportes"
+
+
+def safe_div(num: float, den: float) -> float | None:
+    if den <= 0:
+        return None
+    return num / den
+
+
+def extract_action_value(actions: list[dict[str, Any]] | None, action_types: set[str]) -> float:
+    if not actions:
+        return 0.0
+    for item in actions:
+        if item.get("action_type") in action_types:
+            try:
+                return float(item.get("value", 0))
+            except (TypeError, ValueError):
+                return 0.0
+    return 0.0
+
+
+def fetch_meta_insights(account_id: str, access_token: str, date_preset: str) -> dict[str, Any]:
+    normalized_id = account_id if account_id.startswith("act_") else f"act_{account_id}"
+    fields = ",".join(
+        [
+            "ad_id",
+            "ad_name",
+            "campaign_name",
+            "spend",
+            "impressions",
+            "clicks",
+            "actions",
+            "action_values",
+            "video_thruplay_watched_actions",
+        ]
+    )
+    params = urllib.parse.urlencode(
+        {
+            "level": "ad",
+            "date_preset": date_preset,
+            "fields": fields,
+            "limit": "200",
+            "access_token": access_token,
+        }
+    )
+    url = f"https://graph.facebook.com/v21.0/{normalized_id}/insights?{params}"
+    req = urllib.request.Request(url, headers={"User-Agent": "lab-meta-ads-judge/2.0"})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        body = exc.read().decode("utf-8", errors="replace")
+        raise RuntimeError(f"Meta Graph API HTTP {exc.code}: {body[:500]}") from exc
+    except urllib.error.URLError as exc:
+        raise RuntimeError(f"Error de red consultando Meta Graph API: {exc}") from exc
+
+    purchase_types = {"purchase", "omni_purchase", "offsite_conversion.fb_pixel_purchase"}
+    video_3s_types = {"video_view"}
+    thruplay_types = {"video_view", "thruplay"}
+
+    ads: list[dict[str, Any]] = []
+    for row in payload.get("data", []):
+        actions = row.get("actions") or []
+        action_values = row.get("action_values") or []
+        thruplay_actions = row.get("video_thruplay_watched_actions") or []
+        ads.append(
+            {
+                "ad_id": str(row.get("ad_id", "")),
+                "ad_name": str(row.get("ad_name", "Sin nombre")),
+                "campaign_name": str(row.get("campaign_name", "")),
+                "angle": "",
+                "hook_0_3s": "",
+                "spend": float(row.get("spend", 0) or 0),
+                "impressions": int(float(row.get("impressions", 0) or 0)),
+                "clicks": int(float(row.get("clicks", 0) or 0)),
+                "video_3s_plays": int(extract_action_value(actions, video_3s_types)),
+                "thruplays": int(extract_action_value(thruplay_actions, thruplay_types)),
+                "purchases": int(extract_action_value(actions, purchase_types)),
+                "revenue": float(extract_action_value(action_values, purchase_types)),
+            }
+        )
+
+    return {
+        "account_name": f"Meta Ads Account {normalized_id}",
+        "currency": "USD",
+        "date_range": date_preset,
+        "ads": ads,
+    }
+
+
+def classify_creative_matrix(
+    hook_rate: float | None,
+    hold_rate: float | None,
+    hook_threshold: float,
+    hold_threshold: float,
+) -> tuple[str, str]:
+    if hook_rate is None or hold_rate is None:
+        return ("SIN_VIDEO", "Sin datos suficientes de video (imagen estática o <1 vista de 3s).")
+    high_hook = hook_rate >= hook_threshold
+    high_hold = hold_rate >= hold_threshold
+    if high_hook and high_hold:
+        return (
+            "ALTO_HOOK_ALTO_HOLD",
+            "El video engancha y retiene. Si no convierte, revisar landing, quiz u oferta.",
+        )
+    if (not high_hook) and high_hold:
+        return (
+            "BAJO_HOOK_ALTO_HOLD",
+            "Quien pasa los 3s se queda mirando. Mantener cuerpo y regrabar solo el gancho 0-3s.",
+        )
+    if high_hook and (not high_hold):
+        return (
+            "ALTO_HOOK_BAJO_HOLD",
+            "Frena el scroll pero pierde gente en el desarrollo. Mostrar demo/prueba antes del segundo 8.",
+        )
+    return (
+        "BAJO_HOOK_BAJO_HOLD",
+        "Ni frena el scroll ni retiene. Descartar concepto y probar otro ángulo.",
+    )
+
+
+def evaluate_ad(ad: dict[str, Any], cfg: argparse.Namespace) -> dict[str, Any]:
+    spend = float(ad.get("spend", 0.0) or 0.0)
+    impressions = int(ad.get("impressions", 0) or 0)
+    clicks = int(ad.get("clicks", 0) or 0)
+    video_3s = int(ad.get("video_3s_plays", 0) or 0)
+    thruplays = int(ad.get("thruplays", 0) or 0)
+    purchases = int(ad.get("purchases", 0) or 0)
+    revenue = float(ad.get("revenue", 0.0) or 0.0)
+
+    ctr = (clicks / impressions * 100.0) if impressions > 0 else 0.0
+    cpm = (spend / impressions * 1000.0) if impressions > 0 else 0.0
+    cpa = (spend / purchases) if purchases > 0 else None
+    roas = (revenue / spend) if spend > 0 and revenue > 0 else 0.0
+    hook_rate = (video_3s / impressions * 100.0) if impressions > 0 and video_3s > 0 else None
+    hold_rate = (thruplays / video_3s * 100.0) if video_3s > 0 else None
+
+    quadrant, matrix_note = classify_creative_matrix(
+        hook_rate, hold_rate, cfg.hook_threshold, cfg.hold_threshold
+    )
+
+    scale_max_cpa = cfg.scale_max_cpa if cfg.scale_max_cpa is not None else cfg.max_cpa * 0.75
+
+    if purchases == 0 and spend < cfg.min_spend_eval:
+        verdict = "ESPERAR_DATOS"
+        priority = "BAJA"
+        reason = f"Gasto ${spend:.2f} menor al mínimo de evaluación (${cfg.min_spend_eval:.0f}). Dejar correr."
+        action = "No tocar. Reevaluar mañana."
+    elif purchases == 0 and spend >= cfg.max_spend_no_sale:
+        verdict = "APAGAR"
+        priority = "ALTA"
+        reason = f"Gastó ${spend:.2f} sin ventas (límite ${cfg.max_spend_no_sale:.0f}). {matrix_note}"
+        action = "Pausar anuncio hoy y registrar fallo en memoria."
+    elif purchases > 0 and cpa is not None and cpa > cfg.max_cpa:
+        verdict = "APAGAR"
+        priority = "ALTA"
+        reason = f"CPA ${cpa:.2f} supera tope rentable (${cfg.max_cpa:.0f}). {matrix_note}"
+        action = "Pausar o bajar presupuesto; no escala rentable."
+    elif purchases >= cfg.scale_min_purchases and cpa is not None and cpa <= scale_max_cpa:
+        verdict = "ESCALAR"
+        priority = "ALTA"
+        reason = f"{purchases} compras a CPA ${cpa:.2f} (<= ${scale_max_cpa:.0f}) y ROAS {roas:.2f}x."
+        action = "Subir presupuesto +25% o duplicar ad set + producir 3 variaciones del gancho."
+    elif purchases == 0 and cfg.min_spend_eval <= spend < cfg.max_spend_no_sale:
+        if quadrant == "BAJO_HOOK_ALTO_HOLD":
+            verdict = "ITERAR_HOOK"
+            priority = "MEDIA"
+            reason = f"Sin ventas aún (${spend:.2f}), pero Hold Rate alto ({hold_rate:.1f}%)."
+            action = "Grabar 3 nuevos hooks de 0-3s manteniendo exactamente el mismo cuerpo."
+        elif quadrant == "ALTO_HOOK_BAJO_HOLD":
+            verdict = "ITERAR_CUERPO"
+            priority = "MEDIA"
+            reason = f"Hook fuerte ({hook_rate:.1f}%), pero caída rápida (Hold {hold_rate:.1f}%)."
+            action = "Recortar segundos 4-12 y mostrar demo del resultado antes."
+        elif quadrant == "ALTO_HOOK_ALTO_HOLD":
+            verdict = "REVISAR_LANDING"
+            priority = "MEDIA"
+            reason = f"Retención excelente (Hook {hook_rate:.1f}% / Hold {hold_rate:.1f}%) con 0 compras."
+            action = "Auditar promesa del quiz/landing, fricción de checkout y precio."
+        else:
+            verdict = "APAGAR"
+            priority = "ALTA"
+            reason = f"Sin compras (${spend:.2f}) y métricas creativas débiles ({quadrant})."
+            action = "Pausar antes de quemar presupuesto completo."
+    else:
+        verdict = "MANTENER"
+        priority = "BAJA"
+        reason = f"Rendimiento dentro de zona tolerable ({purchases} compras, gasto ${spend:.2f})."
+        action = "Mantener activo 24-48h más y monitorear fatiga."
+
+    return {
+        "ad_id": str(ad.get("ad_id", "")),
+        "ad_name": str(ad.get("ad_name", "Sin nombre")),
+        "campaign_name": str(ad.get("campaign_name", "")),
+        "angle": str(ad.get("angle", "")),
+        "hook_0_3s": str(ad.get("hook_0_3s", "")),
+        "spend": spend,
+        "impressions": impressions,
+        "clicks": clicks,
+        "ctr": ctr,
+        "cpm": cpm,
+        "video_3s_plays": video_3s,
+        "thruplays": thruplays,
+        "hook_rate": hook_rate,
+        "hold_rate": hold_rate,
+        "purchases": purchases,
+        "revenue": revenue,
+        "cpa": cpa,
+        "roas": roas,
+        "quadrant": quadrant,
+        "verdict": verdict,
+        "priority": priority,
+        "reason": reason,
+        "action": action,
+    }
+
+
+def load_memory(memory_path: Path, limit: int = 12) -> list[dict[str, Any]]:
+    if not memory_path.exists():
+        return []
+    rows: list[dict[str, Any]] = []
+    with memory_path.open("r", encoding="utf-8") as fh:
+        for line in fh:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                rows.append(json.loads(line))
+            except json.JSONDecodeError:
+                continue
+    return rows[-limit:]
+
+
+def append_memory(memory_path: Path, run_date: str, evaluated: list[dict[str, Any]]) -> int:
+    memory_path.parent.mkdir(parents=True, exist_ok=True)
+    written = 0
+    decisive = {"APAGAR", "ESCALAR", "ITERAR_HOOK", "ITERAR_CUERPO", "REVISAR_LANDING"}
+    with memory_path.open("a", encoding="utf-8") as fh:
+        for row in evaluated:
+            if row["verdict"] not in decisive:
+                continue
+            record = {
+                "date": run_date,
+                "ad_id": row["ad_id"],
+                "ad_name": row["ad_name"],
+                "verdict": row["verdict"],
+                "quadrant": row["quadrant"],
+                "spend": round(row["spend"], 2),
+                "purchases": row["purchases"],
+                "cpa": round(row["cpa"], 2) if row["cpa"] is not None else None,
+                "hook_rate": round(row["hook_rate"], 1) if row["hook_rate"] is not None else None,
+                "hold_rate": round(row["hold_rate"], 1) if row["hold_rate"] is not None else None,
+                "angle": row["angle"],
+                "hook_0_3s": row["hook_0_3s"],
+                "lesson": row["reason"],
+            }
+            fh.write(json.dumps(record, ensure_ascii=False) + "\n")
+            written += 1
+    return written
+
+
+def verdict_badge_class(verdict: str) -> str:
+    if verdict == "ESCALAR":
+        return "tag-ok"
+    if verdict == "APAGAR":
+        return "tag-danger"
+    if verdict in {"ITERAR_HOOK", "ITERAR_CUERPO", "REVISAR_LANDING"}:
+        return "tag-warn"
+    return "tag-neutral"
+
+
+def fmt_pct(val: float | None) -> str:
+    return f"{val:.1f}%" if val is not None else "—"
+
+
+def fmt_money(val: float | None) -> str:
+    return f"${val:,.2f}" if val is not None else "—"
+
+
+def render_html_report(
+    meta: dict[str, Any],
+    evaluated: list[dict[str, Any]],
+    history: list[dict[str, Any]],
+    cfg: argparse.Namespace,
+    run_date: str,
+) -> str:
+    total_spend = sum(r["spend"] for r in evaluated)
+    total_purchases = sum(r["purchases"] for r in evaluated)
+    total_revenue = sum(r["revenue"] for r in evaluated)
+    blended_cpa = safe_div(total_spend, total_purchases)
+    blended_roas = safe_div(total_revenue, total_spend)
+
+    counts = {
+        "ESCALAR": sum(1 for r in evaluated if r["verdict"] == "ESCALAR"),
+        "APAGAR": sum(1 for r in evaluated if r["verdict"] == "APAGAR"),
+        "ITERAR": sum(
+            1
+            for r in evaluated
+            if r["verdict"] in {"ITERAR_HOOK", "ITERAR_CUERPO", "REVISAR_LANDING"}
+        ),
+        "ESPERAR": sum(1 for r in evaluated if r["verdict"] in {"ESPERAR_DATOS", "MANTENER"}),
+    }
+
+    rows_html = []
+    for r in evaluated:
+        badge = verdict_badge_class(r["verdict"])
+        rows_html.append(
+            f"""
+            <tr>
+              <td>
+                <strong>{html.escape(r['ad_name'])}</strong><br>
+                <span class="muted">{html.escape(r['campaign_name'])} · ID {html.escape(r['ad_id'])}</span>
+              </td>
+              <td class="num">{fmt_money(r['spend'])}</td>
+              <td class="num">{r['purchases']}</td>
+              <td class="num">{fmt_money(r['cpa'])}</td>
+              <td class="num">{fmt_pct(r['hook_rate'])}</td>
+              <td class="num">{fmt_pct(r['hold_rate'])}</td>
+              <td><span class="tag {badge}">{html.escape(r['verdict'])}</span></td>
+              <td>{html.escape(r['action'])}<br><span class="muted">{html.escape(r['reason'])}</span></td>
+            </tr>
+            """
+        )
+
+    quadrant_groups: dict[str, list[dict[str, Any]]] = {
+        "ALTO_HOOK_ALTO_HOLD": [],
+        "BAJO_HOOK_ALTO_HOLD": [],
+        "ALTO_HOOK_BAJO_HOLD": [],
+        "BAJO_HOOK_BAJO_HOLD": [],
+    }
+    for r in evaluated:
+        if r["quadrant"] in quadrant_groups:
+            quadrant_groups[r["quadrant"]].append(r)
+
+    def render_q_items(key: str) -> str:
+        items = quadrant_groups[key]
+        if not items:
+            return '<p class="muted">Sin anuncios en este cuadrante en esta ventana.</p>'
+        lis = "".join(
+            f"<li><strong>{html.escape(x['ad_name'])}</strong> — Hook {fmt_pct(x['hook_rate'])} · Hold {fmt_pct(x['hold_rate'])} · <code>{html.escape(x['verdict'])}</code></li>"
+            for x in items
+        )
+        return f"<ul>{lis}</ul>"
+
+    history_rows = []
+    for h in reversed(history):
+        badge = verdict_badge_class(str(h.get("verdict", "")))
+        history_rows.append(
+            f"""
+            <tr>
+              <td class="num">{html.escape(str(h.get('date', '')))}</td>
+              <td><strong>{html.escape(str(h.get('ad_name', '')))}</strong></td>
+              <td><span class="tag {badge}">{html.escape(str(h.get('verdict', '')))}</span></td>
+              <td class="num">{fmt_pct(h.get('hook_rate'))} / {fmt_pct(h.get('hold_rate'))}</td>
+              <td>{html.escape(str(h.get('lesson', '')))}</td>
+            </tr>
+            """
+        )
+    history_tbody = (
+        "".join(history_rows)
+        if history_rows
+        else '<tr><td colspan="5" class="muted">Sin historial previo en memory/judge-learnings.jsonl.</td></tr>'
+    )
+
+    mode_label = "MODO DRY-RUN (SOLO AUDITORÍA)" if cfg.dry_run else "AUDITORÍA ESTÁNDAR"
+
+    return f"""<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Parte Diario del Juez — {html.escape(run_date)}</title>
+  <link rel="stylesheet" href="theme.css">
+  <style>
+    .tag {{ display:inline-block; font-family:var(--font-mono); font-size:0.72rem; font-weight:700; padding:2px 7px; border-radius:2px; letter-spacing:0.04em; border:1px solid var(--border); }}
+    .tag-ok {{ background:#E6F4F5; color:#0D7680; border-color:#0D7680; }}
+    .tag-danger {{ background:#FBE9EE; color:#990F3D; border-color:#990F3D; }}
+    .tag-warn {{ background:#FDF4E3; color:#8A5A00; border-color:#C9972C; }}
+    .tag-neutral {{ background:#F4EFE6; color:#4A453F; border-color:#C8C0B4; }}
+    .matrix-grid {{ display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:16px; margin-top:16px; }}
+    @media (max-width: 780px) {{ .matrix-grid {{ grid-template-columns:1fr; }} }}
+    .matrix-cell {{ border:1px solid var(--border); border-top:3px solid var(--ink); padding:16px; background:var(--surface); border-radius:2px; }}
+    .matrix-cell.accent-teal {{ border-top-color:#0D7680; }}
+    .matrix-cell.accent-burgundy {{ border-top-color:#990F3D; }}
+    .matrix-cell h3 {{ font-family:var(--font-display); font-size:17px; margin-bottom:6px; }}
+    .matrix-cell ul {{ margin-left:18px; margin-top:8px; font-size:14px; }}
+    .muted {{ color:var(--muted); font-size:13px; }}
+    td.num, th.num {{ text-align:right; font-variant-numeric:tabular-nums; font-family:var(--font-mono); font-size:13px; }}
+  </style>
+</head>
+<body>
+  <header class="masthead">
+    <div class="masthead-inner">
+      <a class="brand" href="index.html">LAB <span>//</span> META ADS &amp; AI RESEARCH</a>
+      <nav class="top-nav">
+        <a href="index.html">Índice</a>
+        <a href="playbooks-y-arquitectura-tecnica.html">05 · Playbooks</a>
+        <a href="guia-builds-tecnicos.html">06 · Builds</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="page">
+    <div class="kicker-row">
+      <span><span class="kicker-tag">BUILD 06 · EL JUEZ V2</span> &nbsp;/&nbsp; {html.escape(mode_label)}</span>
+      <span>{html.escape(run_date)}</span>
+    </div>
+
+    <h1>Parte Diario de Auditoría — {html.escape(run_date)}</h1>
+    <p class="dek">
+      Cuenta: <strong>{html.escape(meta.get('account_name', 'Sin especificar'))}</strong> ·
+      Ventana: <strong>{html.escape(meta.get('date_range', 'N/A'))}</strong> ·
+      Reglas activas: Apagar si gasto &ge; {fmt_money(cfg.max_spend_no_sale)} sin ventas o CPA &gt; {fmt_money(cfg.max_cpa)};
+      Hook &ge; {cfg.hook_threshold:.0f}% / Hold &ge; {cfg.hold_threshold:.0f}%.
+    </p>
+
+    <div class="kpi-band">
+      <div class="kpi-item">
+        <div class="kpi-label">Gasto Total</div>
+        <div class="kpi-num">{fmt_money(total_spend)}</div>
+        <div class="kpi-note">{len(evaluated)} anuncios auditados</div>
+      </div>
+      <div class="kpi-item">
+        <div class="kpi-label">Compras / CPA Blended</div>
+        <div class="kpi-num teal">{total_purchases} · {fmt_money(blended_cpa)}</div>
+        <div class="kpi-note">ROAS blended: {(f"{blended_roas:.2f}x" if blended_roas is not None else "—")}</div>
+      </div>
+      <div class="kpi-item">
+        <div class="kpi-label">Escalar / Apagar</div>
+        <div class="kpi-num accent">{counts['ESCALAR']} / {counts['APAGAR']}</div>
+        <div class="kpi-note">Acciones inmediatas de presupuesto</div>
+      </div>
+      <div class="kpi-item">
+        <div class="kpi-label">Iterar / En Espera</div>
+        <div class="kpi-num">{counts['ITERAR']} / {counts['ESPERAR']}</div>
+        <div class="kpi-note">Diagnóstico por matriz Hook/Hold</div>
+      </div>
+    </div>
+
+    <section>
+      <div class="sec-head">
+        <span class="sec-num">01</span>
+        <h2>Veredictos por Anuncio</h2>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Anuncio / Campaña</th>
+              <th class="num">Gasto</th>
+              <th class="num">Compras</th>
+              <th class="num">CPA</th>
+              <th class="num">Hook 3s</th>
+              <th class="num">Hold</th>
+              <th>Veredicto</th>
+              <th>Acción y Diagnóstico</th>
+            </tr>
+          </thead>
+          <tbody>
+            {''.join(rows_html)}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section>
+      <div class="sec-head">
+        <span class="sec-num">02</span>
+        <h2>Matriz 2×2 Hook Rate vs. Hold Rate</h2>
+      </div>
+      <p class="lead-p">Diagnóstico creativo para separar problemas de atención inicial (0–3s), retención del argumento (4–15s) y conversión de landing/oferta.</p>
+      <div class="matrix-grid">
+        <div class="matrix-cell accent-teal">
+          <h3>Alto Hook (&ge;{cfg.hook_threshold:.0f}%) + Alto Hold (&ge;{cfg.hold_threshold:.0f}%)</h3>
+          <p class="muted">Video ganador en retención. Si vende, escalar. Si no vende, el cuello de botella es la landing/oferta.</p>
+          {render_q_items('ALTO_HOOK_ALTO_HOLD')}
+        </div>
+        <div class="matrix-cell">
+          <h3>Bajo Hook (&lt;{cfg.hook_threshold:.0f}%) + Alto Hold (&ge;{cfg.hold_threshold:.0f}%)</h3>
+          <p class="muted">El cuerpo convence a quien pasa los 3 segundos. Producir 3 hooks nuevos y conservar el resto igual.</p>
+          {render_q_items('BAJO_HOOK_ALTO_HOLD')}
+        </div>
+        <div class="matrix-cell">
+          <h3>Alto Hook (&ge;{cfg.hook_threshold:.0f}%) + Bajo Hold (&lt;{cfg.hold_threshold:.0f}%)</h3>
+          <p class="muted">Frena el scroll pero aburre o desconecta rápido. Adelantar la demo y recortar el intro.</p>
+          {render_q_items('ALTO_HOOK_BAJO_HOLD')}
+        </div>
+        <div class="matrix-cell accent-burgundy">
+          <h3>Bajo Hook (&lt;{cfg.hook_threshold:.0f}%) + Bajo Hold (&lt;{cfg.hold_threshold:.0f}%)</h3>
+          <p class="muted">Concepto muerto. Apagar y no gastar ciclos regrabando detalles menores.</p>
+          {render_q_items('BAJO_HOOK_BAJO_HOLD')}
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="sec-head">
+        <span class="sec-num">03</span>
+        <h2>Memoria Persistente (Últimos Aprendizajes)</h2>
+      </div>
+      <p class="lead-p">Historial registrado en <code>memory/judge-learnings.jsonl</code> para evitar repetir ángulos o hooks ya invalidados.</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th class="num">Fecha</th>
+              <th>Anuncio</th>
+              <th>Veredicto</th>
+              <th class="num">Hook / Hold</th>
+              <th>Lección registrada</th>
+            </tr>
+          </thead>
+          <tbody>
+            {history_tbody}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
+"""
+
+
+def parse_args() -> argparse.Namespace:
+    p = argparse.ArgumentParser(description="Build 06 — El Juez v2 (Meta Ads Daily Auditor)")
+    src = p.add_mutually_exclusive_group(required=True)
+    src.add_argument("--input", type=Path, help="Archivo JSON local con métricas de anuncios")
+    src.add_argument("--live", action="store_true", help="Consultar Meta Marketing API v21.0")
+    p.add_argument("--date-preset", default="last_7d", help="Ventana temporal en modo --live")
+    p.add_argument("--max-spend-no-sale", type=float, default=120.0)
+    p.add_argument("--max-cpa", type=float, default=120.0)
+    p.add_argument("--scale-max-cpa", type=float, default=None)
+    p.add_argument("--scale-min-purchases", type=int, default=2)
+    p.add_argument("--min-spend-eval", type=float, default=30.0)
+    p.add_argument("--hook-threshold", type=float, default=25.0)
+    p.add_argument("--hold-threshold", type=float, default=15.0)
+    p.add_argument("--memory-file", type=Path, default=DEFAULT_MEMORY_FILE)
+    p.add_argument("--no-memory-write", action="store_true")
+    p.add_argument("--output", type=Path, default=None, help="Ruta del HTML generado")
+    p.add_argument("--dry-run", action="store_true", help="Garantiza ejecución solo-auditoría")
+    return p.parse_args()
+
+
+def main() -> int:
+    cfg = parse_args()
+    run_date = dt.date.today().isoformat()
+
+    if cfg.live:
+        token = os.getenv("META_ACCESS_TOKEN", "").strip()
+        account_id = os.getenv("META_AD_ACCOUNT_ID", "").strip()
+        if not token or not account_id:
+            print(
+                "[ERROR] Modo --live requiere META_ACCESS_TOKEN y META_AD_ACCOUNT_ID en variables de entorno.",
+                file=sys.stderr,
+            )
+            return 2
+        data = fetch_meta_insights(account_id, token, cfg.date_preset)
+    else:
+        if not cfg.input.exists():
+            print(f"[ERROR] Archivo no encontrado: {cfg.input}", file=sys.stderr)
+            return 2
+        data = json.loads(cfg.input.read_text(encoding="utf-8"))
+
+    ads = data.get("ads", [])
+    evaluated = [evaluate_ad(ad, cfg) for ad in ads]
+
+    written = 0
+    if not cfg.no_memory_write:
+        written = append_memory(cfg.memory_file, run_date, evaluated)
+
+    history = load_memory(cfg.memory_file, limit=12)
+
+    out_path = cfg.output or (REPORTES_DIR / f"juez-diario-{run_date}.html")
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(
+        render_html_report(data, evaluated, history, cfg, run_date),
+        encoding="utf-8",
+    )
+
+    print(f"\n=== EL JUEZ v2 — Parte Diario ({run_date}) ===")
+    print(f"Cuenta: {data.get('account_name', 'N/A')} | Anuncios: {len(evaluated)}")
+    print("-" * 102)
+    print(f"{'ANUNCIO':36} {'GASTO':>9} {'COMP':>5} {'CPA':>9} {'HOOK':>7} {'HOLD':>7}  {'VEREDICTO':16}")
+    print("-" * 102)
+    for r in evaluated:
+        print(
+            f"{r['ad_name'][:36]:36} "
+            f"{fmt_money(r['spend']):>9} "
+            f"{r['purchases']:>5} "
+            f"{fmt_money(r['cpa']):>9} "
+            f"{fmt_pct(r['hook_rate']):>7} "
+            f"{fmt_pct(r['hold_rate']):>7}  "
+            f"{r['verdict']:16}"
+        )
+    print("-" * 102)
+    print(f"[OK] Memoria actualizada: +{written} registros en {cfg.memory_file}")
+    print(f"[OK] Reporte HTML generado: {out_path}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

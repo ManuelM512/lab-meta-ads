@@ -156,3 +156,22 @@ Puntuar cada oportunidad de 1 a 5 en 5 criterios:
    - **Análisis de arbitraje** (USA/EN vs. ES/LATAM y Enterprise vs. PyME) con Score 0–25 y plan táctico de réplica/diferenciación.
 2. **Enlazar el dossier** en `reportes/index.html` y `README.md`.
 3. **Resumen estructurado para agentes** en `notas/ad-spy-<slug>.md`.
+
+---
+
+## Automatización CLI incluida (Builds 01 y 02)
+1. **Build 01 — Captura automática de Meta Ad Library (`scripts/spy_meta.py`):**
+```powershell
+python skills/ad-spy/scripts/spy_meta.py --query "Holded" --country ES --limit 15
+```
+Genera `ad-spy-data/<slug>/ads.json`, previews locales y `reportes/spy-<slug>.html`.
+
+2. **Build 02 — Video Ad Teardown Pipeline (`scripts/teardown_video.py`):**
+```powershell
+# Offline (FFmpeg 3 keyframes + Whisper VAD local)
+python skills/ad-spy/scripts/teardown_video.py --ads-json ad-spy-data/holded-es/ads.json --max-videos 2 --provider none --whisper-model tiny
+
+# Multimodal con Gemini Flash (setear GEMINI_API_KEY)
+python skills/ad-spy/scripts/teardown_video.py --ads-json ad-spy-data/holded-es/ads.json --max-videos 3 --provider gemini
+```
+Genera `ad-spy-data/<slug>/teardowns.json` y `reportes/teardown-<slug>.html`.
