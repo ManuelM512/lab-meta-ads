@@ -64,12 +64,6 @@ Reference implementation: `templates/operator-command-center/ai_runtime.py` and 
   -> `judge.py` (Daily Audit + POST /api/ingest/judge-metrics)
   -> `operator-command-center` (:8070 Single Commercial Screen + CRM Cash ROAS)
 
-## 5. Human Visual Deliverables (`reportes/`, all link `reportes/theme.css`)
-- `reportes/index.html` (Hub)
-- `reportes/deep-dive-3-industrias.html` (Dossier 01)
-- `reportes/deep-dive-agro.html` (Dossier 02)
-- `reportes/economia-pricing-y-proyecciones.html` (Dossier 03)
-- `reportes/ad-spy-4-industrias.html` (Dossier 04)
-- `reportes/playbooks-y-arquitectura-tecnica.html` (Dossier 05)
-- `reportes/guia-builds-tecnicos.html` (Dossier 06)
-- `reportes/arquitectura-plan-y-observabilidad.html` (Dossier 07)
+## 5. Human Visual Deliverables (`reportes/*.html` are gitignored / local-only; `reportes/theme.css` & `docs/screenshots/*.png` are tracked)
+- Generate human reports locally in `reportes/<name>.html` linking `theme.css` (Stripe Press / FT Monograph).
+- Do NOT force-add `reportes/*.html` to Git. Keep `docs/screenshots/` for sanitized README demos only.

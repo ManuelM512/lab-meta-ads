@@ -27,11 +27,11 @@ Thumbs.db
 # Frames extraidos de videos (pesados)
 transcripts/*_frames/
 
+# Reportes HTML (se mantienen solo en local, NO se suben a GitHub; sí se versiona theme.css)
+reportes/*.html
+!reportes/theme.css
+
 # Capturas, memoria y JSONs crudos (generados localmente)
 ad-spy-data/
 pain-radar-data/
 memory/
-reportes/spy-*.html
-reportes/teardown-*.html
-reportes/radar-*.html
-reportes/juez-diario-*.html
