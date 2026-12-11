@@ -6,7 +6,7 @@
 
 1. **Build 01 — Meta Ad Library Scraper (`skills/ad-spy/scripts/spy_meta.py`)**
    - Base: Dossier 04 (fórmulas DSA UE + longevidad) y Dossier 05 (captura GraphQL sin SaaS pago).
-   - Prueba: `python skills/ad-spy/scripts/spy_meta.py --query "Holded" --country ES --limit 15`
+   - Prueba: `python skills/ad-spy/scripts/spy_meta.py --query "Holded" --country ES --max-ads 15`
    - Salida: `ad-spy-data/<slug>/ads.json` + `reportes/spy-<slug>.html`.
 
 2. **Build 02 — Video Ad Teardown Pipeline (`skills/ad-spy/scripts/teardown_video.py`)**

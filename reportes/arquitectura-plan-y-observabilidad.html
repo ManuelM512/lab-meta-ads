@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dossier 07 — Plan Maestro, APIs Pagas vs. Gratis y Observabilidad del Operador</title>
+  <link rel="stylesheet" href="theme.css" />
+  <style>
+    .tag {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .tag-teal { background: var(--teal-soft); color: var(--accent-2); border-color: var(--accent-2); }
+    .tag-burgundy { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+    .tag-warn { background: var(--warn-soft); color: var(--warn); border-color: var(--warn); }
+    .tag-neutral { background: var(--surface-alt); color: var(--ink-2); border-color: var(--border); }
+    td.num, th.num {
+      text-align: right;
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 13px;
+    }
+    .gap-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      margin-top: 16px;
+    }
+    @media (max-width: 780px) { .gap-grid { grid-template-columns: 1fr; } }
+    .gap-card {
+      border: 1px solid var(--border);
+      border-top: 3px solid var(--accent);
+      background: var(--surface);
+      padding: 16px 18px;
+      border-radius: var(--radius);
+    }
+    .gap-card.ok { border-top-color: var(--accent-2); }
+    .gap-card h4 { font-family: var(--font-display); font-size: 17px; margin: 6px 0 8px; }
+    .gap-card p, .gap-card li { font-size: 14px; line-height: 1.5; color: var(--ink-2); }
+    .gap-card ul { margin-left: 18px; margin-top: 6px; }
+    .tier-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+      margin-top: 16px;
+    }
+    @media (max-width: 820px) { .tier-grid { grid-template-columns: 1fr; } }
+    .tier-box {
+      border: 1px solid var(--border);
+      border-top: 3px solid var(--border-strong);
+      background: var(--bg);
+      padding: 18px;
+      border-radius: var(--radius);
+    }
+    .tier-box.teal { border-top-color: var(--accent-2); }
+    .tier-box.burgundy { border-top-color: var(--accent); }
+    .tier-price {
+      font-family: var(--font-mono);
+      font-size: 22px;
+      font-weight: 700;
+      margin: 6px 0 8px;
+      font-variant-numeric: tabular-nums;
+    }
+    .mock-shell {
+      border: 1px solid var(--border-strong);
+      border-top: 3px solid var(--accent-2);
+      background: #FFFDF9;
+      padding: 20px;
+      border-radius: var(--radius);
+      margin-top: 18px;
+    }
+    .mock-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+      margin-bottom: 14px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    .funnel-bar-row {
+      display: grid;
+      grid-template-columns: 180px 1fr 90px 70px;
+      gap: 10px;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      margin-bottom: 8px;
+    }
+    @media (max-width: 640px) { .funnel-bar-row { grid-template-columns: 120px 1fr 65px 55px; font-size: 11px; } }
+    .funnel-track { background: var(--surface-alt); height: 14px; border-radius: 2px; overflow: hidden; }
+    .funnel-fill { background: var(--accent-2); height: 100%; }
+    .funnel-fill.warn { background: var(--warn); }
+    .funnel-fill.danger { background: var(--accent); }
+    .schema-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 16px;
+    }
+    @media (max-width: 860px) { .schema-grid { grid-template-columns: repeat(2, 1fr); } }
+    .schema-card {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      padding: 12px 14px;
+      border-radius: var(--radius);
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+    .schema-card strong { display: block; color: var(--accent); margin-bottom: 6px; font-size: 12.5px; }
+    .schema-card div { color: var(--ink-2); line-height: 1.45; }
+    .cmd-block {
+      background: #1A1816;
+      color: #F6F1E7;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      line-height: 1.55;
+      padding: 14px 16px;
+      border-radius: var(--radius);
+      overflow-x: auto;
+      margin: 12px 0;
+      border-left: 3px solid var(--accent-2);
+    }
+  </style>
+</head>
+<body>
+  <header class="masthead">
+    <div class="masthead-inner">
+      <a class="brand" href="index.html">LAB <span>//</span> META ADS &amp; AI RESEARCH</a>
+      <nav class="top-nav">
+        <a href="index.html">Índice</a>
+        <a href="deep-dive-3-industrias.html">01 · 3 Industrias</a>
+        <a href="deep-dive-agro.html">02 · Agro</a>
+        <a href="economia-pricing-y-proyecciones.html">03 · Pricing &amp; SOM</a>
+        <a href="ad-spy-4-industrias.html">04 · Ad Spy</a>
+        <a href="playbooks-y-arquitectura-tecnica.html">05 · Playbooks &amp; Dev</a>
+        <a href="guia-builds-tecnicos.html">06 · Builds</a>
+        <a class="active" href="arquitectura-plan-y-observabilidad.html">07 · Plan &amp; Ops</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="page">
+    <div class="kicker-row">
+      <span><span class="kicker-tag">DOSSIER 07</span> &nbsp;/&nbsp; PLAN MAESTRO, AUDITORÍA DE APIS Y VISIBILIDAD COMERCIAL</span>
+      <span>REVISION INTEGRAL · DIC 2026</span>
+    </div>
+
+    <h1>Plan Maestro del Sistema: Técnicas, APIs Pagas vs. Gratis y Visibilidad para un Operador Comercial</h1>
+    <p class="dek">
+      Auditoría de punta a punta de todo lo implementado en el laboratorio: inventario de técnicas y APIs actuales, evaluación sin filtro de qué herramientas pagas realmente mejoran resultados (y cuáles son humo en etapa temprana), los 7 puntos ciegos que hoy le faltan a un responsable de marketing y ventas, y el diseño del <strong>Build 07 (Operator Command Center)</strong>.
+    </p>
+
+    <div class="kpi-band">
+      <div class="kpi-item">
+        <div class="kpi-label">Fases Implementadas</div>
+        <div class="kpi-num teal">6 / 6</div>
+        <div class="kpi-note">Radar, Ad Spy, Teardown CLI, Remote MCP, Quiz+CAPI, Juez v2</div>
+      </div>
+      <div class="kpi-item">
+        <div class="kpi-label">Costo Stack Actual</div>
+        <div class="kpi-num">$0 extra</div>
+        <div class="kpi-note">Usa suscripciones locales <code>claude</code> / <code>agy</code> sin API key</div>
+      </div>
+      <div class="kpi-item">
+        <div class="kpi-label">Puntos Ciegos Detectados</div>
+        <div class="kpi-num accent">7</div>
+        <div class="kpi-note">Brechas clave para un operador comercial / marketing</div>
+      </div>
+      <div class="kpi-item">
+        <div class="kpi-label">Próxima Pieza Clave</div>
+        <div class="kpi-num">Build 07</div>
+        <div class="kpi-note">Command Center SQLite: Creativos + Funnel + Graveyard + CRM</div>
+      </div>
+    </div>
+
+    <!-- 01. PLAN MAESTRO GENERAL -->
+    <section>
+      <div class="sec-head">
+        <span class="sec-num">01</span>
+        <h2>Plan Maestro: Todas las Técnicas, APIs y Herramientas Implementadas</h2>
+      </div>
+      <p class="lead-p">
+        El laboratorio está estructurado como una línea de ensamblaje de 6 etapas que va desde descubrir un dolor operativo comprobado hasta decidir matemáticamente qué anuncios escalar o apagar cada mañana.
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Etapa</th>
+              <th>Técnica / Estrategia</th>
+              <th>APIs y Motores Utilizados Hoy</th>
+              <th>Qué logra en concreto</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>01 · Descubrimiento de Dolores</strong><br><span class="tag tag-teal">Build 03</span></td>
+              <td><em>4 Motores de Greg Isenberg</em>: buscar hilos de pocos upvotes y muchos comentarios (ratio debate) + auditoría de plugins viejos/caros.</td>
+              <td><strong>Arctic Shift Reddit API</strong> (pública, sin OAuth, esquiva 403) + parser <code>ytInitialData</code> para videos directos YouTube + URL builders (G2, Upwork, Chrome Store).</td>
+              <td>Encuentra quejas literales con intención de pago y videos reales del flujo actual del trabajador en minutos.</td>
+            </tr>
+            <tr>
+              <td><strong>02 · Espionaje de Anuncios</strong><br><span class="tag tag-teal">Build 01</span></td>
+              <td>Forense de longevidad (&ge;30d Winner, &ge;90d Control), cantidad de variaciones, fórmulas UE/DSA y arbitraje USA/EN &rarr; ES/LATAM.</td>
+              <td><strong>Playwright Headless</strong> + intercepción directa de GraphQL/SSR interno de Meta Ad Library (<code>/api/graphql/</code>), limpieza DCO <code>{{...}}</code>.</td>
+              <td>Captura hasta 50+ anuncios activos con textos, CTA, landings, previews locales y URLs <code>.mp4</code> HD sin pagar SaaS spy.</td>
+            </tr>
+            <tr>
+              <td><strong>03 · Desarme de Video Ads</strong><br><span class="tag tag-teal">Build 02</span></td>
+              <td><em>Lego System</em>: aislar gancho visual y hablado exacto de los primeros 0–3 segundos para generar variantes probadas.</td>
+              <td><strong>FFmpeg</strong> (3 keyframes: 0.5s, 2.5s, mid + WAV) + <strong>faster-whisper</strong> local con VAD + <strong>invocación CLI sin API key (<code>claude -p</code> / <code>agy -p</code>)</strong> o Gemini/Anthropic opcional.</td>
+              <td>Desarma anuncios ganadores de competidores usando tu suscripción activa de Claude o Antigravity (costo marginal $0).</td>
+            </tr>
+            <tr>
+              <td><strong>04 · Producto Anti-Copia</strong><br><span class="tag tag-burgundy">Build 04</span></td>
+              <td><em>Fórmula AutoCAD</em> + arquitectura <strong>Puente Tonto Local + Cerebro en la Nube</strong> para proteger prompts y lógica de negocio.</td>
+              <td><strong>FastAPI</strong> Streamable HTTP MCP (JSON-RPC 2.0) + <strong>SQLite</strong> (licencias/cuotas) + rate-limiter + <strong>Stripe Webhooks</strong> + ejecutor local compilable.</td>
+              <td>Permite cobrar suscripción recurrente por automatizaciones de escritorio sin que el comprador pueda reenviar el archivo y copiarlo.</td>
+            </tr>
+            <tr>
+              <td><strong>05 · Embudo &amp; Calificación</strong><br><span class="tag tag-teal">Build 05</span></td>
+              <td><strong>Quiz Funnel + Calculadora ROI + CAPI Selectivo</strong>: solo entrenar al algoritmo de Meta con leads que superan el puntaje comercial.</td>
+              <td><strong>Node 24</strong> zero-deps + SHA-256 nativo (<code>node:crypto</code>) + <strong>Meta Conversions API</strong> (<code>QualifiedLead</code> con <code>event_id</code> deduplicado).</td>
+              <td>Evita optimizar Meta para curiosos baratos; segmenta ticket chico vs. consultivo/B2B automáticamente.</td>
+            </tr>
+            <tr>
+              <td><strong>06 · Auditoría Diaria</strong><br><span class="tag tag-burgundy">Build 06</span></td>
+              <td>Reglas matemáticas del <strong>Juez</strong> (Benjamín Cordero) + <strong>Matriz 2×2 Hook Rate vs. Hold Rate</strong> + memoria compuesta.</td>
+              <td><strong>Meta Marketing API v21.0</strong> (solo-lectura) + compatible con <strong>Meta Ads MCP oficial</strong> (<code>mcp.facebook.com/ads</code>) + memoria <code>memory/judge-learnings.jsonl</code>.</td>
+              <td>Emite veredictos diarios sin emoción (<code>ESCALAR</code>, <code>APAGAR</code>, <code>ITERAR_HOOK</code>, <code>ITERAR_CUERPO</code>, <code>REVISAR_LANDING</code>).</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="cmd-block"># Novedad Build 02 — Invocar análisis multimodal con tu suscripción local (sin API key):
+python skills/ad-spy/scripts/teardown_video.py --ads-json ad-spy-data/piston-taller-es/ads.json --max-videos 2 --provider claude-cli
+python skills/ad-spy/scripts/teardown_video.py --ads-json ad-spy-data/piston-taller-es/ads.json --max-videos 2 --provider agy-cli</div>
+    </section>
+
+    <!-- 02. APIS GRATIS VS PAGAS -->
+    <section>
+      <div class="sec-head">
+        <span class="sec-num">02</span>
+        <h2>Revisión de APIs y Opciones Pagas: Qué Vale la Pena Pagar y Qué No</h2>
+      </div>
+      <p class="lead-p">
+        No todas las herramientas pagas aceleran resultados. Algunas solo reemplazan 20 líneas de código que ya tenés; otras sí destraban datos o velocidad imposibles de replicar gratis.
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Etapa</th>
+              <th>Qué usamos hoy (Gratis / CLI)</th>
+              <th>Opciones Pagas Top (2025–2026)</th>
+              <th>Qué mejora real aporta la opción paga</th>
+              <th>Veredicto</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Ad Spy (Extracción)</strong></td>
+              <td><code>spy_meta.py</code> (Playwright local)</td>
+              <td><strong>Apify Meta Ad Library Actor</strong> (~$5–$25/mes pay-as-you-go)<br><strong>Foreplay</strong> ($49/mes) · <strong>Atria</strong> ($129/mes)</td>
+              <td><strong>Apify:</strong> corre 50 búsquedas en paralelo en la nube con proxies residenciales sin bloqueos de IP ni abrir Chromium local.<br><strong>Foreplay:</strong> guarda anuncios para siempre aunque el competidor los borre.</td>
+              <td><span class="tag tag-teal">PAGAR APIFY EN ESCALA</span><br>Mejor relación valor/precio ($10/mes) cuando espíes &gt;15 competidores/semana.</td>
+            </tr>
+            <tr>
+              <td><strong>Video Teardown &amp; Producción IA</strong></td>
+              <td>FFmpeg + Whisper + <code>claude-cli</code> / <code>agy-cli</code></td>
+              <td><strong>Gemini 2.5 Flash API</strong> (~$0.002/video)<br><strong>Higgsfield / ElevenLabs / HeyGen</strong> ($20–$60/mes)</td>
+              <td>El análisis ya es gratis vía CLI. Donde el dinero rinde es en <strong>generar 10–30 variaciones rápidas de creativos</strong> (estáticos + locución + hooks) sin depender de un editor humano.</td>
+              <td><span class="tag tag-teal">PAGAR CREACIÓN, NO ANÁLISIS</span><br>Invertir $20–$40/mes en generación solo cuando ya tengas 1 ángulo ganador.</td>
+            </tr>
+            <tr>
+              <td><strong>Pain Mining</strong></td>
+              <td>Arctic Shift + YouTube parser</td>
+              <td><strong>GummySearch</strong> ($29–$59/mes)<br><strong>DataForSEO / Ahrefs</strong> ($50–$99/mes)</td>
+              <td>Volumen de búsqueda exacto en Google (útil si hacés SEO/Google Ads) y alertas automáticas de Reddit.</td>
+              <td><span class="tag tag-neutral">NO PAGAR AÚN</span><br>Arctic Shift + <code>radar.py</code> ya entrega señales crudas de altísima calidad gratis.</td>
+            </tr>
+            <tr>
+              <td><strong>Funnel, Tracking &amp; CAPI</strong></td>
+              <td><code>quiz-capi-starter</code> + CAPI directo</td>
+              <td><strong>PostHog</strong> (Gratis hasta 1M eventos/mes)<br><strong>Stape.io sGTM</strong> ($20/mes)<br><strong>Resend</strong> (Gratis 3k emails/mes)</td>
+              <td><strong>PostHog</strong> te muestra en qué pregunta exacta del quiz abandona la gente + grabaciones de sesión.<br><strong>Stape</strong> sube el <em>Event Match Quality</em> (EMQ) de Meta CAPI vía cookies first-party.</td>
+              <td><span class="tag tag-teal">POSTHOG YA (GRATIS)</span><br>Sumar Stape ($20/mes) recién al superar $1.000/mes de pauta.</td>
+            </tr>
+            <tr>
+              <td><strong>Creative Analytics &amp; Atribución</strong></td>
+              <td><code>judge.py</code> + JSONL diario</td>
+              <td><strong>Motion</strong> ($250–$500/mes)<br><strong>Triple Whale / Hyros</strong> ($129–$350/mes)<br><strong>Attio / Pipedrive / HubSpot</strong> ($0–$49/mes)</td>
+              <td>Motion agrupa visualmente video + Hook/Hold + CPA por formato/ángulo. Hyros/CRM conectan clics con cierres offline de ventas.</td>
+              <td><span class="tag tag-burgundy">NO PAGAR MOTION/HYROS</span><br>Con pauta &lt;$5k/mes es tirar plata. Construir <strong>Build 07 propio</strong> replica el 85% por $0.</td>
+            </tr>
+            <tr>
+              <td><strong>Infra MCP / Quiz</strong></td>
+              <td>Localhost / Docker</td>
+              <td><strong>Railway / Fly.io / Cloudflare Workers</strong> ($5–$15/mes)</td>
+              <td>Servidor 24/7 con HTTPS para recibir webhooks de Stripe, CAPI y conexiones de clientes MCP.</td>
+              <td><span class="tag tag-teal">PAGAR AL LANZAR</span><br>$5–$10/mes en Railway/Fly apenas salga el primer cliente.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="tier-grid">
+        <div class="tier-box teal">
+          <div class="dossier-kicker teal">ETAPA 0 · VALIDACIÓN ($0–$500/MES ADS)</div>
+          <div class="tier-price">$0 – $10 / mes</div>
+          <p style="font-size:14px;">Stack actual + <code>claude-cli</code>/<code>agy-cli</code> + PostHog Free + Cal.com Free + Build 07 local en SQLite. Cero gasto fijo innecesario.</p>
+        </div>
+        <div class="tier-box">
+          <div class="dossier-kicker">ETAPA 1 · TRACCIÓN ($1K–$5K/MES ADS)</div>
+          <div class="tier-price">$55 – $90 / mes</div>
+          <p style="font-size:14px;">Railway ($10) + Apify pay-as-you-go ($15) + Stape sGTM ($20) + ElevenLabs/Higgsfield ($30) + Resend Free.</p>
+        </div>
+        <div class="tier-box burgundy">
+          <div class="dossier-kicker">ETAPA 2 · ESCALA (&gt;$10K/MES ADS)</div>
+          <div class="tier-price">$400 – $600 / mes</div>
+          <p style="font-size:14px;">Motion o Foreplay para equipo creativo + CRM pago con sincronización automática de Offline Conversions a Meta CAPI.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 03. AUDITORÍA DE OBSERVABILIDAD -->
+    <section>
+      <div class="sec-head">
+        <span class="sec-num">03</span>
+        <h2>Auditoría de Observabilidad: Qué Ve Hoy un Operador Comercial vs. Qué No Ve</h2>
+      </div>
+      <p class="lead-p">
+        Imaginemos que mañana sentamos a un <strong>Jefe de Marketing y Ventas</strong> frente al sistema para responder: <em>"¿Qué anuncios tenemos corriendo, por qué los hicimos, cuáles ya apagamos, cuánto quemaron, qué leads trajo cada uno y cuánta plata real cerraron?"</em>. Hoy el sistema responde la mitad y está ciego en la otra mitad.
+      </p>
+
+      <div class="gap-grid">
+        <div class="gap-card ok">
+          <span class="tag tag-teal">LO QUE HOY SÍ SE VISUALIZA</span>
+          <h4>Inteligencia previa + Foto diaria de métricas de Meta</h4>
+          <ul>
+            <li><strong>Mercado y dolores:</strong> hilos de Reddit rankeados y demos directas de YouTube (<code>radar-*.html</code>).</li>
+            <li><strong>Competencia:</strong> galería de anuncios activos, días corriendo y videos desarmados 0–3s (<code>spy-*.html</code>, <code>teardown-*.html</code>).</li>
+            <li><strong>Veredicto diario por anuncio:</strong> gasto, compras, CPA, Hook Rate, Hold Rate y cuadrante 2×2 (<code>juez-diario-*.html</code>).</li>
+            <li><strong>Log básico:</strong> lista plana de aprendizajes en <code>memory/judge-learnings.jsonl</code>.</li>
+          </ul>
+        </div>
+        <div class="gap-card">
+          <span class="tag tag-burgundy">LO QUE HOY NO SE VISUALIZA (7 PUNTOS CIEGOS)</span>
+          <h4>Lo que un comercial/marketing manager necesita cada día</h4>
+          <ul>
+            <li><strong>1. El "Porqué" y tipo de anuncio:</strong> no se ve el video/imagen junto a su hipótesis, formato (Demo 7s, UGC, Estático, Carrusel), ángulo y competidor fuente.</li>
+            <li><strong>2. Cementerio de descartados ("Graveyard") con P&amp;L:</strong> cuánto quemó cada anuncio apagado, cuánto generó antes de morir y por qué falló.</li>
+            <li><strong>3. Embudo paso a paso por creativo:</strong> Build 05 (Quiz) y Build 06 (Juez) no están conectados; no se ve en qué pregunta del quiz cae la gente de cada ad.</li>
+            <li><strong>4. Cierres comerciales reales (CRM):</strong> falta seguir el lead desde <code>fbclid</code>/<code>utm_content</code> hasta <em>Excel enviado &rarr; Demo &rarr; Propuesta &rarr; Factura cobrada</em>.</li>
+            <li><strong>5. Tendencia temporal y fatiga:</strong> hoy es una foto fija; no se ve si un ganador subió de Frecuencia 1.8 a 4.5 en los últimos 7 días.</li>
+            <li><strong>6. Rendimiento agrupado por Tipo y Ángulo:</strong> qué formato y qué mensaje traen mejor ROI acumulado.</li>
+            <li><strong>7. Mix de presupuesto y bitácora:</strong> cuánto se invierte en Laboratorio (40%) vs. Scaling (40%) vs. Remarketing (20%) y quién aprobó cada cambio.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- 04. DISEÑO DEL BUILD 07 (OPERATOR COMMAND CENTER) -->
+    <section>
+      <div class="sec-head">
+        <span class="sec-num">04</span>
+        <h2>Propuesta de Solución: Build 07 — Operator Command Center (Vista del Comercial)</h2>
+      </div>
+      <p class="lead-p">
+        En lugar de pagar $400/mes en Motion + Hyros, unificamos <strong>Build 05 (Quiz + CAPI)</strong> + <strong>Build 06 (El Juez)</strong> + un <strong>CRM liviano de 5 estados</strong> sobre una sola base SQLite compartida, generando un tablero único para el operador comercial.
+      </p>
+
+      <div class="schema-grid">
+        <div class="schema-card">
+          <strong>1. creatives</strong>
+          <div>ad_id, nombre, formato (video_7s / demo / ugc / static), angulo, hipotesis_porque, competidor_ref, preview_url, estado (activo / escalando / descartado)</div>
+        </div>
+        <div class="schema-card">
+          <strong>2. daily_metrics</strong>
+          <div>fecha, ad_id, campana_tipo (lab / scaling / rmk), gasto, impresiones, frecuencia, clics, hook_rate, hold_rate, cpm</div>
+        </div>
+        <div class="schema-card">
+          <strong>3. funnel_events</strong>
+          <div>session_id, utm_content (ad_id), fbclid, paso (view / q1..q5 / email / qualified_capi), score, roi_calculado</div>
+        </div>
+        <div class="schema-card">
+          <strong>4. deals (CRM)</strong>
+          <div>deal_id, lead_email, ad_id_origen, etapa (nuevo / excel_recibido / demo / propuesta / ganado / perdido), valor_usd, motivo_perdida</div>
+        </div>
+      </div>
+
+      <!-- WIREFRAME MONOGRAPH DEL OPERADOR -->
+      <div class="mock-shell">
+        <div class="mock-head">
+          <span>PREVIEW VISUAL · TABLERO DEL OPERADOR COMERCIAL (BUILD 07 PROPUESTO)</span>
+          <span>CONECTA META ADS + QUIZ + CRM EN UNA SOLA PANTALLA</span>
+        </div>
+
+        <h4 style="font-family:var(--font-display); font-size:17px; margin-bottom:10px;">A. Embudo Completo de Punta a Punta (Atribuido por Creativo)</h4>
+        <div class="funnel-bar-row">
+          <span>1. Impresiones</span>
+          <div class="funnel-track"><div class="funnel-fill" style="width:100%;"></div></div>
+          <span class="num">24.800</span>
+          <span class="num">100%</span>
+        </div>
+        <div class="funnel-bar-row">
+          <span>2. Hook 3s (Video)</span>
+          <div class="funnel-track"><div class="funnel-fill" style="width:34%;"></div></div>
+          <span class="num">8.432</span>
+          <span class="num">34.0%</span>
+        </div>
+        <div class="funnel-bar-row">
+          <span>3. Clics &rarr; Inicio Quiz</span>
+          <div class="funnel-track"><div class="funnel-fill" style="width:22%;"></div></div>
+          <span class="num">412</span>
+          <span class="num">1.66%</span>
+        </div>
+        <div class="funnel-bar-row">
+          <span>4. Quiz Completo</span>
+          <div class="funnel-track"><div class="funnel-fill warn" style="width:14%;"></div></div>
+          <span class="num">168</span>
+          <span class="num">40.8%</span>
+        </div>
+        <div class="funnel-bar-row">
+          <span>5. QualifiedLead (CAPI)</span>
+          <div class="funnel-track"><div class="funnel-fill" style="width:9%;"></div></div>
+          <span class="num">54</span>
+          <span class="num">32.1%</span>
+        </div>
+        <div class="funnel-bar-row">
+          <span>6. Demo / Excel Recibido</span>
+          <div class="funnel-track"><div class="funnel-fill" style="width:5%;"></div></div>
+          <span class="num">19</span>
+          <span class="num">35.2%</span>
+        </div>
+        <div class="funnel-bar-row">
+          <span>7. Ventas Cerradas (CRM)</span>
+          <div class="funnel-track"><div class="funnel-fill danger" style="width:2.5%;"></div></div>
+          <span class="num">5 ($2.940)</span>
+          <span class="num">26.3%</span>
+        </div>
+
+        <h4 style="font-family:var(--font-display); font-size:17px; margin:20px 0 8px;">B. Ficha de Creativos Activos + Cementerio de Descartados (Ejemplo Comercial)</h4>
+        <div class="table-wrap" style="margin:0;">
+          <table>
+            <thead>
+              <tr>
+                <th>Creativo · Tipo</th>
+                <th>Porqué / Hipótesis</th>
+                <th>Estado</th>
+                <th class="num">Gastado</th>
+                <th class="num">Leads Cal.</th>
+                <th class="num">Generado ($)</th>
+                <th class="num">ROAS Caja</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>AD-01 · Demo 7s</strong><br><span style="font-size:12px;color:var(--muted);">Ángulo: Objeción GPS</span></td>
+                <td>Clon estructura Software Andes (242d) atacando hueco ES: "Tu GPS dice dónde está, no qué te cobró el taller dos veces".</td>
+                <td><span class="tag tag-teal">ESCALANDO</span></td>
+                <td class="num">$310</td>
+                <td class="num">29</td>
+                <td class="num">$2.320</td>
+                <td class="num"><strong>7.5x</strong></td>
+              </tr>
+              <tr>
+                <td><strong>AD-04 · Estático Antes/Después</strong><br><span style="font-size:12px;color:var(--muted);">Ángulo: Adiós Excel</span></td>
+                <td>Comparativa visual planilla rota vs. tablero de desvíos para remarketing BOFU.</td>
+                <td><span class="tag tag-warn">ITERAR HOOK</span></td>
+                <td class="num">$95</td>
+                <td class="num">11</td>
+                <td class="num">$620</td>
+                <td class="num">6.5x</td>
+              </tr>
+              <tr>
+                <td><strong>AD-02 · Talking Head 35s</strong><br><span style="font-size:12px;color:var(--muted);">Ángulo: IA Genérica</span></td>
+                <td>Explicación conceptual de IA sin mostrar pantalla ni dolor concreto.</td>
+                <td><span class="tag tag-burgundy">DESCARTADO (Día 4)</span></td>
+                <td class="num">$134</td>
+                <td class="num">1</td>
+                <td class="num">$0</td>
+                <td class="num">0.0x</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 05. PLAN DE ACCIÓN -->
+    <section>
+      <div class="sec-head">
+        <span class="sec-num">05</span>
+        <h2>Plan de Ejecución Recomendado (Próximos 30 Días)</h2>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Prioridad</th>
+              <th>Hito</th>
+              <th>Qué construimos / activamos</th>
+              <th>Impacto directo</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>P0 (Esta semana)</strong></td>
+              <td>Build 02 con CLI local (Hecho) + PostHog Free en Build 05</td>
+              <td>Ya funciona <code>--provider claude-cli</code> / <code>agy-cli</code> sin API key. Sumar snippet de PostHog Free al Quiz para ver abandono pregunta por pregunta.</td>
+              <td>$0 costo extra y visibilidad inmediata de dónde se frena el usuario en el quiz.</td>
+            </tr>
+            <tr>
+              <td><strong>P1 (Semana 2)</strong></td>
+              <td><strong>Build 07 — Operator Command Center</strong></td>
+              <td>Persistir leads del Quiz en SQLite + cruzar con <code>judge.py</code> + ficha de creativos con <em>porqué</em> + vista de descartados (P&amp;L) + cambio de estado comercial (Demo / Cerrado).</td>
+              <td>El operador comercial ve en 1 pantalla qué anuncio trae plata real y cuáles quemaron presupuesto.</td>
+            </tr>
+            <tr>
+              <td><strong>P2 (Semana 3–4)</strong></td>
+              <td>Primera corrida real de adquisición + Outbound paralelo</td>
+              <td>Lanzar 3 creativos cortos (7–15s) hacia el Quiz + en paralelo probar outbound/alianza GPS en Piston o 2–3 setups <em>Done-For-You</em> en el Lab IA.</td>
+              <td>Validación de CAC real contra caja cobrada antes de pagar ninguna herramienta SaaS cara.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

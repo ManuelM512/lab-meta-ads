@@ -10,7 +10,8 @@ Gemini Flash or Claude Vision for a structured JSON creative breakdown, and gene
   2. reportes/teardown-<slug>.html (Monograph visual storyboard linking theme.css)
 
 Usage examples:
-  python skills/ad-spy/scripts/teardown_video.py --ads-json ad-spy-data/holded-es/ads.json --max-videos 3
+  python skills/ad-spy/scripts/teardown_video.py --ads-json ad-spy-data/holded-es/ads.json --max-videos 3 --provider claude-cli
+  python skills/ad-spy/scripts/teardown_video.py --ads-json ad-spy-data/holded-es/ads.json --max-videos 3 --provider agy-cli
   python skills/ad-spy/scripts/teardown_video.py --video path/to/ad.mp4 --provider gemini
   python skills/ad-spy/scripts/teardown_video.py --ads-json ad-spy-data/holded-es/ads.json --provider none --whisper-model tiny
 """
@@ -24,6 +25,7 @@ import html as html_lib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -208,6 +210,86 @@ def call_anthropic_teardown(frames: list[tuple[str, Path]], prompt: str, api_key
     return _extract_json_block(text)
 
 
+def call_cli_agent_teardown(
+    cli_provider: str,
+    frames: list[tuple[str, Path]],
+    prompt: str,
+    cli_model: str = "",
+    timeout_s: int = 120,
+) -> dict[str, Any]:
+    """
+    Invokes local `claude` (Claude Code) or `agy` (Antigravity CLI) in non-interactive
+    print mode so the user uses their active subscription instead of paid API keys.
+    The agent visually reads the extracted JPEG keyframes from disk and outputs strict JSON.
+    """
+    binary_name = "claude" if cli_provider == "claude-cli" else "agy"
+    exe = shutil.which(binary_name)
+    if not exe:
+        raise RuntimeError(f"CLI `{binary_name}` no encontrado en PATH.")
+
+    frames_dir = str(frames[0][1].parent.resolve())
+    frame_lines = "\n".join(
+        f"- {lbl}: {fp.resolve()}" for lbl, fp in frames
+    )
+    full_prompt = (
+        "INSTRUCCIÓN DE ARCHIVOS: Leé visualmente estas 3 imágenes JPEG de keyframes extraídas del anuncio "
+        "antes de responder (en orden cronológico):\n"
+        f"{frame_lines}\n\n"
+        + prompt
+        + "\n\nRespondé ÚNICAMENTE con el objeto JSON válido, sin texto adicional ni bloques markdown."
+    )
+
+    if cli_provider == "claude-cli":
+        cmd = [
+            exe,
+            "-p",
+            "--output-format", "text",
+            "--allowedTools", "Read",
+            "--add-dir", frames_dir,
+        ]
+        if cli_model:
+            cmd.extend(["--model", cli_model])
+        proc = subprocess.run(
+            cmd,
+            input=full_prompt,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=timeout_s,
+            check=False,
+        )
+    else:
+        cmd = [
+            exe,
+            "-p", full_prompt,
+            "--output-format", "text",
+            "--disable-slash-commands",
+            "--add-dir", frames_dir,
+            "--print-timeout", f"{timeout_s}s",
+        ]
+        if cli_model:
+            cmd.extend(["--model", cli_model])
+        proc = subprocess.run(
+            cmd,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=timeout_s + 15,
+            check=False,
+        )
+
+    if proc.returncode != 0:
+        err = (proc.stderr or proc.stdout or "").strip()[:400]
+        raise RuntimeError(f"`{binary_name}` devolvió código {proc.returncode}: {err}")
+
+    output = (proc.stdout or "").strip()
+    if not output:
+        raise RuntimeError(f"`{binary_name}` devolvió salida vacía.")
+    return _extract_json_block(output)
+
+
 def download_mp4(url: str, dest: Path) -> bool:
     if dest.exists() and dest.stat().st_size > 10000:
         return True
@@ -260,9 +342,10 @@ def render_teardown_html(slug: str, items: list[dict[str, Any]], report_path: Pa
             """
         else:
             ai_section = (
-                '<div class="note-box teal"><strong class="lbl">Modo Offline (sin API key)</strong>'
-                'Se extrajeron keyframes y transcripción exacta con <code>faster-whisper</code>. Pasá <code>GEMINI_API_KEY</code> o '
-                '<code>ANTHROPIC_API_KEY</code> (o pedile a Claude Code leer <code>teardowns.json</code>) para generar el breakdown automático.</div>'
+                '<div class="note-box teal"><strong class="lbl">Modo Offline (sin análisis multimodal)</strong>'
+                'Se extrajeron keyframes y transcripción exacta con <code>faster-whisper</code>. Usá '
+                '<code>--provider claude-cli</code> o <code>--provider agy-cli</code> (con tu suscripción local, sin API key) '
+                'o configurá <code>GEMINI_API_KEY</code> / <code>ANTHROPIC_API_KEY</code> para generar el breakdown automático.</div>'
             )
 
         blocks.append(f"""
@@ -331,7 +414,15 @@ def main() -> int:
     parser.add_argument("--video", type=str, help="Single local .mp4 file to analyze")
     parser.add_argument("--max-videos", type=int, default=3, help="Max videos to process from ads.json")
     parser.add_argument("--whisper-model", type=str, default="tiny", choices=["tiny", "base", "small"], help="faster-whisper model size")
-    parser.add_argument("--provider", type=str, default="auto", choices=["auto", "gemini", "anthropic", "none"], help="Multimodal LLM provider")
+    parser.add_argument(
+        "--provider",
+        type=str,
+        default="auto",
+        choices=["auto", "claude-cli", "agy-cli", "gemini", "anthropic", "none"],
+        help="Multimodal LLM provider (auto prioriza suscripciones locales claude-cli/agy-cli antes que API keys)",
+    )
+    parser.add_argument("--cli-model", type=str, default="", help="Modelo opcional para --provider claude-cli o agy-cli")
+    parser.add_argument("--cli-timeout", type=int, default=120, help="Timeout en segundos para invocación CLI")
     parser.add_argument("--slug", type=str, help="Output slug")
     args = parser.parse_args()
 
@@ -363,17 +454,22 @@ def main() -> int:
             "video_url": "",
         })
 
-    # Choose AI provider
+    # Choose AI provider (prioritize local subscription CLIs when auto)
     gemini_key = os.getenv("GEMINI_API_KEY", "").strip()
     anthropic_key = os.getenv("ANTHROPIC_API_KEY", "").strip()
     provider = args.provider
     if provider == "auto":
-        if gemini_key:
+        if shutil.which("claude"):
+            provider = "claude-cli"
+        elif shutil.which("agy"):
+            provider = "agy-cli"
+        elif gemini_key:
             provider = "gemini"
         elif anthropic_key:
             provider = "anthropic"
         else:
             provider = "none"
+    console.print(f"[dim]AI teardown provider seleccionado: {provider}[/dim]")
 
     results: list[dict[str, Any]] = []
     for ad in targets:
@@ -394,7 +490,19 @@ def main() -> int:
         transcript = transcribe_audio(audio_wav, model_size=args.whisper_model)
 
         ai_out: dict[str, Any] | None = None
-        if provider == "gemini" and gemini_key and frames:
+        if provider in {"claude-cli", "agy-cli"} and frames:
+            console.print(f"[cyan]Invoking `{provider}` (suscripción local, sin API key) sobre {len(frames)} keyframes...[/cyan]")
+            try:
+                ai_out = call_cli_agent_teardown(
+                    provider,
+                    frames,
+                    _build_teardown_prompt(ad, transcript),
+                    cli_model=args.cli_model,
+                    timeout_s=args.cli_timeout,
+                )
+            except Exception as e:
+                console.print(f"[yellow]{provider} call failed: {e}[/yellow]")
+        elif provider == "gemini" and gemini_key and frames:
             try:
                 ai_out = call_gemini_teardown(frames, _build_teardown_prompt(ad, transcript), gemini_key)
             except Exception as e:
@@ -424,13 +532,15 @@ def main() -> int:
     report_path = DEFAULT_REPORTS_DIR / f"teardown-{slug}.html"
     report_path.write_text(render_teardown_html(slug, results, report_path), encoding="utf-8")
 
-    tbl = Table(title=f"Video Teardown Summary ({slug})")
+    tbl = Table(title=f"Video Teardown Summary ({slug} · {provider})")
     tbl.add_column("Ad ID")
     tbl.add_column("Dur(s)", justify="right")
     tbl.add_column("Frames", justify="right")
+    tbl.add_column("Hook Type")
     tbl.add_column("Hook 0-3s (Whisper)")
     for r in results:
-        tbl.add_row(r["ad_archive_id"], f"{r['duration_s']:.1f}", str(len(r["frames"])), (r["transcript"]["hook_0_3s"] or "—")[:65])
+        htype = str((r.get("ai_breakdown") or {}).get("hook_type") or "—")
+        tbl.add_row(r["ad_archive_id"], f"{r['duration_s']:.1f}", str(len(r["frames"])), htype[:22], (r["transcript"]["hook_0_3s"] or "—")[:55])
     console.print(tbl)
     console.print(f"[green][OK] JSON:[/green] {out_json}")
     console.print(f"[green][OK] HTML:[/green] {report_path}")

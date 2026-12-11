@@ -109,6 +109,7 @@
         <a href="ad-spy-4-industrias.html">04 · Ad Spy</a>
         <a href="playbooks-y-arquitectura-tecnica.html">05 · Playbooks &amp; Dev</a>
         <a class="active" href="guia-builds-tecnicos.html">06 · Builds</a>
+        <a href="arquitectura-plan-y-observabilidad.html">07 · Plan &amp; Ops</a>
       </nav>
     </div>
   </header>
@@ -239,10 +240,10 @@
           </div>
         </div>
         <div class="cmd-block"><span class="comment"># Capturar hasta 15 anuncios activos de Holded en España (genera JSON + HTML Monograph)</span>
-python skills/ad-spy/scripts/spy_meta.py --query "Holded" --country ES --limit 15
+python skills/ad-spy/scripts/spy_meta.py --query "Holded" --country ES --max-ads 15
 
 <span class="comment"># Ejemplo de arbitraje USA -&gt; LATAM buscando software de presupuestos en EE.UU.</span>
-python skills/ad-spy/scripts/spy_meta.py --query "EasyCatalog" --country US --limit 15</div>
+python skills/ad-spy/scripts/spy_meta.py --query "EasyCatalog" --country US --max-ads 15</div>
       </div>
 
       <div class="build-card">
@@ -260,10 +261,14 @@ python skills/ad-spy/scripts/spy_meta.py --query "EasyCatalog" --country US --li
             <p>En el <strong>Pipeline Multimodal de Video Ads de Dossier 05</strong> (Apify/Playwright &rarr; FFmpeg keyframes &rarr; Whisper &rarr; Gemini 2.5 Flash / Claude Vision) usado por equipos de creative strategy para diseccionar los primeros 3 segundos y generar variaciones de hooks en español.</p>
           </div>
         </div>
-        <div class="cmd-block"><span class="comment"># Modo offline gratis (FFmpeg + Whisper local, sin API keys externas)</span>
+        <div class="cmd-block"><span class="comment"># Modo suscripción local SIN API KEY (invoca claude -p o agy -p sobre los 3 keyframes)</span>
+python skills/ad-spy/scripts/teardown_video.py --ads-json ad-spy-data/holded-es/ads.json --max-videos 2 --provider claude-cli
+python skills/ad-spy/scripts/teardown_video.py --ads-json ad-spy-data/holded-es/ads.json --max-videos 2 --provider agy-cli
+
+<span class="comment"># Modo offline gratis (FFmpeg + Whisper local, sin LLM)</span>
 python skills/ad-spy/scripts/teardown_video.py --ads-json ad-spy-data/holded-es/ads.json --max-videos 2 --provider none --whisper-model tiny
 
-<span class="comment"># Modo multimodal completo con Gemini Flash (desarma hook visual, ángulo, oferta y 2 remixes ES)</span>
+<span class="comment"># Modo API opcional con Gemini Flash</span>
 $env:GEMINI_API_KEY = "tu-api-key"
 python skills/ad-spy/scripts/teardown_video.py --ads-json ad-spy-data/holded-es/ads.json --max-videos 3 --provider gemini</div>
       </div>
