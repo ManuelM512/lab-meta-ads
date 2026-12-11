@@ -1,0 +1,75 @@
+# llms.txt — Machine-Readable Map for AI Agents (Claude Code, Antigravity, Codex, Cursor)
+# Repo: lab-meta-ads (Meta Ads & AI Mini-Solutions Lab)
+
+## 1. Read Order for New Agents
+1. `AGENTS.md` / `CLAUDE.md` — Mandatory rules (Monograph HTML for humans, `.md` only in `notas/` for agents, zero private deals/secrets/`.ogg`, direct YouTube `watch?v=` links only).
+2. `README.md` — Architecture, 7-build inventory and copy-paste runbooks.
+3. `skills/*/SKILL.md` — Executable protocols (`pain-hunter`, `ad-spy`, `meta-judge`, `youtube-transcribe`).
+4. `notas/*.md` — Compressed domain knowledge (never show raw `.md` as final human deliverable).
+
+## 2. Subscription-First AI Runtime Policy (Zero API Key by Default)
+Whenever a script needs LLM analysis, ALWAYS prioritize local CLI agents already authenticated with the user's subscription before paid API keys:
+  1. `claude` (`claude -p --output-format text`)
+  2. `agy` (`agy -p <prompt> --output-format text --disable-slash-commands`)
+  3. `GEMINI_API_KEY` (optional)
+  4. `ANTHROPIC_API_KEY` (optional)
+  5. Deterministic offline fallback
+Reference implementation: `templates/operator-command-center/ai_runtime.py` and `skills/ad-spy/scripts/teardown_video.py`.
+
+## 3. Complete 7-Build Entrypoints & Contracts
+
+### Build 01 — Meta Ad Library Scraper (`skills/ad-spy/scripts/spy_meta.py`)
+- Tech: Python 3.13 + Playwright headless (intercepts `/api/graphql/` + SSR).
+- Run: `python skills/ad-spy/scripts/spy_meta.py --query "Holded" --country ES --max-ads 15`
+- Out: `ad-spy-data/<slug>/ads.json` + `reportes/spy-<slug>.html` (gitignored).
+
+### Build 02 — Video Ad Teardown Pipeline (`skills/ad-spy/scripts/teardown_video.py`)
+- Tech: FFmpeg (3 keyframes `0.5s`, `2.5s`, `mid` + WAV) + `faster-whisper` (VAD) + `claude-cli` / `agy-cli` / Gemini / Anthropic.
+- Run: `python skills/ad-spy/scripts/teardown_video.py --ads-json ad-spy-data/<slug>/ads.json --max-videos 2 --provider auto`
+- Out: `ad-spy-data/<slug>/teardowns.json` + `reportes/teardown-<slug>.html`.
+
+### Build 03 — Pain Radar CLI (`skills/pain-hunter/scripts/radar.py`)
+- Tech: Arctic Shift Reddit Archive API (no OAuth, avoids 403) + YouTube `ytInitialData` direct video resolver (`watch?v=`).
+- Run: `python skills/pain-hunter/scripts/radar.py --industry "InDesign Catalogs" --subreddits indesign --youtube "EasyCatalog InDesign"`
+- Out: `pain-radar-data/<slug>/radar.json` + `reportes/radar-<slug>.html`.
+
+### Build 04 — Remote MCP Server Starter (`templates/remote-mcp-starter/`)
+- Pattern: Anti-copy "Puente Tonto Local + Cerebro Remoto" (prompts & business logic stay server-side).
+- Tech: FastAPI Streamable HTTP MCP (`POST /mcp` JSON-RPC 2.0) + SQLite + per-minute rate-limit + monthly quotas + Stripe webhooks (`/webhooks/stripe`) + `local_bridge/bridge.py`.
+- Test: `cd templates/remote-mcp-starter; python test_server.py`
+- Run: `cd templates/remote-mcp-starter; uvicorn server.app:app --reload --port 8000`
+
+### Build 05 — Quiz Funnel + Selective Meta CAPI (`templates/quiz-capi-starter/`)
+- Pattern: Zero-dependency Node 24 server; SHA-256 hashes email/phone; fires Meta CAPI `QualifiedLead` ONLY when `score >= minQualificationScore`; forwards leads to Build 07 if `COMMAND_CENTER_URL` is set.
+- Config: `templates/quiz-capi-starter/quiz.config.json` (edit questions, hourly cost, thresholds, offers).
+- Test: `cd templates/quiz-capi-starter; node test_quiz.mjs`
+- Run: `cd templates/quiz-capi-starter; node server.mjs` (default `DRY_RUN=true`, port `3456`).
+
+### Build 06 — El Juez v2 (`skills/meta-judge/scripts/judge.py`)
+- Pattern: Daily Meta Ads audit (`--input <json>` or `--live` Graph API v21.0 read-only) applying CPA stop/scale rules + 2x2 Hook/Hold matrix + JSONL memory (`memory/judge-learnings.jsonl`).
+- Integrations: `--push-command-center http://127.0.0.1:8070` (syncs to Build 07) and `--ai-brief` (uses local `claude`/`agy` CLI).
+- Test: `python skills/meta-judge/scripts/judge.py --input skills/meta-judge/scripts/sample_ads.json --dry-run`
+
+### Build 07 — Operator Command Center (`templates/operator-command-center/`)
+- Pattern: Single-screen Monograph cockpit for commercial/marketing operators unifying Meta Ads + Quiz drop-off + Creative "Why" Drawer + Discarded Ads Graveyard (P&L) + CRM Deals (Real Cash ROAS) + CLI AI Brief (`claude-cli`/`agy-cli`).
+- SQLite tables (`db.py`): `creatives`, `daily_metrics`, `funnel_events`, `deals`, `operator_log`.
+- REST API (`app.py`): `GET /api/dashboard`, `GET /api/ai-runtime`, `POST /api/ai-brief`, `PATCH /api/creatives/{ad_id}`, `PATCH /api/deals/{deal_id}`, `POST /api/ingest/quiz-event`, `POST /api/ingest/judge-metrics`.
+- Test: `cd templates/operator-command-center; python test_command_center.py`
+- Run: `cd templates/operator-command-center; uvicorn app:app --reload --port 8070`
+
+## 4. End-to-End Wiring Diagram
+`radar.py` (Pain) -> `spy_meta.py` (Ads) -> `teardown_video.py` (Hooks via claude/agy CLI)
+  -> `remote-mcp-starter` (Protected Product)
+  -> `quiz-capi-starter` (QualifiedLead CAPI + POST /api/ingest/quiz-event)
+  -> `judge.py` (Daily Audit + POST /api/ingest/judge-metrics)
+  -> `operator-command-center` (:8070 Single Commercial Screen + CRM Cash ROAS)
+
+## 5. Human Visual Deliverables (`reportes/`, all link `reportes/theme.css`)
+- `reportes/index.html` (Hub)
+- `reportes/deep-dive-3-industrias.html` (Dossier 01)
+- `reportes/deep-dive-agro.html` (Dossier 02)
+- `reportes/economia-pricing-y-proyecciones.html` (Dossier 03)
+- `reportes/ad-spy-4-industrias.html` (Dossier 04)
+- `reportes/playbooks-y-arquitectura-tecnica.html` (Dossier 05)
+- `reportes/guia-builds-tecnicos.html` (Dossier 06)
+- `reportes/arquitectura-plan-y-observabilidad.html` (Dossier 07)

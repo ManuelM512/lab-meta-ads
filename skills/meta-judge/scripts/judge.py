@@ -21,6 +21,8 @@ import datetime as dt
 import html
 import json
 import os
+import shutil
+import subprocess
 import sys
 import urllib.error
 import urllib.parse
@@ -572,7 +574,78 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--no-memory-write", action="store_true")
     p.add_argument("--output", type=Path, default=None, help="Ruta del HTML generado")
     p.add_argument("--dry-run", action="store_true", help="Garantiza ejecución solo-auditoría")
+    p.add_argument(
+        "--push-command-center",
+        type=str,
+        default="",
+        help="URL opcional del Build 07 (ej. http://127.0.0.1:8070) para sincronizar métricas en el Command Center",
+    )
+    p.add_argument(
+        "--ai-brief",
+        action="store_true",
+        help="Genera un brief matutino accionable auto-detectando CLI local `claude` o `agy` (sin API key)",
+    )
     return p.parse_args()
+
+
+def push_to_command_center(base_url: str, run_date: str, evaluated: list[dict[str, Any]]) -> int:
+    endpoint = base_url.rstrip("/") + "/api/ingest/judge-metrics"
+    synced = 0
+    for r in evaluated:
+        payload = {
+            "date": run_date,
+            "ad_id": r["ad_id"] or r["ad_name"],
+            "name": r["ad_name"],
+            "campaign_name": r["campaign_name"],
+            "angle": r["angle"],
+            "spend": r["spend"],
+            "impressions": r["impressions"],
+            "clicks": r["clicks"],
+            "video_3s_plays": r["video_3s_plays"],
+            "thruplays": r["thruplays"],
+            "platform_purchases": r["purchases"],
+            "platform_revenue": r["revenue"],
+        }
+        req = urllib.request.Request(
+            endpoint,
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                if 200 <= resp.status < 300:
+                    synced += 1
+        except Exception as exc:
+            print(f"[WARN] No se pudo sincronizar {r['ad_id']} con Command Center: {exc}", file=sys.stderr)
+    return synced
+
+
+def run_cli_morning_brief(evaluated: list[dict[str, Any]]) -> None:
+    claude_exe = shutil.which("claude")
+    agy_exe = shutil.which("agy")
+    if not claude_exe and not agy_exe:
+        print("[INFO] --ai-brief omitido: no se encontró `claude` ni `agy` en PATH.")
+        return
+    chosen = "claude" if claude_exe else "agy"
+    exe = claude_exe or agy_exe
+    lines = [
+        f"- {r['ad_name']}: gasto=${r['spend']:.2f}, compras={r['purchases']}, cpa={fmt_money(r['cpa'])}, hook={fmt_pct(r['hook_rate'])}, hold={fmt_pct(r['hold_rate'])}, veredicto={r['verdict']}"
+        for r in evaluated
+    ]
+    prompt = (
+        "Sos El Juez de performance marketing. Con estos resultados diarios, devolvé 3 prioridades concretas "
+        "(máximo 6 líneas en español rioplatense) para el operador hoy:\n" + "\n".join(lines)
+    )
+    print(f"\n[AI BRIEF] Invocando `{chosen}` (suscripción local, sin API key)...")
+    if chosen == "claude":
+        proc = subprocess.run([exe, "-p", "--output-format", "text"], input=prompt, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=90)
+    else:
+        proc = subprocess.run([exe, "-p", prompt, "--output-format", "text", "--disable-slash-commands", "--print-timeout", "90s"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=100)
+    if proc.returncode == 0 and proc.stdout.strip():
+        print(proc.stdout.strip())
+    else:
+        print(f"[WARN] `{chosen}` falló: {(proc.stderr or proc.stdout)[:250]}", file=sys.stderr)
 
 
 def main() -> int:
@@ -629,6 +702,11 @@ def main() -> int:
     print("-" * 102)
     print(f"[OK] Memoria actualizada: +{written} registros en {cfg.memory_file}")
     print(f"[OK] Reporte HTML generado: {out_path}")
+    if cfg.push_command_center:
+        synced = push_to_command_center(cfg.push_command_center, run_date, evaluated)
+        print(f"[OK] Command Center sincronizado: {synced}/{len(evaluated)} anuncios -> {cfg.push_command_center}")
+    if cfg.ai_brief:
+        run_cli_morning_brief(evaluated)
     return 0
 
 

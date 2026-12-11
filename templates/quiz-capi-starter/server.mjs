@@ -22,6 +22,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 3456);
 const META_PIXEL_ID = process.env.META_PIXEL_ID || "";
 const META_CAPI_TOKEN = process.env.META_CAPI_TOKEN || "";
+const COMMAND_CENTER_URL = (process.env.COMMAND_CENTER_URL || "").replace(/\/$/, "");
 const DRY_RUN = (process.env.DRY_RUN ?? "true").toLowerCase() !== "false";
 
 export function loadConfig() {
@@ -144,8 +145,33 @@ export function createServer() {
         slug: config.slug,
       });
 
+      let commandCenterSync = { forwarded: false };
+      if (COMMAND_CENTER_URL) {
+        try {
+          const ccRes = await fetch(`${COMMAND_CENTER_URL}/api/ingest/quiz-event`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              session_id: eventId,
+              ad_id: body.utm_content || body.ad_id || "ORGANIC_DIRECT",
+              fbclid: body.fbclid || "",
+              step: evalResult.isQualified ? "qualified_capi" : "email_captured",
+              score: evalResult.score,
+              roi_usd_month: evalResult.monthlyUsdWaste,
+              lead_name: body.name || "",
+              lead_email: body.email || "",
+              company: body.company || "",
+              is_qualified: evalResult.isQualified,
+            }),
+          });
+          commandCenterSync = { forwarded: ccRes.ok, status: ccRes.status };
+        } catch (err) {
+          commandCenterSync = { forwarded: false, error: String(err) };
+        }
+      }
+
       res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
-      return res.end(JSON.stringify({ eventId, ...evalResult, capi }));
+      return res.end(JSON.stringify({ eventId, ...evalResult, capi, commandCenterSync }));
     }
 
     res.writeHead(404, { "Content-Type": "text/plain" });
