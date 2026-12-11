@@ -22,3 +22,7 @@ Thumbs.db
 
 # Frames extraidos de videos (pesados)
 transcripts/*_frames/
+
+# Capturas y JSONs crudos de ad-spy (generados localmente)
+ad-spy-data/
+reportes/spy-*.html

@@ -23,7 +23,7 @@ Repositorio de investigación, reportes visuales, transcripciones y skills para 
 
 ## Próximos Pasos (Roadmap Técnico — ver detalle en Dossier 05)
 
-- [ ] **Build 01 — Meta Ad Library Scraper + Archiver (`skills/ad-spy/scripts/spy_meta.py`):** fork de `RamsesAguirre777/facebook-ads-library-mcp` (`crawl4ai` + Playwright) o Apify para bajar anuncios activos `>30d`, fechas, EU Reach y capturas automáticas.
+- [x] **Build 01 — Meta Ad Library Scraper + Archiver (`skills/ad-spy/scripts/spy_meta.py`):** scraper real en Python + Playwright con intercepción GraphQL/SSR que baja anuncios activos (`--min-days`), variaciones, landings, URLs `.mp4`, previews locales y genera galería Monograph HTML (`reportes/spy-<slug>.html`) + JSON.
 - [ ] **Build 02 — Video Ad Teardown Pipeline (`skills/ad-spy/scripts/teardown_video.py`):** `ffmpeg` + `faster-whisper` + Gemini Flash multimodal para desarmar hooks (0–3s visual/audio), ángulos y CTAs en JSON para Claude Code.
 - [ ] **Build 03 — Pain Radar CLI (`skills/pain-hunter/scripts/radar.py`):** resolver URLs directas de YouTube (`watch?v=`) + filtrar hilos de Reddit ("pocos upvotes, muchos comentarios"), Upwork y extensiones abandonadas.
 - [ ] **Build 04 — Remote MCP Server Template (`templates/remote-mcp-starter/`):** plantilla anti-copia (**Puente Tonto Local + Cerebro MCP Remoto** en Cloudflare Workers / Railway con OAuth 2.1 + cuotas Stripe).

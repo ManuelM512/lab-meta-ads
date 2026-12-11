@@ -12,8 +12,18 @@ Esta skill cubre **dos capas complementarias** a partir de un problema, industri
 ---
 
 ## Cómo funciona por detrás (qué hace el agente al ejecutar esta skill)
-- **Hoy (sin scrapers externos conectados):** el agente usa búsqueda web en vivo, directorios públicos (G2, AppStores, Hotmart, Gumroad, Product Hunt), extracción de videos directos de YouTube (`watch?v=`) y construye **links 1-clic directos** a Meta Ad Library, LinkedIn Ad Library y Google Ads Transparency para inspeccionar los creativos reales en vivo.
-- **Cuando se conecta Playwright MCP o Apify (Nivel 2):** el mismo protocolo instruye al agente a scrapear automáticamente tarjetas de anuncios, fechas exactas de inicio, alcance UE y capturas de pantalla antes de que el anunciante los apague.
+- **Scraper real incluido en el repo (`skills/ad-spy/scripts/spy_meta.py`):** usa **Playwright** para abrir Meta Ad Library pública, intercepta los payloads SSR y **GraphQL** en vivo (sorteando el bloqueo de `ads_archive` fuera de UE/UK), calcula días activos (`days_active`) y variaciones (`collation_count`), extrae links directos a landing y video `.mp4`, descarga previews locales y genera automáticamente:
+  1. `ad-spy-data/<slug>/ads.json` (JSON estructurado para que Claude analice hooks, ángulos y ofertas).
+  2. `reportes/spy-<slug>.html` (galería visual Monograph usando `theme.css`).
+- **Comandos listos para ejecutar (requiere red; fuera del sandbox si aplica):**
+  ```powershell
+  # Buscar por marca o problema en todos los países y filtrar ganadores (>=30 días)
+  python skills/ad-spy/scripts/spy_meta.py --query "DocuClipper" --country ALL --min-days 30 --max-ads 25
+
+  # Espiar en España (UE) filtrando un anunciante puntual y bajando los .mp4 para teardown
+  python skills/ad-spy/scripts/spy_meta.py --query "Holded" --advertiser "Holded" --country ES --min-days 60 --download-videos
+  ```
+- **Complemento:** búsqueda web en vivo, directorios públicos (G2, AppStores, Hotmart, Gumroad, Product Hunt), videos directos de YouTube (`watch?v=`) y links directos a LinkedIn Ad Library y Google Ads Transparency.
 
 ---
 
