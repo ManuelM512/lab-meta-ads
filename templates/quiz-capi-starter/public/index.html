@@ -52,6 +52,23 @@
       return m ? decodeURIComponent(m[1]) : '';
     }
 
+    function ensureMetaCookies() {
+      const maxAge = 60 * 60 * 24 * 90;
+      let fbp = getCookie('_fbp');
+      if (!fbp) {
+        const rand = Math.floor(1000000000 + Math.random() * 8999999999);
+        fbp = `fb.1.${Date.now()}.${rand}`;
+        document.cookie = `_fbp=${encodeURIComponent(fbp)}; path=/; max-age=${maxAge}; SameSite=Lax`;
+      }
+      let fbc = getCookie('_fbc');
+      if (!fbc && fbclid) {
+        fbc = fbclid.startsWith('fb.') ? fbclid : `fb.1.${Date.now()}.${fbclid}`;
+        document.cookie = `_fbc=${encodeURIComponent(fbc)}; path=/; max-age=${maxAge}; SameSite=Lax`;
+      }
+      return { fbc, fbp };
+    }
+    const metaCookies = ensureMetaCookies();
+
     function sendStepEvent(stepName, partial = {}) {
       fetch('/api/quiz-step', {
         method: 'POST',
@@ -60,8 +77,8 @@
           sessionId,
           utm_content: utmContent,
           fbclid,
-          fbc: getCookie('_fbc'),
-          fbp: getCookie('_fbp'),
+          fbc: getCookie('_fbc') || metaCookies.fbc,
+          fbp: getCookie('_fbp') || metaCookies.fbp,
           step: stepName,
           score: partial.score || 0,
           roi_usd_month: partial.monthlyUsdWaste || 0
@@ -70,14 +87,15 @@
     }
 
     function computePartialPreview() {
-      let score = 0, hours = 0;
+      let score = 0, maxScore = 0, hours = 0;
       for (const q of cfg.questions) {
+        maxScore += Math.max(0, ...q.options.map(o => Number(o.score || 0)));
         const idx = answers[q.id];
         const opt = Number.isInteger(idx) ? q.options[idx] : null;
         if (opt) { score += (opt.score || 0); hours += (opt.hoursPerMonth || 0); }
       }
       const monthlyUsdWaste = Math.round(hours * (cfg.hourlyCostUsd || 20));
-      return { score, hours, monthlyUsdWaste, isQualified: score >= (cfg.minQualificationScore || 60) };
+      return { score, maxScore, hours, monthlyUsdWaste, isQualified: score >= (cfg.minQualificationScore || 60) };
     }
 
     async function boot() {
@@ -110,13 +128,26 @@
             <div class="kpi-band" style="grid-template-columns:repeat(3,1fr); margin:10px 0 6px; border-top:none; border-bottom:none;">
               <div class="kpi-item" style="padding:6px 10px 6px 0;"><div class="kpi-label">Horas / Mes</div><div class="kpi-num teal">${prev.hours}h</div></div>
               <div class="kpi-item" style="padding:6px 10px;"><div class="kpi-label">Costo Estimado</div><div class="kpi-num accent">$${prev.monthlyUsdWaste.toLocaleString('en-US')}/m</div></div>
-              <div class="kpi-item" style="padding:6px 0 6px 10px;"><div class="kpi-label">Puntaje Fit</div><div class="kpi-num">${prev.score}/100</div></div>
+              <div class="kpi-item" style="padding:6px 0 6px 10px;"><div class="kpi-label">Puntaje Fit</div><div class="kpi-num">${prev.score}/${prev.maxScore}</div></div>
             </div>
             <p style="font-size:13.5px; margin:0;">Detectamos una fuga operativa estimada de <strong>${prev.hours} horas/mes</strong>. Dejá tu contacto para ver el desglose paso a paso y la demo de 3 minutos adaptada a tu volumen.</p>
           </div>
           <h4>¿Dónde te enviamos el desglose completo y la demo?</h4>
           <input class="field" id="email" type="email" placeholder="nombre@empresa.com" required />
-          <input class="field" id="phone" type="text" placeholder="WhatsApp opcional (ej. 099 123 456)" />
+          <div style="display:grid; grid-template-columns:150px 1fr; gap:8px;">
+            <select class="field" id="countryCode">
+              <option value="598">+598 (UY)</option>
+              <option value="54">+54 (AR)</option>
+              <option value="34">+34 (ES)</option>
+              <option value="56">+56 (CL)</option>
+              <option value="595">+595 (PY)</option>
+              <option value="52">+52 (MX)</option>
+              <option value="57">+57 (CO)</option>
+              <option value="1">+1 (US)</option>
+              <option value="">Otro (+)</option>
+            </select>
+            <input class="field" id="phone" type="text" placeholder="WhatsApp opcional (sin 0 inicial o con +)" />
+          </div>
           <button class="submit-btn" onclick="submitQuiz()">Ver desglose completo y demo →</button>
         `;
       }
@@ -133,6 +164,7 @@
     async function submitQuiz() {
       const email = document.getElementById('email').value.trim();
       const phone = document.getElementById('phone').value.trim();
+      const countryCode = document.getElementById('countryCode').value;
       if (!email) { alert('Ingresá tu email para desbloquear el desglose completo.'); return; }
       const eventId = 'quiz_' + (crypto.randomUUID ? crypto.randomUUID() : Date.now());
       const res = await (await fetch('/api/submit-quiz', {
@@ -143,24 +175,25 @@
           answers,
           email,
           phone,
+          countryCode,
           eventId,
           utm_content: utmContent,
           fbclid,
-          fbc: getCookie('_fbc'),
-          fbp: getCookie('_fbp'),
+          fbc: getCookie('_fbc') || metaCookies.fbc,
+          fbp: getCookie('_fbp') || metaCookies.fbp,
           sourceUrl: location.href
         })
       })).json();
 
       document.getElementById('pFill').style.width = '100%';
-      document.getElementById('stepLbl').innerText = res.isQualified ? 'CALIFICADO · CAPI LTV DISPARADO' : 'RESULTADO PERSONALIZADO';
+      document.getElementById('stepLbl').innerText = res.isQualified ? 'CALIFICADO · CAPI VALUE DISPARADO' : 'RESULTADO PERSONALIZADO';
       document.getElementById('stage').innerHTML = `
         <div class="dossier-kicker ${res.isQualified ? '' : 'teal'}">${res.offer.badge}</div>
         <h4>${res.offer.headline}</h4>
         <div class="kpi-band" style="grid-template-columns:repeat(3,1fr); margin:16px 0;">
-          <div class="kpi-item"><div class="kpi-label">Score</div><div class="kpi-num">${res.score}</div></div>
+          <div class="kpi-item"><div class="kpi-label">Score</div><div class="kpi-num">${res.score}/${res.maxScore}</div></div>
           <div class="kpi-item"><div class="kpi-label">Horas / Mes</div><div class="kpi-num teal">${res.hoursPerMonth}h</div></div>
-          <div class="kpi-item"><div class="kpi-label">LTV Estimado</div><div class="kpi-num accent">$${res.estimatedLtvUsd.toLocaleString('en-US')}</div></div>
+          <div class="kpi-item"><div class="kpi-label">Valor Lead CAPI</div><div class="kpi-num accent">$${res.expectedLeadValueUsd.toLocaleString('en-US')}</div></div>
         </div>
         <p>${res.offer.vslEmbedNote}</p>
         <p style="margin:18px 0;"><a class="dossier-link" href="${res.offer.ctaUrl}" target="_blank">${res.offer.ctaLabel}</a></p>

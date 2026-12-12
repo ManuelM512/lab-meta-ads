@@ -91,22 +91,46 @@ def fetch_meta_insights(account_id: str, access_token: str, date_preset: str) ->
     except urllib.error.URLError as exc:
         raise RuntimeError(f"Error de red consultando Meta Graph API: {exc}") from exc
 
+    # Hydrate real ad creative copy (body/title) so --claims-file runs in production (--live)
+    creative_copy_map: dict[str, dict[str, str]] = {}
+    try:
+        copy_params = urllib.parse.urlencode(
+            {"fields": "id,creative{body,title}", "limit": "200", "access_token": access_token}
+        )
+        copy_url = f"https://graph.facebook.com/v21.0/{normalized_id}/ads?{copy_params}"
+        copy_req = urllib.request.Request(copy_url, headers={"User-Agent": "lab-meta-ads-judge/2.0"})
+        with urllib.request.urlopen(copy_req, timeout=20) as cresp:
+            cdata = json.loads(cresp.read().decode("utf-8"))
+            for item in cdata.get("data", []):
+                cid = str(item.get("id", ""))
+                cr = item.get("creative") or {}
+                if cid:
+                    creative_copy_map[cid] = {
+                        "body": str(cr.get("body") or ""),
+                        "title": str(cr.get("title") or ""),
+                    }
+    except Exception:
+        pass
+
     purchase_types = {"purchase", "omni_purchase", "offsite_conversion.fb_pixel_purchase"}
     video_3s_types = {"video_view"}
     thruplay_types = {"video_view", "thruplay"}
 
     ads: list[dict[str, Any]] = []
     for row in payload.get("data", []):
+        ad_id = str(row.get("ad_id", ""))
         actions = row.get("actions") or []
         action_values = row.get("action_values") or []
         thruplay_actions = row.get("video_thruplay_watched_actions") or []
+        cr_copy = creative_copy_map.get(ad_id, {})
         ads.append(
             {
-                "ad_id": str(row.get("ad_id", "")),
+                "ad_id": ad_id,
                 "ad_name": str(row.get("ad_name", "Sin nombre")),
                 "campaign_name": str(row.get("campaign_name", "")),
-                "angle": "",
-                "hook_0_3s": "",
+                "angle": cr_copy.get("title", ""),
+                "hook_0_3s": cr_copy.get("body", "")[:160],
+                "body": cr_copy.get("body", ""),
                 "spend": float(row.get("spend", 0) or 0),
                 "impressions": int(float(row.get("impressions", 0) or 0)),
                 "clicks": int(float(row.get("clicks", 0) or 0)),
@@ -454,16 +478,22 @@ def render_html_report(
     rows_html = []
     for r in evaluated:
         badge = verdict_badge_class(r["verdict"])
+        ci_txt = (
+            f"IC90: {fmt_money(r['cpa_ci_low'])}–{fmt_money(r['cpa_ci_high'])}"
+            if r["cpa_ci_low"] is not None
+            else "IC90: —"
+        )
+        loss_txt = f"Pérd. esp.: {fmt_money(r['expected_loss_usd'])}"
         rows_html.append(
             f"""
             <tr>
               <td>
                 <strong>{html.escape(r['ad_name'])}</strong><br>
-                <span class="muted">{html.escape(r['campaign_name'])} · ID {html.escape(r['ad_id'])}</span>
+                <span class="muted">{html.escape(r['campaign_name'])} · ID {html.escape(r['ad_id'])} · Tope {fmt_money(r['offer_max_cpa'])}</span>
               </td>
               <td class="num">{fmt_money(r['spend'])}</td>
               <td class="num">{r['purchases']}</td>
-              <td class="num">{fmt_money(r['cpa'])}<br><span class="muted">P&gt;tope: {fmt_pct(r['prob_exceeds_max_cpa'])}</span></td>
+              <td class="num">{fmt_money(r['cpa'])}<br><span class="muted">P&gt;tope: {fmt_pct(r['prob_exceeds_max_cpa'])}</span><br><span class="muted">{ci_txt} · {loss_txt}</span></td>
               <td class="num">{fmt_pct(r['hook_rate'])} / {fmt_pct(r['hold_rate'])}</td>
               <td><span class="tag {badge}">{html.escape(r['verdict'])}</span></td>
               <td>{html.escape(r['action'])}<br><span class="muted">{html.escape(r['reason'])}</span></td>

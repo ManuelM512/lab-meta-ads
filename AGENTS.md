@@ -18,5 +18,5 @@ Este archivo replica las reglas operativas del proyecto para compatibilidad con 
 - Build 02b (Objection Miner): `python skills/ad-spy/scripts/objection_miner.py --input-json skills/ad-spy/scripts/sample_comments.json --provider heuristic`
 - Build 04 (Remote MCP): `cd templates/remote-mcp-starter; python test_server.py`
 - Build 05 (Quiz + CAPI v2): `cd templates/quiz-capi-starter; node test_quiz.mjs`
-- Build 06 (El Juez Bayes): `python skills/meta-judge/scripts/judge.py --input skills/meta-judge/scripts/sample_ads.json --claims-file skills/meta-judge/scripts/sample_claims.json --dry-run --no-memory-write`
+- Build 06 (El Juez Bayes + claims): `cd skills/meta-judge/scripts; python test_judge.py`
 - Build 07 (Command Center v2): `cd templates/operator-command-center; python test_command_center.py`

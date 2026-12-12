@@ -186,16 +186,23 @@ def cluster_with_cli(comments: list[dict[str, str]], provider: str) -> list[dict
         return None
 
 
+def _safe_http_url(url: str) -> str:
+    """Allow only http/https schemes to prevent javascript:/data: href injection."""
+    u = (url or "").strip()
+    parsed = urllib.parse.urlparse(u)
+    return u if parsed.scheme in {"http", "https"} and parsed.netloc else ""
+
+
 def render_html(slug: str, source: str, total_comments: int, objections: list[dict[str, Any]], provider: str) -> str:
     now_str = dt.datetime.now().strftime("%Y-%m-%d %H:%M")
     rows = []
     for idx, o in enumerate(objections, 1):
-        quotes_html = "".join(
-            f'<div style="margin-bottom:6px; font-style:italic;">“{html_lib.escape(q["text"])}” '
-            + (f'<a target="_blank" href="{html_lib.escape(q["url"])}">[fuente]</a>' if q.get("url") else "")
-            + "</div>"
-            for q in o.get("quotes", [])
-        )
+        quote_parts = []
+        for q in o.get("quotes", []):
+            safe_url = _safe_http_url(str(q.get("url") or ""))
+            link_html = f'<a target="_blank" rel="noopener noreferrer" href="{html_lib.escape(safe_url)}">[fuente]</a>' if safe_url else ""
+            quote_parts.append(f'<div style="margin-bottom:6px; font-style:italic;">“{html_lib.escape(str(q.get("text", "")))}” {link_html}</div>')
+        quotes_html = "".join(quote_parts)
         rows.append(
             f"""
             <tr>

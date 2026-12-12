@@ -159,23 +159,30 @@ Puntuar cada oportunidad de 1 a 5 en 5 criterios:
 
 ---
 
-## Automatización CLI incluida (Builds 01 y 02)
+## Automatización CLI incluida (Builds 01, 02 y 02b)
 1. **Build 01 — Captura automática de Meta Ad Library (`scripts/spy_meta.py`):**
 ```powershell
-python skills/ad-spy/scripts/spy_meta.py --query "Holded" --country ES --max-ads 15
-```
-Genera `ad-spy-data/<slug>/ads.json`, previews locales y `reportes/spy-<slug>.html`.
+# Unit tests (creative/copy fingerprints, variant counting, EU data_quality, SQLite snapshots)
+cd skills/ad-spy/scripts; python test_ad_spy.py
 
-2. **Build 02 — Video Ad Teardown Pipeline (`scripts/teardown_video.py`):**
+# Captura en vivo con deduplicación, snapshots SQLite (ad_snapshots.db) y detalle UE opcional
+python skills/ad-spy/scripts/spy_meta.py --query "Holded" --country ES --max-ads 15 --fetch-eu-reach
+```
+- Genera `creative_fingerprint` (duplicados exactos) y `copy_fingerprint` (`copy_variant_count` para contar variantes reales con distinto media).
+- Marca explícitamente `data_quality` (`"ok"` con reach UE, `"missing"` en país UE sin dato, `"not_applicable"` fuera de UE) y guarda historial longitudinal en `ad-spy-data/ad_snapshots.db`.
+
+2. **Build 02 — Video Ad Teardown v2 (`scripts/teardown_video.py`):**
 ```powershell
-# Con suscripción local SIN API KEY (invoca `claude -p` o `agy -p` sobre los 3 keyframes)
-python skills/ad-spy/scripts/teardown_video.py --ads-json ad-spy-data/holded-es/ads.json --max-videos 2 --provider claude-cli
-python skills/ad-spy/scripts/teardown_video.py --ads-json ad-spy-data/holded-es/ads.json --max-videos 2 --provider agy-cli
+# Con suscripción local SIN API KEY (extrae scene cuts FFmpeg + audio features + OCR/taxonomía vía claude/agy CLI)
+python skills/ad-spy/scripts/teardown_video.py --ads-json ad-spy-data/holded-es/ads.json --max-videos 2 --provider auto
 
-# Offline (FFmpeg 3 keyframes + Whisper VAD local)
+# Offline determinístico (FFmpeg keyframes + scene cuts + RMS/speech_ratio + Whisper VAD, sin OCR multimodal)
 python skills/ad-spy/scripts/teardown_video.py --ads-json ad-spy-data/holded-es/ads.json --max-videos 2 --provider none --whisper-model tiny
-
-# Multimodal vía API opcional (Gemini Flash)
-python skills/ad-spy/scripts/teardown_video.py --ads-json ad-spy-data/holded-es/ads.json --max-videos 3 --provider gemini
 ```
-Genera `ad-spy-data/<slug>/teardowns.json` y `reportes/teardown-<slug>.html`.
+
+3. **Build 02b — Objection Miner (`scripts/objection_miner.py`):**
+```powershell
+# Desde comentarios locales o Reddit vía Arctic Shift (con citas literales, links sanitizados y ángulos 0-3s)
+python skills/ad-spy/scripts/objection_miner.py --input-json skills/ad-spy/scripts/sample_comments.json --provider heuristic
+python skills/ad-spy/scripts/objection_miner.py --subreddits fleetmanagement,AutoMechanics --query "software" --provider auto
+```

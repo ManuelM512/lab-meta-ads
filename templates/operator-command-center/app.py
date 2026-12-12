@@ -24,7 +24,7 @@ from typing import Any
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import HTMLResponse, PlainTextResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from ai_runtime import detect_ai_runtime, run_ai_prompt
 from db import connect, get_dashboard_data, init_db, log_action, utc_now
@@ -148,9 +148,9 @@ class OfferCreate(BaseModel):
     urgency_type: str = "none"
     risk_reversal: str = ""
     proof_type: str = ""
-    ltv_usd: float
-    margin_pct: float = 0.75
-    max_cpa_usd: float | None = None
+    ltv_usd: float = Field(..., gt=0.0)
+    margin_pct: float = Field(0.75, gt=0.0, le=1.0, description="Margen decimal entre 0 y 1 (ej. 0.75 = 75%)")
+    max_cpa_usd: float | None = Field(default=None, gt=0.0)
 
 
 class ExperimentCreate(BaseModel):
@@ -430,34 +430,77 @@ def api_ingest_quiz(payload: QuizEventIngest) -> dict[str, Any]:
         )
 
         deal_id = None
+        deduped = False
         if payload.lead_email and (payload.is_qualified or payload.step in {"email_captured", "qualified_capi"}):
-            cur = conn.execute(
-                """
-                INSERT INTO deals (
-                    lead_name, lead_email, lead_phone, company, ad_id, fbclid, fbc, fbp, quiz_score,
-                    estimated_roi_usd, stage, deal_value_usd, notes, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'NUEVO', 0, ?, ?, ?)
-                """,
-                (
-                    payload.lead_name,
-                    payload.lead_email,
-                    payload.lead_phone,
-                    payload.company or payload.lead_email.split("@")[-1],
-                    payload.ad_id,
-                    payload.fbclid,
-                    payload.fbc,
-                    payload.fbp,
-                    payload.score,
-                    payload.roi_usd_month,
-                    f"Ingresado desde Build 05 Quiz (score={payload.score}, qualified={payload.is_qualified})",
-                    now,
-                    now,
-                ),
-            )
-            deal_id = cur.lastrowid
-            log_action(conn, "quiz-capi", "deal", str(deal_id), "NUEVO_LEAD", f"{payload.lead_email} vía {payload.ad_id} (score {payload.score})")
+            existing_deal = None
+            if payload.session_id:
+                existing_deal = conn.execute(
+                    "SELECT id FROM deals WHERE session_id = ?",
+                    (payload.session_id,),
+                ).fetchone()
+            if not existing_deal:
+                existing_deal = conn.execute(
+                    "SELECT id FROM deals WHERE LOWER(lead_email) = LOWER(?) AND ad_id = ? AND stage != 'PERDIDO' ORDER BY id DESC LIMIT 1",
+                    (payload.lead_email, payload.ad_id),
+                ).fetchone()
+
+            if existing_deal:
+                deal_id = int(existing_deal["id"])
+                deduped = True
+                conn.execute(
+                    """
+                    UPDATE deals SET
+                        session_id = CASE WHEN session_id = '' THEN ? ELSE session_id END,
+                        lead_name = CASE WHEN ? != '' THEN ? ELSE lead_name END,
+                        lead_phone = CASE WHEN ? != '' THEN ? ELSE lead_phone END,
+                        fbc = CASE WHEN ? != '' THEN ? ELSE fbc END,
+                        fbp = CASE WHEN ? != '' THEN ? ELSE fbp END,
+                        quiz_score = MAX(quiz_score, ?),
+                        estimated_roi_usd = MAX(estimated_roi_usd, ?),
+                        updated_at = ?
+                    WHERE id = ?
+                    """,
+                    (
+                        payload.session_id,
+                        payload.lead_name, payload.lead_name,
+                        payload.lead_phone, payload.lead_phone,
+                        payload.fbc, payload.fbc,
+                        payload.fbp, payload.fbp,
+                        payload.score,
+                        payload.roi_usd_month,
+                        now,
+                        deal_id,
+                    ),
+                )
+            else:
+                cur = conn.execute(
+                    """
+                    INSERT INTO deals (
+                        session_id, lead_name, lead_email, lead_phone, company, ad_id, fbclid, fbc, fbp, quiz_score,
+                        estimated_roi_usd, stage, deal_value_usd, notes, created_at, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'NUEVO', 0, ?, ?, ?)
+                    """,
+                    (
+                        payload.session_id,
+                        payload.lead_name,
+                        payload.lead_email,
+                        payload.lead_phone,
+                        payload.company or payload.lead_email.split("@")[-1],
+                        payload.ad_id,
+                        payload.fbclid,
+                        payload.fbc,
+                        payload.fbp,
+                        payload.score,
+                        payload.roi_usd_month,
+                        f"Ingresado desde Build 05 Quiz (score={payload.score}, qualified={payload.is_qualified})",
+                        now,
+                        now,
+                    ),
+                )
+                deal_id = cur.lastrowid
+                log_action(conn, "quiz-capi", "deal", str(deal_id), "NUEVO_LEAD", f"{payload.lead_email} vía {payload.ad_id} (score {payload.score})")
         conn.commit()
-    return {"ok": True, "deal_id": deal_id}
+    return {"ok": True, "deal_id": deal_id, "deduped": deduped}
 
 
 @app.post("/api/ingest/judge-metrics")

@@ -103,6 +103,7 @@ CREATE TABLE IF NOT EXISTS funnel_events (
 
 CREATE TABLE IF NOT EXISTS deals (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_id TEXT NOT NULL DEFAULT '',
     lead_name TEXT NOT NULL DEFAULT '',
     lead_email TEXT NOT NULL DEFAULT '',
     lead_phone TEXT NOT NULL DEFAULT '',
@@ -157,11 +158,13 @@ def init_db(db_path: Path) -> None:
         conn.executescript(SCHEMA_SQL)
         # Safe migrations for pre-existing local DBs
         _ensure_column(conn, "creatives", "offer_id", "TEXT NOT NULL DEFAULT ''")
+        _ensure_column(conn, "deals", "session_id", "TEXT NOT NULL DEFAULT ''")
         _ensure_column(conn, "deals", "lead_phone", "TEXT NOT NULL DEFAULT ''")
         _ensure_column(conn, "deals", "fbc", "TEXT NOT NULL DEFAULT ''")
         _ensure_column(conn, "deals", "fbp", "TEXT NOT NULL DEFAULT ''")
         _ensure_column(conn, "deals", "capi_purchase_sent", "INTEGER NOT NULL DEFAULT 0")
         _ensure_column(conn, "deals", "capi_event_id", "TEXT NOT NULL DEFAULT ''")
+        conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_deals_session_id ON deals(session_id) WHERE session_id != ''")
         conn.commit()
 
 

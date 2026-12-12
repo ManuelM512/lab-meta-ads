@@ -35,14 +35,15 @@ export function sha256Norm(value = "") {
   return clean ? crypto.createHash("sha256").update(clean).digest("hex") : undefined;
 }
 
-export function normalizePhoneWithCountry(phone = "", defaultCountryCode = "598") {
+export function normalizePhoneWithCountry(phone = "", countryCode = "") {
   const raw = String(phone || "").trim();
   if (!raw) return "";
   const hasPlus = raw.startsWith("+");
   let digits = raw.replace(/[^0-9]/g, "");
   if (!digits) return "";
   if (hasPlus) return digits;
-  const cc = String(defaultCountryCode || "598").replace(/[^0-9]/g, "");
+  const cc = String(countryCode || "").replace(/[^0-9]/g, "");
+  if (!cc) return digits;
   if (digits.startsWith(cc) && digits.length >= cc.length + 7) {
     return digits;
   }
@@ -69,8 +70,11 @@ export function buildFbc(fbc = "", fbclid = "", nowMs = Date.now()) {
 
 export function evaluateQuiz(config, answers = {}) {
   let score = 0;
+  let maxScore = 0;
   let hoursPerMonth = 0;
   for (const q of config.questions) {
+    const qMax = Math.max(0, ...q.options.map((o) => Number(o.score || 0)));
+    maxScore += qMax;
     const idx = Number(answers[q.id]);
     const opt = Number.isInteger(idx) ? q.options[idx] : null;
     if (opt) {
@@ -81,10 +85,10 @@ export function evaluateQuiz(config, answers = {}) {
   const monthlyUsdWaste = Math.round(hoursPerMonth * Number(config.hourlyCostUsd || 20));
   const isQualified = score >= Number(config.minQualificationScore || 60);
   const template = isQualified ? config.offers.qualified : config.offers.standard;
-  const baseLtv = Number(template.estimatedLtvUsd || (isQualified ? 1500 : 150));
-  const estimatedLtvUsd = isQualified
-    ? Math.max(baseLtv, Math.round(monthlyUsdWaste * 2))
-    : baseLtv;
+  const estimatedLtvUsd = Number(template.estimatedLtvUsd || (isQualified ? 1500 : 150));
+  const closeRate = Number(template.closeRate ?? (isQualified ? 0.25 : 0.08));
+  // Expected lead value for CAPI = LTV * close_rate (monthlyUsdWaste is used for copy/ROI only, never inflates CAPI value)
+  const expectedLeadValueUsd = Math.max(1, Math.round(estimatedLtvUsd * closeRate));
 
   const headline = template.headline
     .replaceAll("{{hours}}", String(hoursPerMonth))
@@ -92,9 +96,12 @@ export function evaluateQuiz(config, answers = {}) {
 
   return {
     score,
+    maxScore,
     hoursPerMonth,
     monthlyUsdWaste,
     estimatedLtvUsd,
+    closeRate,
+    expectedLeadValueUsd,
     isQualified,
     offer: { ...template, headline },
   };
@@ -103,6 +110,7 @@ export function evaluateQuiz(config, answers = {}) {
 export function buildCapiPayload({
   email,
   phone,
+  countryCode,
   defaultCountryCode,
   fbc,
   fbclid,
@@ -116,7 +124,7 @@ export function buildCapiPayload({
 }) {
   const userData = {};
   if (email) userData.em = [sha256Norm(email)];
-  const normPhone = normalizePhoneWithCountry(phone, defaultCountryCode);
+  const normPhone = normalizePhoneWithCountry(phone, countryCode || defaultCountryCode || "");
   if (normPhone) userData.ph = [sha256Norm(normPhone)];
   const resolvedFbc = buildFbc(fbc, fbclid);
   if (resolvedFbc) userData.fbc = resolvedFbc;
@@ -138,8 +146,10 @@ export function buildCapiPayload({
           offer_id: evalResult.offer?.offerId || "",
           qualification_score: evalResult.score,
           estimated_monthly_usd_waste: evalResult.monthlyUsdWaste,
+          estimated_ltv_usd: evalResult.estimatedLtvUsd,
+          close_rate: evalResult.closeRate,
           currency: "USD",
-          value: evalResult.estimatedLtvUsd,
+          value: evalResult.expectedLeadValueUsd,
         },
       },
     ],
@@ -227,12 +237,13 @@ export function createServer() {
       const eventId = body.eventId || `quiz_${crypto.randomUUID()}`;
       const fbc = buildFbc(body.fbc || parseCookie(req.headers.cookie, "_fbc"), body.fbclid);
       const fbp = body.fbp || parseCookie(req.headers.cookie, "_fbp") || "";
-      const normPhone = normalizePhoneWithCountry(body.phone, config.defaultCountryCode);
+      const effCountry = body.countryCode ?? config.defaultCountryCode ?? "";
+      const normPhone = normalizePhoneWithCountry(body.phone, effCountry);
 
       const capi = await dispatchSelectiveCapi({
         email: body.email,
         phone: body.phone,
-        defaultCountryCode: config.defaultCountryCode,
+        countryCode: effCountry,
         fbc,
         fbclid: body.fbclid,
         fbp,

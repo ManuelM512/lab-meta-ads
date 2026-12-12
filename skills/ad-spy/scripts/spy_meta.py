@@ -157,6 +157,12 @@ def _normalize_media_key(url: str) -> str:
     return Path(parsed.path).name.lower()
 
 
+def compute_copy_fingerprint(page_id: str, body: str) -> str:
+    norm_body = re.sub(r"\s+", " ", (body or "").strip().lower())
+    norm_body = re.sub(r"https?://\S+", "", norm_body).strip()
+    return hashlib.sha256(f"{page_id.strip()}|{norm_body}".encode("utf-8")).hexdigest()[:16]
+
+
 def compute_fingerprint(page_id: str, body: str, media_url: str) -> str:
     norm_body = re.sub(r"\s+", " ", (body or "").strip().lower())
     norm_body = re.sub(r"https?://\S+", "", norm_body).strip()
@@ -165,21 +171,26 @@ def compute_fingerprint(page_id: str, body: str, media_url: str) -> str:
     return hashlib.sha256(raw_key.encode("utf-8")).hexdigest()[:16]
 
 
-def deduplicate_ads(ads: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], int]:
-    """Collapse duplicate creatives (same page_id + normalized body + media key) into one record."""
-    groups: dict[str, list[dict[str, Any]]] = {}
+def deduplicate_ads(ads: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], int, int]:
+    """
+    1. Collapse exact duplicates by creative fingerprint (`page_id + norm_body + media_key`).
+    2. Group creative variants sharing the same `copy_fingerprint` (`page_id + norm_body`)
+       to compute real `copy_variant_count` across distinct media assets.
+    """
+    exact_groups: dict[str, list[dict[str, Any]]] = {}
     for ad in ads:
-        fp = ad.get("fingerprint") or compute_fingerprint(
-            str(ad.get("page_id", "")),
-            str(ad.get("body", "")),
-            str(ad.get("video_url") or ad.get("preview_url") or ""),
-        )
+        pid = str(ad.get("page_id", ""))
+        body = str(ad.get("body", ""))
+        media_url = str(ad.get("video_url") or ad.get("preview_url") or "")
+        fp = ad.get("fingerprint") or compute_fingerprint(pid, body, media_url)
+        cfp = ad.get("copy_fingerprint") or compute_copy_fingerprint(pid, body)
         ad["fingerprint"] = fp
-        groups.setdefault(fp, []).append(ad)
+        ad["copy_fingerprint"] = cfp
+        exact_groups.setdefault(fp, []).append(ad)
 
     deduped: list[dict[str, Any]] = []
-    collapsed_groups = 0
-    for grp in groups.values():
+    collapsed_exact = 0
+    for grp in exact_groups.values():
         grp.sort(
             key=lambda a: (
                 int(a.get("days_active") or 0),
@@ -190,14 +201,32 @@ def deduplicate_ads(ads: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], in
         )
         rep = dict(grp[0])
         if len(grp) > 1:
-            collapsed_groups += 1
+            collapsed_exact += 1
         rep["duplicate_count"] = len(grp)
         rep["duplicate_ad_ids"] = [str(x.get("ad_archive_id", "")) for x in grp]
-        rep["variations_count"] = max(int(rep.get("variations_count") or 1), len(grp))
         deduped.append(rep)
 
+    # Count distinct creative variants sharing the same copy_fingerprint (for non-empty copy)
+    copy_groups: dict[str, list[dict[str, Any]]] = {}
+    for ad in deduped:
+        if (ad.get("body") or "").strip():
+            copy_groups.setdefault(ad["copy_fingerprint"], []).append(ad)
+
+    copy_variant_groups = 0
+    for grp in copy_groups.values():
+        distinct_creatives = len(grp)
+        if distinct_creatives > 1:
+            copy_variant_groups += 1
+        total_ads_same_copy = sum(int(x.get("duplicate_count") or 1) for x in grp)
+        for ad in grp:
+            ad["copy_variant_count"] = distinct_creatives
+            ad["variations_count"] = max(int(ad.get("variations_count") or 1), distinct_creatives, total_ads_same_copy)
+    for ad in deduped:
+        ad.setdefault("copy_variant_count", 1)
+        ad["variations_count"] = max(int(ad.get("variations_count") or 1), int(ad.get("duplicate_count") or 1))
+
     deduped.sort(key=lambda a: (a["days_active"], a["variations_count"]), reverse=True)
-    return deduped, collapsed_groups
+    return deduped, collapsed_exact, copy_variant_groups
 
 
 def save_ad_snapshots(db_path: Path, slug: str, country: str, ads: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
@@ -309,7 +338,13 @@ def _extract_reach_from_payload(payload: Any) -> int | None:
     return None
 
 
-def normalize_ad(raw: dict[str, Any], now_ts: float, cpm_b2b: float, freq: float) -> dict[str, Any]:
+def normalize_ad(
+    raw: dict[str, Any],
+    now_ts: float,
+    cpm_b2b: float,
+    freq: float,
+    country: str = "ALL",
+) -> dict[str, Any]:
     ad_id = str(raw.get("ad_archive_id") or raw.get("adArchiveID") or "")
     snap = raw.get("snapshot") or {}
     cards = snap.get("cards") if isinstance(snap.get("cards"), list) else []
@@ -364,19 +399,26 @@ def normalize_ad(raw: dict[str, Any], now_ts: float, cpm_b2b: float, freq: float
     link_url = _first_non_empty(snap.get("link_url"), first_card.get("link_url"))
     caption = _first_non_empty(snap.get("caption"), first_card.get("caption"))
 
-    # EU / DSA transparency reach — never fake 0 spend when reach is missing
+    # EU / DSA transparency reach — distinguish 'ok' vs 'missing' (EU) vs 'not_applicable' (non-EU)
     aaa = raw.get("aaa_info") if isinstance(raw.get("aaa_info"), dict) else {}
     eu_reach = aaa.get("eu_total_reach")
     if eu_reach is None:
         eu_reach = raw.get("eu_total_reach")
     eu_reach_int = int(eu_reach) if isinstance(eu_reach, (int, float)) and eu_reach > 0 else None
-    data_quality = "ok" if eu_reach_int is not None else "missing"
+    country_up = (country or "ALL").upper()
+    if eu_reach_int is not None:
+        data_quality = "ok"
+    elif country_up in EU_COUNTRIES:
+        data_quality = "missing"
+    else:
+        data_quality = "not_applicable"
     est_eu_spend = (
         round((eu_reach_int * freq / 1000.0) * cpm_b2b) if eu_reach_int else None
     )
 
     page_id = str(raw.get("page_id") or snap.get("page_id") or "")
     fingerprint = compute_fingerprint(page_id, body, video_url or preview_url)
+    copy_fingerprint = compute_copy_fingerprint(page_id, body)
 
     collation_count = raw.get("collation_count") or 1
     if not isinstance(collation_count, int) or collation_count < 1:
@@ -399,6 +441,8 @@ def normalize_ad(raw: dict[str, Any], now_ts: float, cpm_b2b: float, freq: float
     return {
         "ad_archive_id": ad_id,
         "fingerprint": fingerprint,
+        "copy_fingerprint": copy_fingerprint,
+        "copy_variant_count": 1,
         "duplicate_count": 1,
         "duplicate_ad_ids": [ad_id],
         "permalink": f"https://www.facebook.com/ads/library/?id={ad_id}",
@@ -450,6 +494,7 @@ def scrape_meta_ad_library(
     headless: bool = True,
     cpm_b2b: float = 30.0,
     freq: float = 1.6,
+    country: str = "ALL",
 ) -> tuple[list[dict[str, Any]], str | None]:
     raw_found: dict[str, dict[str, Any]] = {}
     warning: str | None = None
@@ -521,7 +566,7 @@ def scrape_meta_ad_library(
         browser.close()
 
     now_ts = time.time()
-    normalized = [normalize_ad(r, now_ts, cpm_b2b, freq) for r in raw_found.values()]
+    normalized = [normalize_ad(r, now_ts, cpm_b2b, freq, country=country) for r in raw_found.values()]
     # Sort longest-running & highest-variation winners first
     normalized.sort(key=lambda a: (a["days_active"], a["variations_count"]), reverse=True)
     return normalized, warning
@@ -780,6 +825,7 @@ def main() -> int:
         headless=not args.headed,
         cpm_b2b=args.cpm,
         freq=args.freq,
+        country=args.country.upper(),
     )
 
     if warning:
@@ -792,8 +838,9 @@ def main() -> int:
         filtered = [a for a in filtered if needle in a["page_name"].lower()]
 
     collapsed_groups = 0
+    copy_variant_groups = 0
     if not args.no_dedupe:
-        filtered, collapsed_groups = deduplicate_ads(filtered)
+        filtered, collapsed_groups, copy_variant_groups = deduplicate_ads(filtered)
     filtered = filtered[: args.max_ads]
 
     eu_enriched = 0
@@ -845,6 +892,7 @@ def main() -> int:
             "scraped_at": dt.datetime.now(dt.timezone.utc).isoformat(),
             "total_captured": len(ads),
             "duplicate_groups_collapsed": collapsed_groups,
+            "copy_variant_groups_detected": copy_variant_groups,
             "total_kept": len(filtered),
             "eu_reach_captured": eu_with_reach,
             "eu_reach_missing": len(filtered) - eu_with_reach,

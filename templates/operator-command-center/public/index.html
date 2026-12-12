@@ -387,6 +387,41 @@
         <h2>Rendimiento por Oferta y Registro de Experimentos</h2>
       </div>
       <p class="lead-p">Separa el impacto de la <strong>oferta</strong> (precio, garantía, risk reversal) del impacto del hook creativo, y pre-registra hipótesis con criterio de muerte explícito.</p>
+      <div style="display:flex; gap:8px; margin-bottom:14px; flex-wrap:wrap;">
+        <button class="btn btn-ghost btn-sm" onclick="toggleForm('offerFormBox')">+ Nueva Oferta</button>
+        <button class="btn btn-ghost btn-sm" onclick="toggleForm('expFormBox')">+ Nuevo Experimento</button>
+      </div>
+
+      <div id="offerFormBox" class="drawer" style="margin-top:0; margin-bottom:16px;">
+        <div style="font-family:var(--font-mono); font-size:11px; color:var(--accent-2); font-weight:700; margin-bottom:10px;">CREAR / ACTUALIZAR OFERTA (max_cpa = LTV &times; margen / 3)</div>
+        <div style="display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px;">
+          <input type="text" id="ofId" placeholder="ID (ej. OFFER_ANUAL)" />
+          <input type="text" id="ofName" placeholder="Nombre de la oferta" />
+          <input type="number" id="ofPrice" placeholder="Precio USD (ej. 120)" />
+          <input type="number" id="ofLtv" placeholder="LTV USD (ej. 1440)" />
+          <input type="number" step="0.05" min="0.05" max="1" id="ofMargin" value="0.75" placeholder="Margen 0.05-1.0" />
+          <input type="text" id="ofRisk" placeholder="Risk reversal / garantía" />
+        </div>
+        <div style="margin-top:10px; display:flex; gap:8px;">
+          <button class="btn btn-teal btn-sm" onclick="createOffer()">Guardar Oferta</button>
+          <button class="btn btn-ghost btn-sm" onclick="toggleForm('offerFormBox')">Cancelar</button>
+        </div>
+      </div>
+
+      <div id="expFormBox" class="drawer" style="margin-top:0; margin-bottom:16px;">
+        <div style="font-family:var(--font-mono); font-size:11px; color:var(--accent); font-weight:700; margin-bottom:10px;">PRE-REGISTRAR EXPERIMENTO</div>
+        <div style="display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px;">
+          <input type="text" id="exName" placeholder="Nombre (ej. EXP-05 · Garantía)" />
+          <input type="text" id="exVar" placeholder="Variable (hook / offer / quiz)" />
+          <input type="number" id="exNmin" value="120" placeholder="Muestra mínima n" />
+          <input type="text" id="exHyp" placeholder="Hipótesis medible" style="grid-column:span 2;" />
+          <input type="text" id="exKill" placeholder="Criterio de muerte" />
+        </div>
+        <div style="margin-top:10px; display:flex; gap:8px;">
+          <button class="btn btn-teal btn-sm" onclick="createExperiment()">Registrar Experimento</button>
+          <button class="btn btn-ghost btn-sm" onclick="toggleForm('expFormBox')">Cancelar</button>
+        </div>
+      </div>
       <div class="table-wrap" style="margin-bottom:20px;">
         <table>
           <thead>
@@ -742,6 +777,51 @@
       document.getElementById('filterAd').value = '';
       document.getElementById('filterType').value = 'all';
       loadDashboard();
+    }
+
+    function toggleForm(id) {
+      document.getElementById(id).classList.toggle('open');
+    }
+
+    async function createOffer() {
+      const id = document.getElementById('ofId').value.trim();
+      const name = document.getElementById('ofName').value.trim();
+      const price_usd = Number(document.getElementById('ofPrice').value || 0);
+      const ltv_usd = Number(document.getElementById('ofLtv').value || 0);
+      const margin_pct = Number(document.getElementById('ofMargin').value || 0.75);
+      const risk_reversal = document.getElementById('ofRisk').value.trim();
+      if (!id || !name || ltv_usd <= 0 || margin_pct <= 0 || margin_pct > 1) {
+        alert('Completá ID, nombre, LTV > 0 y margen decimal entre 0.01 y 1.0 (ej. 0.75).');
+        return;
+      }
+      const res = await fetch('/api/offers', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({id, name, price_usd, ltv_usd, margin_pct, risk_reversal})
+      });
+      if (!res.ok) { alert('Error al crear oferta: ' + await res.text()); return; }
+      toggleForm('offerFormBox');
+      await loadDashboard();
+    }
+
+    async function createExperiment() {
+      const name = document.getElementById('exName').value.trim();
+      const variable_tested = document.getElementById('exVar').value.trim();
+      const hypothesis = document.getElementById('exHyp').value.trim();
+      const kill_criterion = document.getElementById('exKill').value.trim();
+      const min_sample_n = Number(document.getElementById('exNmin').value || 100);
+      if (!name || !variable_tested || !hypothesis) {
+        alert('Completá nombre, variable e hipótesis del experimento.');
+        return;
+      }
+      const res = await fetch('/api/experiments', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({name, variable_tested, hypothesis, kill_criterion, min_sample_n})
+      });
+      if (!res.ok) { alert('Error al registrar experimento: ' + await res.text()); return; }
+      toggleForm('expFormBox');
+      await loadDashboard();
     }
 
     async function generateAiBrief() {
