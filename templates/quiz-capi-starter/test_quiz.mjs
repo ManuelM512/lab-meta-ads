@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   buildCapiPayload,
   buildFbc,
@@ -26,13 +29,23 @@ const lowCapi = await dispatchSelectiveCapi({
 assert.equal(lowCapi.sent, false);
 assert.match(lowCapi.reason, /below qualification/i);
 
-// 2. Explicit E.164 phone normalization (never silently corrupt ES/AR numbers with 598)
+// 2. Explicit E.164 phone normalization (incluye prefijo 00 internacional y 0 troncal post-código de país)
 assert.equal(normalizePhoneWithCountry("099 123-456", "598"), "59899123456");
+assert.equal(normalizePhoneWithCountry("598 099 123 456", "598"), "59899123456");
+assert.equal(normalizePhoneWithCountry("0054 9 11 5555-6666", "54"), "5491155556666");
+assert.equal(normalizePhoneWithCountry("0054 9 11 5555-6666", "598"), "5491155556666");
 assert.equal(normalizePhoneWithCountry("612 345 678", "34"), "34612345678");
 assert.equal(normalizePhoneWithCountry("+54 9 11 5555-6666", "598"), "5491155556666");
 assert.equal(normalizePhoneWithCountry("612 345 678", ""), "612345678");
 const builtFbc = buildFbc("", "IwAR12345XYZ", 1700000000000);
 assert.equal(builtFbc, "fb.1.1700000000000.IwAR12345XYZ");
+
+// 2b. Cookie consent gate (GDPR): requireCookieConsent activo y sin escritura incondicional al cargar
+assert.equal(cfg.requireCookieConsent, true);
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const htmlSrc = fs.readFileSync(path.join(__dirname, "public", "index.html"), "utf8");
+assert.ok(!htmlSrc.includes("const metaCookies = ensureMetaCookies()"), "No debe escribir cookies antes de consentimiento");
+assert.ok(htmlSrc.includes("setCookieConsent('accepted')"), "Debe existir control explícito de consentimiento");
 
 // 3. Qualified lead builds realistic value = LTV * close_rate ($1800 * 0.25 = $450), NOT inflated monthlyWaste*2
 const hiEval = evaluateQuiz(cfg, { skus: 3, frequency: 2, tool: 0, role: 0 });

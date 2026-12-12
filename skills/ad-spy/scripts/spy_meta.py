@@ -229,6 +229,12 @@ def deduplicate_ads(ads: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], in
     return deduped, collapsed_exact, copy_variant_groups
 
 
+def _ensure_snapshot_column(conn: sqlite3.Connection, col_name: str, col_def: str) -> None:
+    existing = {row[1] for row in conn.execute("PRAGMA table_info(ad_snapshots)").fetchall()}
+    if col_name not in existing:
+        conn.execute(f"ALTER TABLE ad_snapshots ADD COLUMN {col_name} {col_def}")
+
+
 def save_ad_snapshots(db_path: Path, slug: str, country: str, ads: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
     """Persist daily ad snapshots in SQLite instead of overwriting history across runs."""
     db_path.parent.mkdir(parents=True, exist_ok=True)
@@ -244,9 +250,11 @@ def save_ad_snapshots(db_path: Path, slug: str, country: str, ads: list[dict[str
                 country TEXT NOT NULL,
                 ad_archive_id TEXT NOT NULL,
                 fingerprint TEXT NOT NULL,
+                copy_fingerprint TEXT NOT NULL DEFAULT '',
                 page_name TEXT NOT NULL,
                 days_active INTEGER NOT NULL,
                 variations_count INTEGER NOT NULL,
+                copy_variant_count INTEGER NOT NULL DEFAULT 1,
                 duplicate_count INTEGER NOT NULL DEFAULT 1,
                 eu_total_reach INTEGER,
                 data_quality TEXT NOT NULL DEFAULT 'missing',
@@ -255,16 +263,22 @@ def save_ad_snapshots(db_path: Path, slug: str, country: str, ads: list[dict[str
             )
             """
         )
+        # Migración segura para bases locales preexistentes
+        _ensure_snapshot_column(conn, "copy_fingerprint", "TEXT NOT NULL DEFAULT ''")
+        _ensure_snapshot_column(conn, "copy_variant_count", "INTEGER NOT NULL DEFAULT 1")
+
         for ad in ads:
             conn.execute(
                 """
                 INSERT INTO ad_snapshots (
-                    snapshot_date, slug, country, ad_archive_id, fingerprint, page_name,
-                    days_active, variations_count, duplicate_count, eu_total_reach, data_quality, is_active
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    snapshot_date, slug, country, ad_archive_id, fingerprint, copy_fingerprint, page_name,
+                    days_active, variations_count, copy_variant_count, duplicate_count, eu_total_reach, data_quality, is_active
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(snapshot_date, slug, ad_archive_id) DO UPDATE SET
+                    copy_fingerprint=excluded.copy_fingerprint,
                     days_active=excluded.days_active,
                     variations_count=excluded.variations_count,
+                    copy_variant_count=excluded.copy_variant_count,
                     duplicate_count=excluded.duplicate_count,
                     eu_total_reach=COALESCE(excluded.eu_total_reach, ad_snapshots.eu_total_reach),
                     data_quality=excluded.data_quality,
@@ -276,9 +290,11 @@ def save_ad_snapshots(db_path: Path, slug: str, country: str, ads: list[dict[str
                     country,
                     str(ad["ad_archive_id"]),
                     str(ad.get("fingerprint", "")),
+                    str(ad.get("copy_fingerprint", "")),
                     str(ad.get("page_name", "")),
                     int(ad.get("days_active") or 0),
                     int(ad.get("variations_count") or 1),
+                    int(ad.get("copy_variant_count") or 1),
                     int(ad.get("duplicate_count") or 1),
                     ad.get("eu_total_reach"),
                     str(ad.get("data_quality") or "missing"),

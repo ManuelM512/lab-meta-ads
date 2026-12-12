@@ -11,6 +11,7 @@ Tests unitarios para spy_meta.py (P0.1, P0.2 y P0.3 de revisión):
 from __future__ import annotations
 
 import shutil
+import sqlite3
 import time
 from pathlib import Path
 
@@ -98,17 +99,27 @@ def main() -> int:
     assert _parse_eu_reach_from_text("EU total reach: 42,500 people") == 42500
     assert _parse_eu_reach_from_text("Alcance total en la UE: 18.200") == 18200
 
-    # 6. Portable workspace temp dir for SQLite snapshots (avoids Windows DSH/ACL issues on system temp)
+    # 6. Portable workspace temp dir for SQLite snapshots + copy_fingerprint/copy_variant_count persistence
     local_tmp = Path(__file__).resolve().parent / ".tmp_test_ad_spy"
     shutil.rmtree(local_tmp, ignore_errors=True)
     local_tmp.mkdir(parents=True, exist_ok=True)
     try:
-        hist = save_ad_snapshots(local_tmp / "ad_snapshots.db", "kordata-es", "ES", deduped)
+        db_file = local_tmp / "ad_snapshots.db"
+        hist = save_ad_snapshots(db_file, "kordata-es", "ES", deduped)
         assert hist[kordata_ads[0]["fingerprint"]]["snapshots_seen"] == 1
+        conn = sqlite3.connect(str(db_file))
+        try:
+            rows = conn.execute(
+                "SELECT copy_fingerprint, copy_variant_count FROM ad_snapshots WHERE page_name = 'Kordata'"
+            ).fetchall()
+            assert len(rows) == 2
+            assert all(r[0] == cfp1 and r[1] == 2 for r in rows), f"Persist inesperado: {rows}"
+        finally:
+            conn.close()
     finally:
         shutil.rmtree(local_tmp, ignore_errors=True)
 
-    print("[PASS] spy_meta.py checks passed (creative/copy fingerprints, variant counting, EU data_quality, portable SQLite snapshots)!")
+    print("[PASS] spy_meta.py checks passed (creative/copy fingerprints, variant counting, EU data_quality, SQLite snapshots with copy_fingerprint)!")
     return 0
 
 

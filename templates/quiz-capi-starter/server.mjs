@@ -41,11 +41,29 @@ export function normalizePhoneWithCountry(phone = "", countryCode = "") {
   const hasPlus = raw.startsWith("+");
   let digits = raw.replace(/[^0-9]/g, "");
   if (!digits) return "";
-  if (hasPlus) return digits;
+
   const cc = String(countryCode || "").replace(/[^0-9]/g, "");
+  const stripTrunkAfterCc = (num, code) => {
+    if (!code || !num.startsWith(code)) return num;
+    const rest = num.slice(code.length);
+    const cleaned = rest.replace(/^0+/, "");
+    return rest.startsWith("0") && cleaned.length >= 7 ? `${code}${cleaned}` : num;
+  };
+
+  if (hasPlus) {
+    return stripTrunkAfterCc(digits, cc);
+  }
+  // Prefijo internacional 00 (ej. 0054 9 11... o 0034 612...)
+  if (digits.startsWith("00") && digits.length >= 10) {
+    return stripTrunkAfterCc(digits.slice(2), cc);
+  }
   if (!cc) return digits;
-  if (digits.startsWith(cc) && digits.length >= cc.length + 7) {
-    return digits;
+  if (digits.startsWith(cc)) {
+    const rest = digits.slice(cc.length);
+    const cleaned = rest.replace(/^0+/, "");
+    if (cleaned.length >= 7) {
+      return `${cc}${cleaned}`;
+    }
   }
   digits = digits.replace(/^0+/, "");
   return `${cc}${digits}`;

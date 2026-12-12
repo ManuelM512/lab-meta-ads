@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
 """
-Suite automatizada del Build 07 v2 — Operator Command Center (12 checks):
+Suite automatizada del Build 07 v2 — Operator Command Center (14 checks):
   1-10: runtime CLI, seeding/dashboard, UI, Quiz ingest con fbc/fbp/phone,
         Offline CAPI Purchase al pasar a GANADO, Judge ingest, Graveyard, Offers, Experiments
   11: Idempotencia real: dos POST /api/ingest/quiz-event idénticos -> 1 solo deal (deduped=True)
   12: Validación margin_pct (75 en vez de 0.75 -> HTTP 422)
+  13: Cliente recurrente post-GANADO con mismo email y nueva session_id -> crea nueva oportunidad
+  14: Concurrencia multi-hilo (6 POST simultáneos misma session_id) -> 0 errores 500, exactamente 1 deal
   Nota: usa directorio temporal local `.tmp_test_cc` para evitar errores ACL de Windows DSH.
 """
 
 from __future__ import annotations
 
+import concurrent.futures
 import os
 import shutil
 from pathlib import Path
@@ -96,6 +99,37 @@ def main() -> int:
         d2 = client.get("/api/dashboard").json()
         assert round(d2["kpis"]["cash_revenue"] - initial_cash, 2) == 2000.0
 
+        # 13. Returning customer after GANADO with new session_id -> MUST create a new opportunity (not merge into GANADO)
+        renewal_payload = {**quiz_payload, "session_id": "sess_test_999_renewal", "score": 95}
+        r_ren = client.post("/api/ingest/quiz-event", json=renewal_payload)
+        assert r_ren.status_code == 200
+        assert r_ren.json()["deduped"] is False
+        assert r_ren.json()["deal_id"] != deal_id
+
+        # 14. Concurrent multi-threaded POST with identical session_id -> 0 HTTP 500s, strictly 1 deal created
+        before_conc = len(client.get("/api/dashboard").json()["deals"])
+        conc_payload = {
+            **quiz_payload,
+            "session_id": "sess_concurrent_race_01",
+            "lead_email": "concurrencia@flota.example",
+            "company": "Flota Concurrencia",
+        }
+
+        def _fire(_idx: int) -> tuple[int, dict]:
+            resp = client.post("/api/ingest/quiz-event", json=conc_payload)
+            return resp.status_code, resp.json()
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
+            results = list(pool.map(_fire, range(6)))
+
+        assert all(code == 200 for code, _ in results), f"Error en concurrencia: {results}"
+        deal_ids = {body["deal_id"] for _, body in results}
+        assert len(deal_ids) == 1, f"Se crearon múltiples deals en concurrencia: {deal_ids}"
+        created_flags = [body["deduped"] for _, body in results]
+        assert created_flags.count(False) == 1 and created_flags.count(True) == 5, f"Flags inesperados: {created_flags}"
+        after_conc = len(client.get("/api/dashboard").json()["deals"])
+        assert after_conc == before_conc + 1
+
         # 6. Ingest Judge metrics
         r = client.post(
             "/api/ingest/judge-metrics",
@@ -157,7 +191,7 @@ def main() -> int:
         exp_id = r.json()["id"]
         assert client.patch(f"/api/experiments/{exp_id}", json={"status": "GANADOR", "result_summary": "+28% demos"}).status_code == 200
 
-        print(f"[PASS] All 12 Operator Command Center v2 checks passed (including idempotent deals & margin_pct validation)! (AI runtime: {rt['preferred']})")
+        print(f"[PASS] All 14 Operator Command Center v2 checks passed (including post-GANADO renewal, multi-thread concurrency & margin_pct validation)! (AI runtime: {rt['preferred']})")
         return 0
     finally:
         shutil.rmtree(LOCAL_TMP, ignore_errors=True)

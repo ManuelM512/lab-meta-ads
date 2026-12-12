@@ -14,7 +14,7 @@ import argparse
 import json
 from pathlib import Path
 
-from judge import evaluate_ad, render_html_report
+from judge import _extract_meta_creative_copy, evaluate_ad, render_html_report
 
 HERE = Path(__file__).resolve().parent
 
@@ -116,19 +116,84 @@ def main() -> int:
         claims_rules=claims_rules,
     )
     assert bad_claim["verdict"] == "CLAIM_BLOQUEADO"
+    assert bad_claim["claims_audit_status"] == "blocked"
     assert len(bad_claim["compliance_violations"]) >= 1
 
-    # 5. HTML report explicitly displays IC90 and Expected Loss
+    # 5. Extracción de copy en Graph API (object_story_spec + asset_feed_spec) + warning no_copy
+    oss_copy = _extract_meta_creative_copy(
+        {
+            "object_story_spec": {
+                "link_data": {"message": "Ahorra sin esfuerzo con 100% garantizado hoy", "name": "Titulo Link"},
+                "video_data": {"message": "Demo en 7 segundos", "title": "Video Title"},
+            },
+            "asset_feed_spec": {
+                "bodies": [{"text": "Body dinamico"}],
+                "titles": [{"text": "Headline dinamico"}],
+            },
+        }
+    )
+    assert "100% garantizado" in oss_copy["body"]
+    assert "Body dinamico" in oss_copy["body"]
+    assert "Titulo Link" in oss_copy["title"]
+
+    live_blocked = evaluate_ad(
+        {
+            "ad_id": "4b",
+            "ad_name": "AD_LIVE_OSS",
+            "angle": oss_copy["title"],
+            "body": oss_copy["body"],
+            "spend": 100.0,
+            "impressions": 6000,
+            "clicks": 110,
+            "purchases": 2,
+            "revenue": 400.0,
+        },
+        cfg,
+        offers_map=offers_map,
+        claims_rules=claims_rules,
+    )
+    assert live_blocked["verdict"] == "CLAIM_BLOQUEADO"
+
+    # Anuncio sin copy con --claims-file activo -> debe marcar claims_audit_status="no_copy"
+    assert winner["claims_audit_status"] == "no_copy"
+
+    # 6. Overshoot guardrail: 1 compra a CPA $215 (>1.5x tope $120) -> REDUCIR (no MANTENER pasivo)
+    overshoot = evaluate_ad(
+        {
+            "ad_id": "5",
+            "ad_name": "AD_OVERSHOOT_CPA",
+            "body": "Calculá tu ahorro real en planos HVAC.",
+            "spend": 215.0,
+            "impressions": 11200,
+            "clicks": 170,
+            "video_3s_plays": 3100,
+            "thruplays": 620,
+            "purchases": 1,
+            "revenue": 299.0,
+        },
+        cfg,
+        offers_map=offers_map,
+        claims_rules=claims_rules,
+    )
+    assert overshoot["verdict"] == "REDUCIR", f"Esperaba REDUCIR, obtuvo {overshoot['verdict']}"
+    assert overshoot["claims_audit_status"] == "checked"
+
+    # 7. HTML report explicitly displays IC90, Expected Loss, REDUCIR y warning banner de no_copy/live_copy_warning
     html_out = render_html_report(
-        {"account_name": "Test", "date_range": "last_7d"},
-        [winner, small_n, high_ticket, bad_claim],
+        {
+            "account_name": "Test",
+            "date_range": "last_7d",
+            "live_copy_warning": "Timeout simulado consultando /ads",
+        },
+        [winner, small_n, high_ticket, bad_claim, overshoot],
         [],
         cfg,
         "2026-12-12",
     )
     assert "IC90:" in html_out and "Pérd. esp.:" in html_out and "CLAIM_BLOQUEADO" in html_out
+    assert "REDUCIR" in html_out and "SIN COPY CLAIMS" in html_out and "Timeout simulado" in html_out
 
-    print("[PASS] judge.py v2 checks passed (Bayes CI90/loss, n_min lock, offer max_cpa, claims compliance linter)!")
+    print("[PASS] judge.py v2 checks passed (Bayes CI90/loss, n_min lock, offer max_cpa, Graph API object_story_spec claims, no_copy warning & REDUCIR overshoot)!")
     return 0
 
 

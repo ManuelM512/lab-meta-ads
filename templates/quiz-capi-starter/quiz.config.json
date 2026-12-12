@@ -5,6 +5,7 @@
   "subtitle": "Respondé 4 preguntas rápidas para estimar tu costo operativo mensual y ver una demo de 3 minutos adaptada a tu volumen.",
   "hourlyCostUsd": 22,
   "defaultCountryCode": "",
+  "requireCookieConsent": true,
   "minQualificationScore": 60,
   "questions": [
     {

@@ -249,6 +249,7 @@ def fetch_meta_public_comments(
     scrolls: int = 3,
     headless: bool = True,
     exclude_copies: list[str] | None = None,
+    settle_ms: int = 3200,
 ) -> tuple[list[dict[str, str]], list[str]]:
     """
     Playwright extractor over public Meta/Facebook/Instagram permalinks.
@@ -294,7 +295,7 @@ def fetch_meta_public_comments(
             page.on("response", on_response)
             try:
                 page.goto(safe_u, wait_until="domcontentloaded", timeout=35000)
-                page.wait_for_timeout(3200)
+                page.wait_for_timeout(settle_ms)
 
                 # Dismiss standard optional cookie banners
                 for lbl in ("Decline optional cookies", "Rechazar cookies opcionales", "Close", "Cerrar"):
@@ -324,7 +325,7 @@ def fetch_meta_public_comments(
                             except Exception:
                                 pass
                     page.evaluate("window.scrollBy(0, 900)")
-                    page.wait_for_timeout(1400)
+                    page.wait_for_timeout(min(1400, settle_ms))
 
                 dom_hits: list[dict[str, str]] = []
                 if not gql_hits:
@@ -402,6 +403,63 @@ def cluster_heuristic(comments: list[dict[str, str]]) -> list[dict[str, Any]]:
     return out
 
 
+def _validate_clusters_schema(parsed: Any) -> list[dict[str, Any]] | None:
+    """
+    Valida y normaliza el JSON devuelto por un LLM CLI antes de pasarlo a render_html.
+    Evita crashes (AttributeError/ValueError) si el modelo devuelve quotes como strings o tipos inválidos.
+    """
+    if not isinstance(parsed, list) or not parsed:
+        return None
+    normalized: list[dict[str, Any]] = []
+    for item in parsed:
+        if not isinstance(item, dict):
+            return None
+        label = item.get("objection_label")
+        if not isinstance(label, str) or not label.strip():
+            return None
+        category = item.get("category")
+        cat_str = category.strip() if isinstance(category, str) and category.strip() else slugify(label)
+        raw_count = item.get("count", 1)
+        if isinstance(raw_count, bool):
+            return None
+        try:
+            count_int = int(raw_count)
+        except (TypeError, ValueError):
+            return None
+        if count_int < 1:
+            count_int = 1
+        angle = item.get("suggested_ad_angle")
+        if not isinstance(angle, str) or not angle.strip():
+            return None
+        raw_quotes = item.get("quotes")
+        if not isinstance(raw_quotes, list):
+            return None
+        clean_quotes: list[dict[str, str]] = []
+        for q in raw_quotes:
+            if not isinstance(q, dict):
+                return None
+            q_text = q.get("text")
+            if not isinstance(q_text, str) or not q_text.strip():
+                return None
+            clean_quotes.append(
+                {
+                    "text": q_text.strip()[:420],
+                    "url": _safe_http_url(str(q.get("url") or "")),
+                    "author": str(q.get("author") or ""),
+                }
+            )
+        normalized.append(
+            {
+                "category": cat_str,
+                "objection_label": label.strip(),
+                "count": count_int,
+                "quotes": clean_quotes,
+                "suggested_ad_angle": angle.strip(),
+            }
+        )
+    return normalized if normalized else None
+
+
 def cluster_with_cli(comments: list[dict[str, str]], provider: str) -> list[dict[str, Any]] | None:
     binary = "claude" if provider == "claude-cli" else "agy"
     exe = shutil.which(binary)
@@ -426,7 +484,7 @@ def cluster_with_cli(comments: list[dict[str, str]], provider: str) -> list[dict
         return None
     try:
         parsed = json.loads(m.group(0))
-        return parsed if isinstance(parsed, list) else None
+        return _validate_clusters_schema(parsed)
     except Exception:
         return None
 
@@ -537,6 +595,12 @@ def main() -> int:
                     exclude_copies.append(str(ad["body"]))
             slug = args.slug or slugify(args.ads_json.parent.name + "-meta-comments")
             source_desc = f"Meta permalinks desde {args.ads_json}"
+            if any("facebook.com/ads/library" in u for u in target_urls):
+                print(
+                    "[INFO] Los permalinks de Meta Ad Library no suelen mostrar comentarios sociales; "
+                    "para resultados óptimos pasá el permalink público del post de FB/IG con --ad-url o usá --input-txt.",
+                    file=sys.stderr,
+                )
         else:
             slug = args.slug or slugify("meta-ad-comments")
             source_desc = f"Meta permalinks ({len(target_urls)} URLs)"

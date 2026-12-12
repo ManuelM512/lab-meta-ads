@@ -140,10 +140,11 @@ def utc_now() -> str:
     return dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
 
 
-def connect(db_path: Path) -> sqlite3.Connection:
+def connect(db_path: Path, isolation_level: str | None = "") -> sqlite3.Connection:
     db_path.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(str(db_path))
+    conn = sqlite3.connect(str(db_path), timeout=15.0, isolation_level=isolation_level)
     conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA busy_timeout = 15000")
     return conn
 
 
@@ -155,6 +156,7 @@ def _ensure_column(conn: sqlite3.Connection, table: str, column: str, col_def: s
 
 def init_db(db_path: Path) -> None:
     with connect(db_path) as conn:
+        conn.execute("PRAGMA journal_mode = WAL")
         conn.executescript(SCHEMA_SQL)
         # Safe migrations for pre-existing local DBs
         _ensure_column(conn, "creatives", "offer_id", "TEXT NOT NULL DEFAULT ''")

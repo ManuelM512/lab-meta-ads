@@ -11,7 +11,7 @@ Automatiza la auditoría diaria de anuncios en Meta Ads sin sesgo emocional ni d
 Combina cuatro capas:
 1. **Decisión estadística Bayesiana (Beta-Binomial):** calcula la probabilidad posterior `P(CPA > max_cpa_oferta)`, el **intervalo de credibilidad 90% (`IC90`)** y la **pérdida esperada por conversión** antes de recomendar escalar o apagar. Bloquea veredictos si `clicks < n_min` (`MUESTRA_INSUFICIENTE`).
 2. **Guardrails por oferta (`--offers-json`):** `max_cpa = LTV * margen / 3` por oferta en lugar de un único umbral global.
-3. **Compliance de copy (`--claims-file`):** valida tanto en modo offline como en `--live` (hidratando `creative{body,title}` desde Graph API) que ningún anuncio viole reglas prohibidas (`CLAIM_BLOQUEADO`).
+3. **Compliance de copy (`--claims-file`):** valida tanto en modo offline como en `--live` (hidratando `creative{body,title,object_story_spec,asset_feed_spec}` desde Graph API) que ningún anuncio viole reglas prohibidas (`CLAIM_BLOQUEADO`). Si el fetch falla o un anuncio llega sin copy, emite advertencia explícita (`claims_audit_status="no_copy"`) en consola y HTML en vez de silenciar el error.
 4. **Matriz 2×2 Hook Rate vs. Hold Rate + Memoria + Integración Command Center:** separa fallos de `0–3s` (`ITERAR_HOOK`), desarrollo (`ITERAR_CUERPO`) o embudo (`REVISAR_LANDING`), escribe en `memory/judge-learnings.jsonl`, sincroniza a Build 07 (`--push-command-center`) y redacta brief diario vía `claude` / `agy` CLI (`--ai-brief`).
 
 ---
@@ -24,6 +24,7 @@ Combina cuatro capas:
 | `spend < min_spend_eval` o (`clicks < n_min` y `spend < max_spend_no_sale`) | `ESPERAR_DATOS` / `MUESTRA_INSUFICIENTE` | No tocar hasta alcanzar muestra mínima estadística. |
 | (`purchases == 0` y `spend >= max_spend_no_sale`) o `P(CPA > tope_oferta) >= 80%` | `APAGAR` | Pausar anuncio hoy y registrar fallo en memoria. |
 | `purchases >= scale_min_purchases`, `cpa <= 0.75 * tope_oferta` y `P(escalable) >= 65%` | `ESCALAR` | Subir presupuesto +20% y producir 3 variaciones del gancho. |
+| `purchases > 0` y `cpa > 1.5 * tope_oferta` (aún sin llegar a `P>tope >= 80%`) | `REDUCIR` | Recortar presupuesto 50% mientras se junta muestra y auditar ángulo/landing. |
 | 0 compras en zona intermedia + `Hook < 25%` y `Hold >= 15%` | `ITERAR_HOOK` | Mantener cuerpo y regrabar solo los primeros 3 segundos. |
 | 0 compras en zona intermedia + `Hook >= 25%` y `Hold < 15%` | `ITERAR_CUERPO` | Recortar desarrollo y mostrar demo/prueba antes del segundo 8. |
 | 0 compras en zona intermedia + `Hook >= 25%` y `Hold >= 15%` | `REVISAR_LANDING` | El video retiene; auditar Quiz, fricción del email y oferta. |

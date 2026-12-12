@@ -1,16 +1,21 @@
 #!/usr/bin/env python3
 """
-Tests unitarios para objection_miner.py (incluye extractor de comentarios públicos de Meta):
+Tests unitarios + E2E Playwright para objection_miner.py:
   1. Parsing recursivo de GraphQL de Meta (`preferred_body` / `Comment` / `comment_rendering_instance`)
   2. Filtrado de ruido de UI, timestamps, copy propio del anuncio y deduplicación
   3. Detección limpia de login wall / CAPTCHA (`_detect_access_gate`) sin evasión
   4. Sanitización XSS de esquemas href (`javascript:` bloqueado, `https://` permitido)
-  5. Carga desde `--input-txt` (plan B manual) + clustering heurístico + render HTML
+  5. Validación de schema LLM (`_validate_clusters_schema`) para rechazar salidas malformadas antes de render_html
+  6. Carga desde `--input-txt` (plan B manual) + clustering heurístico + render HTML
+  7. E2E real con Playwright contra servidor local fixture (DOM comments + GraphQL intercept + login wall)
 """
 
 from __future__ import annotations
 
+import http.server
 import shutil
+import socketserver
+import threading
 from pathlib import Path
 
 from objection_miner import (
@@ -18,10 +23,103 @@ from objection_miner import (
     _detect_access_gate,
     _parse_meta_graphql_text,
     _safe_http_url,
+    _validate_clusters_schema,
     cluster_heuristic,
+    fetch_meta_public_comments,
     load_plain_text_comments,
     render_html,
 )
+
+
+def _run_playwright_e2e_fixture() -> None:
+    ad_copy = "Organizá tu taller mecánico desde un solo lugar con nuestro sistema."
+    dom_html = f"""<!DOCTYPE html><html lang="es"><body>
+      <div role="article">
+        <div dir="auto">{ad_copy}</div>
+        <div aria-label="Comment by Juan">
+          <div dir="auto">Con las manos engrasadas mis mecánicos no van a tipear en la tablet.</div>
+          <div dir="auto">Responder</div>
+          <div dir="auto">2h</div>
+        </div>
+        <div aria-label="Comment by Lucia">
+          <div dir="auto">¿Cuánto cuesta por mes? Ya pagamos un ERP y no queremos cobros ocultos.</div>
+        </div>
+      </div>
+    </body></html>"""
+
+    gql_html = """<!DOCTYPE html><html lang="es"><body>
+      <div id="app">Cargando comentarios públicos...</div>
+      <script>
+        fetch('/api/graphql').then(r => r.text()).then(() => {
+          document.getElementById('app').innerText = 'Comentarios cargados';
+        });
+      </script>
+    </body></html>"""
+
+    gql_body = (
+        'for (;;);{"data":{"node":{"comment_rendering_instance":{"comment":{'
+        '"__typename":"Comment",'
+        '"author":{"name":"Martín P."},'
+        '"preferred_body":{"text":"Migrar 5 años de historial desde Excel nos da pánico por falta de tiempo."},'
+        '"url":"https://www.facebook.com/post/456?comment_id=9"}}}}}'
+    )
+
+    login_html = """<!DOCTYPE html><html lang="es"><body>
+      <h1>Inicia sesión para continuar en Facebook</h1>
+    </body></html>"""
+
+    class FixtureHandler(http.server.BaseHTTPRequestHandler):
+        def log_message(self, format: str, *args: object) -> None:
+            return
+
+        def do_GET(self) -> None:
+            if self.path == "/post-dom":
+                data = dom_html.encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+            elif self.path == "/post-gql":
+                data = gql_html.encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+            elif self.path == "/api/graphql":
+                data = gql_body.encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+            elif self.path == "/login-wall":
+                data = login_html.encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+            else:
+                self.send_response(404)
+                self.end_headers()
+                return
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+    server = socketserver.TCPServer(("127.0.0.1", 0), FixtureHandler)
+    port = server.server_address[1]
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        base = f"http://127.0.0.1:{port}"
+        comments, warnings = fetch_meta_public_comments(
+            [f"{base}/post-dom", f"{base}/post-gql", f"{base}/login-wall"],
+            max_comments_per_url=20,
+            scrolls=1,
+            headless=True,
+            exclude_copies=[ad_copy],
+            settle_ms=350,
+        )
+        texts = [c["text"] for c in comments]
+        assert any("manos engrasadas" in t for t in texts), f"Faltó comentario DOM: {texts}"
+        assert any("cobros ocultos" in t for t in texts), f"Faltó segundo comentario DOM: {texts}"
+        assert any("Migrar 5 años" in t for t in texts), f"Faltó comentario GraphQL interceptado: {texts}"
+        assert not any(ad_copy in t for t in texts), "No se excluyó el copy propio del anuncio"
+        assert any("Bloqueo detectado" in w for w in warnings), f"Faltó detección limpia de login wall: {warnings}"
+    finally:
+        server.shutdown()
+        server.server_close()
 
 
 def main() -> int:
@@ -62,7 +160,25 @@ def main() -> int:
     assert _safe_http_url("data:text/html,<script>alert(1)</script>") == ""
     assert _safe_http_url("https://www.facebook.com/post/123") == "https://www.facebook.com/post/123"
 
-    # 5. Plain-text fallback + clustering + Monograph HTML render
+    # 5. LLM CLI JSON schema validation (rechaza outputs malformados para fallback seguro)
+    assert _validate_clusters_schema([{"objection_label": "Precio", "quotes": ["string no dict"], "suggested_ad_angle": "X"}]) is None
+    assert _validate_clusters_schema([{"objection_label": "Precio", "count": "muchos", "quotes": [], "suggested_ad_angle": "X"}]) is None
+    assert _validate_clusters_schema("not a list") is None
+    valid_llm = _validate_clusters_schema(
+        [
+            {
+                "category": "precio_roi",
+                "objection_label": "Precio alto frente a Excel",
+                "count": 3,
+                "quotes": [{"text": "Carísimo frente a Excel", "url": "javascript:alert(1)"}],
+                "suggested_ad_angle": "Mostrar ROI en 7 segundos",
+            }
+        ]
+    )
+    assert valid_llm is not None and len(valid_llm) == 1
+    assert valid_llm[0]["quotes"][0]["url"] == ""  # javascript: neutralizado
+
+    # 6. Plain-text fallback + clustering + Monograph HTML render
     local_tmp = Path(__file__).resolve().parent / ".tmp_test_obj"
     shutil.rmtree(local_tmp, ignore_errors=True)
     local_tmp.mkdir(parents=True, exist_ok=True)
@@ -83,7 +199,10 @@ def main() -> int:
     finally:
         shutil.rmtree(local_tmp, ignore_errors=True)
 
-    print("[PASS] objection_miner.py checks passed (Meta GraphQL parser, UI/copy cleaner, gate detector, XSS guard, TXT loader, clustering)!")
+    # 7. Real Playwright E2E test over local HTTP fixture (DOM + GraphQL intercept + login wall)
+    _run_playwright_e2e_fixture()
+
+    print("[PASS] objection_miner.py checks passed (GraphQL, DOM/Playwright E2E, gate detector, XSS guard, LLM schema validator, TXT loader, clustering)!")
     return 0
 
 

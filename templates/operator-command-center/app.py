@@ -12,9 +12,11 @@ Upgrades P0.4 & P2.8:
 
 from __future__ import annotations
 
+import datetime as dt
 import hashlib
 import json
 import os
+import sqlite3
 import time
 import urllib.error
 import urllib.parse
@@ -407,19 +409,48 @@ def api_update_deal(deal_id: int, payload: DealPatch) -> dict[str, Any]:
     return {"ok": True, "deal_id": deal_id, "updated": updates, "capi_purchase": capi_purchase}
 
 
+def _update_existing_deal(conn: sqlite3.Connection, deal_id: int, payload: QuizEventIngest, now: str) -> None:
+    conn.execute(
+        """
+        UPDATE deals SET
+            session_id = CASE WHEN session_id = '' THEN ? ELSE session_id END,
+            lead_name = CASE WHEN ? != '' THEN ? ELSE lead_name END,
+            lead_phone = CASE WHEN ? != '' THEN ? ELSE lead_phone END,
+            fbc = CASE WHEN ? != '' THEN ? ELSE fbc END,
+            fbp = CASE WHEN ? != '' THEN ? ELSE fbp END,
+            quiz_score = MAX(quiz_score, ?),
+            estimated_roi_usd = MAX(estimated_roi_usd, ?),
+            updated_at = ?
+        WHERE id = ?
+        """,
+        (
+            payload.session_id,
+            payload.lead_name, payload.lead_name,
+            payload.lead_phone, payload.lead_phone,
+            payload.fbc, payload.fbc,
+            payload.fbp, payload.fbp,
+            payload.score,
+            payload.roi_usd_month,
+            now,
+            deal_id,
+        ),
+    )
+
+
 @app.post("/api/ingest/quiz-event")
 def api_ingest_quiz(payload: QuizEventIngest) -> dict[str, Any]:
     now = utc_now()
-    with connect(DB_PATH) as conn:
-        exists = conn.execute("SELECT 1 FROM creatives WHERE ad_id = ?", (payload.ad_id,)).fetchone()
-        if not exists:
-            conn.execute(
-                """
-                INSERT INTO creatives (ad_id, name, campaign_name, campaign_type, format, angle, hypothesis_why, status, created_at, updated_at)
-                VALUES (?, ?, 'Auto-Ingest Quiz', 'lab', 'unknown', 'Sin clasificar', 'Ingresado automáticamente desde Quiz utm_content', 'ACTIVO', ?, ?)
-                """,
-                (payload.ad_id, payload.ad_id, now, now),
-            )
+    cutoff_48h = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=48)).strftime("%Y-%m-%d %H:%M:%S")
+    conn = connect(DB_PATH, isolation_level=None)
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+        conn.execute(
+            """
+            INSERT OR IGNORE INTO creatives (ad_id, name, campaign_name, campaign_type, format, angle, hypothesis_why, status, created_at, updated_at)
+            VALUES (?, ?, 'Auto-Ingest Quiz', 'lab', 'unknown', 'Sin clasificar', 'Ingresado automáticamente desde Quiz utm_content', 'ACTIVO', ?, ?)
+            """,
+            (payload.ad_id, payload.ad_id, now, now),
+        )
 
         conn.execute(
             """
@@ -439,67 +470,69 @@ def api_ingest_quiz(payload: QuizEventIngest) -> dict[str, Any]:
                     (payload.session_id,),
                 ).fetchone()
             if not existing_deal:
+                # Fallback email+ad_id solo para deals abiertos (excluye GANADO y PERDIDO) dentro de las últimas 48h
                 existing_deal = conn.execute(
-                    "SELECT id FROM deals WHERE LOWER(lead_email) = LOWER(?) AND ad_id = ? AND stage != 'PERDIDO' ORDER BY id DESC LIMIT 1",
-                    (payload.lead_email, payload.ad_id),
+                    """
+                    SELECT id FROM deals
+                    WHERE LOWER(lead_email) = LOWER(?)
+                      AND ad_id = ?
+                      AND stage NOT IN ('GANADO', 'PERDIDO')
+                      AND updated_at >= ?
+                    ORDER BY id DESC LIMIT 1
+                    """,
+                    (payload.lead_email, payload.ad_id, cutoff_48h),
                 ).fetchone()
 
             if existing_deal:
                 deal_id = int(existing_deal["id"])
                 deduped = True
-                conn.execute(
-                    """
-                    UPDATE deals SET
-                        session_id = CASE WHEN session_id = '' THEN ? ELSE session_id END,
-                        lead_name = CASE WHEN ? != '' THEN ? ELSE lead_name END,
-                        lead_phone = CASE WHEN ? != '' THEN ? ELSE lead_phone END,
-                        fbc = CASE WHEN ? != '' THEN ? ELSE fbc END,
-                        fbp = CASE WHEN ? != '' THEN ? ELSE fbp END,
-                        quiz_score = MAX(quiz_score, ?),
-                        estimated_roi_usd = MAX(estimated_roi_usd, ?),
-                        updated_at = ?
-                    WHERE id = ?
-                    """,
-                    (
-                        payload.session_id,
-                        payload.lead_name, payload.lead_name,
-                        payload.lead_phone, payload.lead_phone,
-                        payload.fbc, payload.fbc,
-                        payload.fbp, payload.fbp,
-                        payload.score,
-                        payload.roi_usd_month,
-                        now,
-                        deal_id,
-                    ),
-                )
+                _update_existing_deal(conn, deal_id, payload, now)
             else:
-                cur = conn.execute(
-                    """
-                    INSERT INTO deals (
-                        session_id, lead_name, lead_email, lead_phone, company, ad_id, fbclid, fbc, fbp, quiz_score,
-                        estimated_roi_usd, stage, deal_value_usd, notes, created_at, updated_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'NUEVO', 0, ?, ?, ?)
-                    """,
-                    (
-                        payload.session_id,
-                        payload.lead_name,
-                        payload.lead_email,
-                        payload.lead_phone,
-                        payload.company or payload.lead_email.split("@")[-1],
-                        payload.ad_id,
-                        payload.fbclid,
-                        payload.fbc,
-                        payload.fbp,
-                        payload.score,
-                        payload.roi_usd_month,
-                        f"Ingresado desde Build 05 Quiz (score={payload.score}, qualified={payload.is_qualified})",
-                        now,
-                        now,
-                    ),
-                )
-                deal_id = cur.lastrowid
-                log_action(conn, "quiz-capi", "deal", str(deal_id), "NUEVO_LEAD", f"{payload.lead_email} vía {payload.ad_id} (score {payload.score})")
-        conn.commit()
+                try:
+                    cur = conn.execute(
+                        """
+                        INSERT INTO deals (
+                            session_id, lead_name, lead_email, lead_phone, company, ad_id, fbclid, fbc, fbp, quiz_score,
+                            estimated_roi_usd, stage, deal_value_usd, notes, created_at, updated_at
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'NUEVO', 0, ?, ?, ?)
+                        """,
+                        (
+                            payload.session_id,
+                            payload.lead_name,
+                            payload.lead_email,
+                            payload.lead_phone,
+                            payload.company or payload.lead_email.split("@")[-1],
+                            payload.ad_id,
+                            payload.fbclid,
+                            payload.fbc,
+                            payload.fbp,
+                            payload.score,
+                            payload.roi_usd_month,
+                            f"Ingresado desde Build 05 Quiz (score={payload.score}, qualified={payload.is_qualified})",
+                            now,
+                            now,
+                        ),
+                    )
+                    deal_id = cur.lastrowid
+                    log_action(conn, "quiz-capi", "deal", str(deal_id), "NUEVO_LEAD", f"{payload.lead_email} vía {payload.ad_id} (score {payload.score})")
+                except sqlite3.IntegrityError:
+                    # Defensa en profundidad ante carrera simultánea por idx_deals_session_id
+                    raced = conn.execute(
+                        "SELECT id FROM deals WHERE session_id = ?",
+                        (payload.session_id,),
+                    ).fetchone()
+                    if not raced:
+                        raise
+                    deal_id = int(raced["id"])
+                    deduped = True
+                    _update_existing_deal(conn, deal_id, payload, now)
+        conn.execute("COMMIT")
+    except Exception:
+        if conn.in_transaction:
+            conn.execute("ROLLBACK")
+        raise
+    finally:
+        conn.close()
     return {"ok": True, "deal_id": deal_id, "deduped": deduped}
 
 

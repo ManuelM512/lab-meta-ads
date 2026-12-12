@@ -56,6 +56,62 @@ def extract_action_value(actions: list[dict[str, Any]] | None, action_types: set
     return 0.0
 
 
+def _extract_meta_creative_copy(creative: dict[str, Any] | None) -> dict[str, str]:
+    """
+    Extrae textos de anuncio desde todos los nodos donde Meta Graph API los ubica:
+    creative.body/title, object_story_spec (link_data/video_data/photo_data/child_attachments)
+    y asset_feed_spec (bodies/titles/descriptions de Dynamic Creative).
+    """
+    if not isinstance(creative, dict):
+        return {"title": "", "body": ""}
+
+    titles: list[str] = []
+    bodies: list[str] = []
+
+    def _add(bucket: list[str], value: Any) -> None:
+        txt = str(value or "").strip()
+        if txt and txt not in bucket:
+            bucket.append(txt)
+
+    _add(titles, creative.get("title"))
+    _add(bodies, creative.get("body"))
+
+    oss = creative.get("object_story_spec")
+    if isinstance(oss, dict):
+        link_data = oss.get("link_data")
+        if isinstance(link_data, dict):
+            _add(bodies, link_data.get("message"))
+            _add(titles, link_data.get("name"))
+            _add(bodies, link_data.get("description"))
+            for child in link_data.get("child_attachments") or []:
+                if isinstance(child, dict):
+                    _add(titles, child.get("name"))
+                    _add(bodies, child.get("description"))
+        video_data = oss.get("video_data")
+        if isinstance(video_data, dict):
+            _add(bodies, video_data.get("message"))
+            _add(titles, video_data.get("title"))
+            _add(bodies, video_data.get("link_description"))
+        photo_data = oss.get("photo_data")
+        if isinstance(photo_data, dict):
+            _add(bodies, photo_data.get("caption"))
+
+    afs = creative.get("asset_feed_spec")
+    if isinstance(afs, dict):
+        for item in afs.get("titles") or []:
+            if isinstance(item, dict):
+                _add(titles, item.get("text"))
+        for key in ("bodies", "descriptions"):
+            for item in afs.get(key) or []:
+                if isinstance(item, dict):
+                    _add(bodies, item.get("text"))
+
+    return {
+        "title": " | ".join(titles),
+        "body": "\n".join(bodies),
+    }
+
+
 def fetch_meta_insights(account_id: str, access_token: str, date_preset: str) -> dict[str, Any]:
     normalized_id = account_id if account_id.startswith("act_") else f"act_{account_id}"
     fields = ",".join(
@@ -91,11 +147,16 @@ def fetch_meta_insights(account_id: str, access_token: str, date_preset: str) ->
     except urllib.error.URLError as exc:
         raise RuntimeError(f"Error de red consultando Meta Graph API: {exc}") from exc
 
-    # Hydrate real ad creative copy (body/title) so --claims-file runs in production (--live)
+    # Hydrate real ad creative copy (body/title/object_story_spec/asset_feed_spec) so --claims-file runs in production
     creative_copy_map: dict[str, dict[str, str]] = {}
+    live_copy_warning = ""
     try:
         copy_params = urllib.parse.urlencode(
-            {"fields": "id,creative{body,title}", "limit": "200", "access_token": access_token}
+            {
+                "fields": "id,creative{body,title,object_story_spec,asset_feed_spec}",
+                "limit": "200",
+                "access_token": access_token,
+            }
         )
         copy_url = f"https://graph.facebook.com/v21.0/{normalized_id}/ads?{copy_params}"
         copy_req = urllib.request.Request(copy_url, headers={"User-Agent": "lab-meta-ads-judge/2.0"})
@@ -103,14 +164,11 @@ def fetch_meta_insights(account_id: str, access_token: str, date_preset: str) ->
             cdata = json.loads(cresp.read().decode("utf-8"))
             for item in cdata.get("data", []):
                 cid = str(item.get("id", ""))
-                cr = item.get("creative") or {}
                 if cid:
-                    creative_copy_map[cid] = {
-                        "body": str(cr.get("body") or ""),
-                        "title": str(cr.get("title") or ""),
-                    }
-    except Exception:
-        pass
+                    creative_copy_map[cid] = _extract_meta_creative_copy(item.get("creative"))
+    except Exception as exc:
+        live_copy_warning = f"No se pudo hidratar el copy de creativos desde Meta Graph API ({exc}). El linter --claims-file podría estar incompleto."
+        print(f"[WARN] {live_copy_warning}", file=sys.stderr)
 
     purchase_types = {"purchase", "omni_purchase", "offsite_conversion.fb_pixel_purchase"}
     video_3s_types = {"video_view"}
@@ -145,6 +203,7 @@ def fetch_meta_insights(account_id: str, access_token: str, date_preset: str) ->
         "account_name": f"Meta Ads Account {normalized_id}",
         "currency": "USD",
         "date_range": date_preset,
+        "live_copy_warning": live_copy_warning,
         "ads": ads,
     }
 
@@ -302,6 +361,18 @@ def evaluate_ad(
     scale_max_cpa = cfg.scale_max_cpa if cfg.scale_max_cpa is not None else eff_max_cpa * 0.75
     bayes = bayesian_cpa_analysis(spend, clicks, purchases, eff_max_cpa, scale_max_cpa)
     violations = check_claims_compliance(ad, claims_rules or [])
+    has_copy_text = any(
+        str(ad.get(k, "") or "").strip() for k in ("angle", "hook_0_3s", "copy", "body")
+    )
+    if not (claims_rules or []):
+        claims_audit_status = "disabled"
+    elif violations:
+        claims_audit_status = "blocked"
+    elif not has_copy_text:
+        claims_audit_status = "no_copy"
+    else:
+        claims_audit_status = "checked"
+
     p_bad = bayes["prob_exceeds_max_cpa"]
     p_scale = bayes["prob_scalable_cpa"]
     exp_loss = bayes["expected_loss_usd"]
@@ -327,6 +398,11 @@ def evaluate_ad(
         priority = "ALTA"
         reason = f"{purchases} compras a CPA ${cpa:.2f} (tope oferta ${eff_max_cpa:.0f}), P(escalable)={fmt_pct(p_scale)}, ROAS {roas:.2f}x."
         action = "Subir presupuesto +20% y producir 3 variaciones del gancho."
+    elif purchases > 0 and cpa is not None and cpa > eff_max_cpa * 1.5:
+        verdict = "REDUCIR"
+        priority = "MEDIA"
+        reason = f"CPA observado (${cpa:.2f}) excede >1.5x el tope de oferta (${eff_max_cpa:.0f}) con {purchases} compra(s); P(CPA>tope)={fmt_pct(p_bad)}."
+        action = "Recortar presupuesto 50% mientras se junta muestra y auditar landing/ángulo."
     elif purchases == 0 and cfg.min_spend_eval <= spend < cfg.max_spend_no_sale:
         if quadrant == "BAJO_HOOK_ALTO_HOLD":
             verdict = "ITERAR_HOOK"
@@ -381,6 +457,7 @@ def evaluate_ad(
         "cpa_ci_low": bayes["cpa_ci_low"],
         "cpa_ci_high": bayes["cpa_ci_high"],
         "compliance_violations": violations,
+        "claims_audit_status": claims_audit_status,
         "quadrant": quadrant,
         "verdict": verdict,
         "priority": priority,
@@ -408,7 +485,7 @@ def load_memory(memory_path: Path, limit: int = 12) -> list[dict[str, Any]]:
 def append_memory(memory_path: Path, run_date: str, evaluated: list[dict[str, Any]]) -> int:
     memory_path.parent.mkdir(parents=True, exist_ok=True)
     written = 0
-    decisive = {"APAGAR", "ESCALAR", "ITERAR_HOOK", "ITERAR_CUERPO", "REVISAR_LANDING"}
+    decisive = {"APAGAR", "ESCALAR", "REDUCIR", "ITERAR_HOOK", "ITERAR_CUERPO", "REVISAR_LANDING"}
     with memory_path.open("a", encoding="utf-8") as fh:
         for row in evaluated:
             if row["verdict"] not in decisive:
@@ -438,7 +515,7 @@ def verdict_badge_class(verdict: str) -> str:
         return "tag-ok"
     if verdict in {"APAGAR", "CLAIM_BLOQUEADO"}:
         return "tag-danger"
-    if verdict in {"ITERAR_HOOK", "ITERAR_CUERPO", "REVISAR_LANDING"}:
+    if verdict in {"REDUCIR", "ITERAR_HOOK", "ITERAR_CUERPO", "REVISAR_LANDING"}:
         return "tag-warn"
     return "tag-neutral"
 
@@ -466,14 +543,31 @@ def render_html_report(
 
     counts = {
         "ESCALAR": sum(1 for r in evaluated if r["verdict"] == "ESCALAR"),
-        "APAGAR": sum(1 for r in evaluated if r["verdict"] == "APAGAR"),
+        "APAGAR": sum(1 for r in evaluated if r["verdict"] in {"APAGAR", "CLAIM_BLOQUEADO"}),
         "ITERAR": sum(
             1
             for r in evaluated
-            if r["verdict"] in {"ITERAR_HOOK", "ITERAR_CUERPO", "REVISAR_LANDING"}
+            if r["verdict"] in {"REDUCIR", "ITERAR_HOOK", "ITERAR_CUERPO", "REVISAR_LANDING"}
         ),
-        "ESPERAR": sum(1 for r in evaluated if r["verdict"] in {"ESPERAR_DATOS", "MANTENER"}),
+        "ESPERAR": sum(1 for r in evaluated if r["verdict"] in {"ESPERAR_DATOS", "MUESTRA_INSUFICIENTE", "MANTENER"}),
     }
+    no_copy_count = sum(1 for r in evaluated if r.get("claims_audit_status") == "no_copy")
+    live_copy_warning = str(meta.get("live_copy_warning") or "").strip()
+    audit_warnings: list[str] = []
+    if live_copy_warning:
+        audit_warnings.append(live_copy_warning)
+    if no_copy_count > 0:
+        audit_warnings.append(
+            f"--claims-file activo, pero {no_copy_count}/{len(evaluated)} anuncio(s) llegaron sin copy/body hidratado (claims_audit_status=no_copy). Verificar permisos de creativos antes de asumir compliance OK."
+        )
+    warning_banner_html = (
+        '<div style="border:1px solid #990F3D;border-left:4px solid #990F3D;background:#FBE9EE;color:#5A0B24;padding:12px 16px;margin:16px 0;border-radius:2px;font-size:14px;">'
+        "<strong>Advertencia de auditoría de claims:</strong> "
+        + " ".join(html.escape(w) for w in audit_warnings)
+        + "</div>"
+        if audit_warnings
+        else ""
+    )
 
     rows_html = []
     for r in evaluated:
@@ -484,11 +578,16 @@ def render_html_report(
             else "IC90: —"
         )
         loss_txt = f"Pérd. esp.: {fmt_money(r['expected_loss_usd'])}"
+        no_copy_badge = (
+            ' <span class="tag tag-warn">SIN COPY CLAIMS</span>'
+            if r.get("claims_audit_status") == "no_copy"
+            else ""
+        )
         rows_html.append(
             f"""
             <tr>
               <td>
-                <strong>{html.escape(r['ad_name'])}</strong><br>
+                <strong>{html.escape(r['ad_name'])}</strong>{no_copy_badge}<br>
                 <span class="muted">{html.escape(r['campaign_name'])} · ID {html.escape(r['ad_id'])} · Tope {fmt_money(r['offer_max_cpa'])}</span>
               </td>
               <td class="num">{fmt_money(r['spend'])}</td>
@@ -592,6 +691,7 @@ def render_html_report(
       Reglas activas: Apagar si gasto &ge; {fmt_money(cfg.max_spend_no_sale)} sin ventas o CPA &gt; {fmt_money(cfg.max_cpa)};
       Hook &ge; {cfg.hook_threshold:.0f}% / Hold &ge; {cfg.hold_threshold:.0f}%.
     </p>
+    {warning_banner_html}
 
     <div class="kpi-band">
       <div class="kpi-item">
@@ -860,6 +960,14 @@ def main() -> int:
             f"{r['verdict']:20}"
         )
     print("-" * 116)
+    no_copy_ads = [r["ad_name"] for r in evaluated if r.get("claims_audit_status") == "no_copy"]
+    if data.get("live_copy_warning"):
+        print(f"[WARN] {data['live_copy_warning']}", file=sys.stderr)
+    if no_copy_ads:
+        print(
+            f"[WARN] --claims-file activo pero {len(no_copy_ads)}/{len(evaluated)} anuncio(s) no tienen copy hidratado (claims_audit_status=no_copy): {', '.join(no_copy_ads[:5])}",
+            file=sys.stderr,
+        )
     print(f"[OK] Memoria actualizada: +{written} registros en {cfg.memory_file}")
     print(f"[OK] Reporte HTML generado: {out_path}")
     if cfg.push_command_center:
