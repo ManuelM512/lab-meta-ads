@@ -14,7 +14,9 @@ Este archivo replica las reglas operativas del proyecto para compatibilidad con 
 5. **Usar las skills del repo:** Revisar `skills/` (`youtube-transcribe`, `pain-hunter`, `ad-spy`, `meta-judge`) antes de ejecutar esas tareas. Todos los links a YouTube deben apuntar a videos directos verificados (`watch?v=...`), nunca a páginas de búsqueda.
 
 ## Comandos de verificación (antes de commitear)
+- Build 01 (Ad Spy dedupe/snapshots/EU): `cd skills/ad-spy/scripts; python test_ad_spy.py`
+- Build 02b (Objection Miner): `python skills/ad-spy/scripts/objection_miner.py --input-json skills/ad-spy/scripts/sample_comments.json --provider heuristic`
 - Build 04 (Remote MCP): `cd templates/remote-mcp-starter; python test_server.py`
-- Build 05 (Quiz + CAPI): `cd templates/quiz-capi-starter; node test_quiz.mjs`
-- Build 06 (El Juez v2): `python skills/meta-judge/scripts/judge.py --input skills/meta-judge/scripts/sample_ads.json --dry-run --no-memory-write`
-- Build 07 (Command Center): `cd templates/operator-command-center; python test_command_center.py`
+- Build 05 (Quiz + CAPI v2): `cd templates/quiz-capi-starter; node test_quiz.mjs`
+- Build 06 (El Juez Bayes): `python skills/meta-judge/scripts/judge.py --input skills/meta-judge/scripts/sample_ads.json --claims-file skills/meta-judge/scripts/sample_claims.json --dry-run --no-memory-write`
+- Build 07 (Command Center v2): `cd templates/operator-command-center; python test_command_center.py`

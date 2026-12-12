@@ -1,23 +1,24 @@
 #!/usr/bin/env python3
 """
-Build 07 — Operator Command Center (FastAPI + SQLite + Monograph UI + CLI AI Auto-Detect).
+Build 07 — Operator Command Center v2 (FastAPI + SQLite + Offline Purchase CAPI + Offers/Experiments).
 
-Unifica en una sola pantalla para el responsable comercial / marketing:
-  - Embudo End-to-End (Meta -> Hook 3s -> Quiz Q1..Q5 -> CAPI -> Demo -> Venta Cerrada $)
-  - Creativos activos con ficha del PORQUÉ (hipótesis, tipo, ángulo, competidor ref, fatiga)
-  - Cementerio de descartados (Graveyard) con P&L real y lecciones aprendidas
-  - Rendimiento agregado por Tipo de Anuncio y por Ángulo
-  - Pipeline comercial CRM editable en vivo (actualiza Caja Real y ROAS por anuncio)
-  - Auto-detección de `claude` / `agy` CLI para generar briefs IA usando suscripción local sin API key
-
-Uso:
-  cd templates/operator-command-center
-  uvicorn app:app --reload --port 8070
+Upgrades P0.4 & P2.8:
+  - Al mover un deal a `GANADO` con valor > 0, dispara Meta CAPI `Purchase` offline
+    (`action_source="system_generated"`, `event_id="deal_<id>"`, SHA-256 email/phone, `fbc`/`fbp`, `value=deal_value_usd`)
+    respetando `DRY_RUN=true` por defecto.
+  - Endpoints CRUD para `offers` (precio, garantía, risk reversal, LTV, max_cpa) y `experiments`
+    (hipótesis, variable, control, criterio de muerte, resultado).
 """
 
 from __future__ import annotations
 
+import hashlib
+import json
 import os
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
 from pathlib import Path
 from typing import Any
 
@@ -35,7 +36,7 @@ DB_PATH = Path(os.getenv("COMMAND_CENTER_DB", str(BASE_DIR / "command_center.db"
 PUBLIC_HTML = BASE_DIR / "public" / "index.html"
 THEME_CSS = REPO_ROOT / "reportes" / "theme.css"
 
-app = FastAPI(title="Operator Command Center — Build 07", version="1.0.0")
+app = FastAPI(title="Operator Command Center — Build 07 v2", version="2.0.0")
 
 
 @app.on_event("startup")
@@ -45,8 +46,83 @@ def on_startup() -> None:
         seed_database(DB_PATH, reset=False)
 
 
+def _sha256_norm(val: str) -> str:
+    clean = (val or "").strip().lower()
+    return hashlib.sha256(clean.encode("utf-8")).hexdigest() if clean else ""
+
+
+def build_offline_purchase_payload(deal: dict[str, Any], currency: str = "USD") -> dict[str, Any]:
+    event_id = f"deal_{deal['id']}"
+    user_data: dict[str, Any] = {}
+    if deal.get("lead_email"):
+        user_data["em"] = [_sha256_norm(str(deal["lead_email"]))]
+    phone_digits = "".join(ch for ch in str(deal.get("lead_phone") or "") if ch.isdigit())
+    if phone_digits:
+        user_data["ph"] = [_sha256_norm(phone_digits)]
+    fbc = str(deal.get("fbc") or "").strip()
+    if not fbc and deal.get("fbclid"):
+        clid = str(deal["fbclid"]).strip()
+        fbc = clid if clid.startswith("fb.") else f"fb.1.{int(time.time() * 1000)}.{clid}"
+    if fbc:
+        user_data["fbc"] = fbc
+    if deal.get("fbp"):
+        user_data["fbp"] = str(deal["fbp"]).strip()
+
+    return {
+        "data": [
+            {
+                "event_name": "Purchase",
+                "event_time": int(time.time()),
+                "event_id": event_id,
+                "action_source": "system_generated",
+                "user_data": user_data,
+                "custom_data": {
+                    "currency": currency,
+                    "value": round(float(deal.get("deal_value_usd") or 0.0), 2),
+                    "deal_id": str(deal["id"]),
+                    "ad_id": str(deal.get("ad_id") or ""),
+                },
+            }
+        ]
+    }
+
+
+def dispatch_offline_purchase_capi(deal: dict[str, Any]) -> dict[str, Any]:
+    payload = build_offline_purchase_payload(deal)
+    event_id = payload["data"][0]["event_id"]
+    dry_run = os.getenv("DRY_RUN", "true").lower() != "false"
+    pixel_id = os.getenv("META_PIXEL_ID", "").strip()
+    capi_token = os.getenv("META_CAPI_TOKEN", "").strip()
+
+    if dry_run or not pixel_id or not capi_token:
+        return {
+            "sent": False,
+            "dry_run": True,
+            "event_id": event_id,
+            "reason": "DRY_RUN active or Meta credentials unset",
+            "payload": payload,
+        }
+
+    url = f"https://graph.facebook.com/v21.0/{pixel_id}/events?access_token={urllib.parse.quote(capi_token)}"
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            body = json.loads(resp.read().decode("utf-8"))
+            return {"sent": 200 <= resp.status < 300, "dry_run": False, "event_id": event_id, "status": resp.status, "response": body}
+    except urllib.error.HTTPError as exc:
+        return {"sent": False, "dry_run": False, "event_id": event_id, "status": exc.code, "error": exc.read().decode("utf-8", errors="replace")[:400]}
+    except Exception as exc:
+        return {"sent": False, "dry_run": False, "event_id": event_id, "error": str(exc)}
+
+
 class CreativePatch(BaseModel):
     status: str | None = None
+    offer_id: str | None = None
     hypothesis_why: str | None = None
     discard_reason: str | None = None
     lesson_learned: str | None = None
@@ -61,15 +137,52 @@ class DealPatch(BaseModel):
     actor: str = "comercial"
 
 
+class OfferCreate(BaseModel):
+    id: str
+    name: str
+    price_usd: float
+    billing: str = "monthly"
+    guarantee_type: str = "conditional"
+    guarantee_days: int = 30
+    bonus_stack: str = ""
+    urgency_type: str = "none"
+    risk_reversal: str = ""
+    proof_type: str = ""
+    ltv_usd: float
+    margin_pct: float = 0.75
+    max_cpa_usd: float | None = None
+
+
+class ExperimentCreate(BaseModel):
+    name: str
+    hypothesis: str
+    variable_tested: str
+    control_ad_id: str = ""
+    variant_ad_id: str = ""
+    offer_id: str = ""
+    min_sample_n: int = 100
+    kill_criterion: str = ""
+
+
+class ExperimentPatch(BaseModel):
+    status: str | None = None
+    result_summary: str | None = None
+    learning: str | None = None
+    actor: str = "operador"
+
+
 class QuizEventIngest(BaseModel):
     session_id: str
     ad_id: str = "ORGANIC_DIRECT"
     fbclid: str = ""
+    fbc: str = ""
+    fbp: str = ""
     step: str = "qualified_capi"
     score: int = 0
     roi_usd_month: float = 0.0
     lead_name: str = ""
     lead_email: str = ""
+    lead_phone: str = ""
     company: str = ""
     is_qualified: bool = False
 
@@ -82,6 +195,7 @@ class JudgeMetricsIngest(BaseModel):
     campaign_type: str = "lab"
     format: str = "video_7s"
     angle: str = ""
+    offer_id: str = ""
     hypothesis_why: str = ""
     spend: float = 0.0
     impressions: int = 0
@@ -121,6 +235,94 @@ def api_dashboard(ad_id: str | None = None, campaign_type: str | None = None) ->
     return data
 
 
+@app.get("/api/offers")
+def api_list_offers() -> dict[str, Any]:
+    with connect(DB_PATH) as conn:
+        rows = [dict(r) for r in conn.execute("SELECT * FROM offers ORDER BY ltv_usd DESC").fetchall()]
+    return {"offers": rows}
+
+
+@app.post("/api/offers")
+def api_create_offer(payload: OfferCreate) -> dict[str, Any]:
+    now = utc_now()
+    max_cpa = payload.max_cpa_usd if payload.max_cpa_usd is not None else round(payload.ltv_usd * payload.margin_pct / 3.0, 2)
+    with connect(DB_PATH) as conn:
+        conn.execute(
+            """
+            INSERT INTO offers (
+                id, name, price_usd, billing, guarantee_type, guarantee_days,
+                bonus_stack, urgency_type, risk_reversal, proof_type,
+                ltv_usd, margin_pct, max_cpa_usd, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+                name=excluded.name, price_usd=excluded.price_usd, billing=excluded.billing,
+                guarantee_type=excluded.guarantee_type, guarantee_days=excluded.guarantee_days,
+                bonus_stack=excluded.bonus_stack, urgency_type=excluded.urgency_type,
+                risk_reversal=excluded.risk_reversal, proof_type=excluded.proof_type,
+                ltv_usd=excluded.ltv_usd, margin_pct=excluded.margin_pct, max_cpa_usd=excluded.max_cpa_usd
+            """,
+            (
+                payload.id, payload.name, payload.price_usd, payload.billing,
+                payload.guarantee_type, payload.guarantee_days, payload.bonus_stack,
+                payload.urgency_type, payload.risk_reversal, payload.proof_type,
+                payload.ltv_usd, payload.margin_pct, max_cpa, now,
+            ),
+        )
+        log_action(conn, "operador", "offer", payload.id, "CREAR_OFERTA", f"{payload.name} | LTV=${payload.ltv_usd:.0f} | max_cpa=${max_cpa:.0f}")
+        conn.commit()
+    return {"ok": True, "id": payload.id, "max_cpa_usd": max_cpa}
+
+
+@app.get("/api/experiments")
+def api_list_experiments() -> dict[str, Any]:
+    with connect(DB_PATH) as conn:
+        rows = [dict(r) for r in conn.execute("SELECT * FROM experiments ORDER BY id DESC").fetchall()]
+    return {"experiments": rows}
+
+
+@app.post("/api/experiments")
+def api_create_experiment(payload: ExperimentCreate) -> dict[str, Any]:
+    now = utc_now()
+    with connect(DB_PATH) as conn:
+        cur = conn.execute(
+            """
+            INSERT INTO experiments (
+                name, hypothesis, variable_tested, control_ad_id, variant_ad_id,
+                offer_id, min_sample_n, kill_criterion, status, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'EN_CURSO', ?, ?)
+            """,
+            (
+                payload.name, payload.hypothesis, payload.variable_tested, payload.control_ad_id,
+                payload.variant_ad_id, payload.offer_id, payload.min_sample_n, payload.kill_criterion, now, now,
+            ),
+        )
+        exp_id = cur.lastrowid
+        log_action(conn, "operador", "experiment", str(exp_id), "NUEVO_EXP", f"{payload.name} (var={payload.variable_tested})")
+        conn.commit()
+    return {"ok": True, "id": exp_id}
+
+
+@app.patch("/api/experiments/{exp_id}")
+def api_update_experiment(exp_id: int, payload: ExperimentPatch) -> dict[str, Any]:
+    now = utc_now()
+    with connect(DB_PATH) as conn:
+        row = conn.execute("SELECT * FROM experiments WHERE id = ?", (exp_id,)).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail=f"Experimento no encontrado: {exp_id}")
+        updates: dict[str, Any] = {"updated_at": now}
+        if payload.status is not None:
+            updates["status"] = payload.status
+        if payload.result_summary is not None:
+            updates["result_summary"] = payload.result_summary
+        if payload.learning is not None:
+            updates["learning"] = payload.learning
+        set_sql = ", ".join(f"{k} = ?" for k in updates)
+        conn.execute(f"UPDATE experiments SET {set_sql} WHERE id = ?", (*updates.values(), exp_id))
+        log_action(conn, payload.actor, "experiment", str(exp_id), payload.status or "ACTUALIZAR", payload.result_summary or payload.learning or "")
+        conn.commit()
+    return {"ok": True, "id": exp_id, "updated": updates}
+
+
 @app.patch("/api/creatives/{ad_id}")
 def api_update_creative(ad_id: str, payload: CreativePatch) -> dict[str, Any]:
     now = utc_now()
@@ -132,6 +334,8 @@ def api_update_creative(ad_id: str, payload: CreativePatch) -> dict[str, Any]:
         updates: dict[str, Any] = {"updated_at": now}
         if payload.status is not None:
             updates["status"] = payload.status
+        if payload.offer_id is not None:
+            updates["offer_id"] = payload.offer_id
         if payload.hypothesis_why is not None:
             updates["hypothesis_why"] = payload.hypothesis_why
         if payload.discard_reason is not None:
@@ -157,6 +361,7 @@ def api_update_creative(ad_id: str, payload: CreativePatch) -> dict[str, Any]:
 @app.patch("/api/deals/{deal_id}")
 def api_update_deal(deal_id: int, payload: DealPatch) -> dict[str, Any]:
     now = utc_now()
+    capi_purchase: dict[str, Any] | None = None
     with connect(DB_PATH) as conn:
         row = conn.execute("SELECT * FROM deals WHERE id = ?", (deal_id,)).fetchone()
         if not row:
@@ -172,6 +377,22 @@ def api_update_deal(deal_id: int, payload: DealPatch) -> dict[str, Any]:
         if payload.notes is not None:
             updates["notes"] = payload.notes
 
+        merged = {**dict(row), **updates}
+        # P0.4: Trigger Meta CAPI Offline Purchase when deal transitions to GANADO with positive value
+        if merged["stage"] == "GANADO" and float(merged.get("deal_value_usd") or 0) > 0 and not int(row["capi_purchase_sent"] or 0):
+            capi_purchase = dispatch_offline_purchase_capi(merged)
+            updates["capi_event_id"] = capi_purchase["event_id"]
+            if capi_purchase.get("sent"):
+                updates["capi_purchase_sent"] = 1
+            log_action(
+                conn,
+                "capi-offline",
+                "deal",
+                str(deal_id),
+                "PURCHASE_CAPI",
+                f"event_id={capi_purchase['event_id']} | value=${merged['deal_value_usd']:.0f} | dry_run={capi_purchase.get('dry_run')}",
+            )
+
         set_sql = ", ".join(f"{k} = ?" for k in updates)
         conn.execute(f"UPDATE deals SET {set_sql} WHERE id = ?", (*updates.values(), deal_id))
         log_action(
@@ -180,17 +401,16 @@ def api_update_deal(deal_id: int, payload: DealPatch) -> dict[str, Any]:
             "deal",
             str(deal_id),
             payload.stage or "ACTUALIZAR",
-            f"{row['company'] or row['lead_email']} | Etapa={payload.stage or row['stage']} | Valor=${updates.get('deal_value_usd', row['deal_value_usd']):.0f}",
+            f"{row['company'] or row['lead_email']} | Etapa={merged['stage']} | Valor=${float(merged['deal_value_usd'] or 0):.0f}",
         )
         conn.commit()
-    return {"ok": True, "deal_id": deal_id, "updated": updates}
+    return {"ok": True, "deal_id": deal_id, "updated": updates, "capi_purchase": capi_purchase}
 
 
 @app.post("/api/ingest/quiz-event")
 def api_ingest_quiz(payload: QuizEventIngest) -> dict[str, Any]:
     now = utc_now()
     with connect(DB_PATH) as conn:
-        # Ensure creative placeholder exists if traffic came from a new utm_content
         exists = conn.execute("SELECT 1 FROM creatives WHERE ad_id = ?", (payload.ad_id,)).fetchone()
         if not exists:
             conn.execute(
@@ -214,16 +434,19 @@ def api_ingest_quiz(payload: QuizEventIngest) -> dict[str, Any]:
             cur = conn.execute(
                 """
                 INSERT INTO deals (
-                    lead_name, lead_email, company, ad_id, fbclid, quiz_score,
+                    lead_name, lead_email, lead_phone, company, ad_id, fbclid, fbc, fbp, quiz_score,
                     estimated_roi_usd, stage, deal_value_usd, notes, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, 'NUEVO', 0, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'NUEVO', 0, ?, ?, ?)
                 """,
                 (
                     payload.lead_name,
                     payload.lead_email,
+                    payload.lead_phone,
                     payload.company or payload.lead_email.split("@")[-1],
                     payload.ad_id,
                     payload.fbclid,
+                    payload.fbc,
+                    payload.fbp,
                     payload.score,
                     payload.roi_usd_month,
                     f"Ingresado desde Build 05 Quiz (score={payload.score}, qualified={payload.is_qualified})",
@@ -245,8 +468,8 @@ def api_ingest_judge(payload: JudgeMetricsIngest) -> dict[str, Any]:
         if not exists:
             conn.execute(
                 """
-                INSERT INTO creatives (ad_id, name, campaign_name, campaign_type, format, angle, hypothesis_why, status, days_active, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, 'ACTIVO', 1, ?, ?)
+                INSERT INTO creatives (ad_id, name, campaign_name, campaign_type, format, angle, offer_id, hypothesis_why, status, days_active, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVO', 1, ?, ?)
                 """,
                 (
                     payload.ad_id,
@@ -255,6 +478,7 @@ def api_ingest_judge(payload: JudgeMetricsIngest) -> dict[str, Any]:
                     payload.campaign_type,
                     payload.format,
                     payload.angle,
+                    payload.offer_id,
                     payload.hypothesis_why or "Sincronizado desde Build 06 El Juez",
                     now,
                     now,
@@ -299,8 +523,11 @@ def api_ai_brief(req: AiBriefRequest) -> dict[str, Any]:
     summary_lines = [
         f"Gasto total: ${k['total_spend']} (descartados: ${k['discarded_spend']} = {k['discarded_spend_pct']}%)",
         f"Leads calificados CAPI: {k['qualified_leads']} | Demos: {k['demos_count']} | Ventas cerradas: {k['won_deals']} (${k['cash_revenue']} caja real, ROAS {k['cash_roas']}x)",
-        "Creativos activos:",
+        "Rendimiento por Oferta:",
     ]
+    for o in data["by_offer"][:4]:
+        summary_lines.append(f"- {o['offer_name']}: gasto=${o['spend']}, caja=${o['revenue']}, ROAS={o['roas']}x, garantía='{o['risk_reversal']}'")
+    summary_lines.append("Creativos activos:")
     for c in data["active_creatives"][:6]:
         summary_lines.append(
             f"- {c['ad_id']} ({c['format']} / {c['angle']}): estado={c['status']}, gasto=${c['spend']}, hook={c['hook_rate']}%, hold={c['hold_rate']}%, freq={c['max_frequency']}, leads={c['qualified_leads']}, caja=${c['cash_revenue']}, juez={c['judge_hint']}"
@@ -311,21 +538,20 @@ def api_ai_brief(req: AiBriefRequest) -> dict[str, Any]:
 
     prompt = (
         "Sos un director comercial y de performance marketing. Leé estas métricas reales del embudo completo "
-        "(Meta Ads + Quiz + CRM) y entregá en español rioplatense un brief ejecutivo de máximo 5 puntos accionables "
-        "para hoy: 1) Qué escalar ya, 2) Qué apagar o iterar (y exactamente qué cambiar), 3) Dónde está el cuello de botella "
+        "(Meta Ads + Ofertas + Quiz + CRM) y entregá en español rioplatense un brief ejecutivo de máximo 5 puntos accionables "
+        "para hoy: 1) Qué oferta/anuncio escalar ya, 2) Qué apagar o iterar, 3) Dónde está el cuello de botella "
         "del embudo Quiz->CRM, y 4) Qué lección del cementerio no debemos repetir.\n\n"
         + "\n".join(summary_lines)
     )
 
     result = run_ai_prompt(prompt, provider=req.provider, timeout_s=90)
     if not result.get("ok"):
-        # Deterministic fallback so UI always returns useful commercial guidance
         top = data["active_creatives"][0]["ad_id"] if data["active_creatives"] else "N/A"
         fallback = (
             f"[Resumen determinístico — {result.get('error', 'sin LLM')}]\n"
             f"1. Caja real: ${k['cash_revenue']:.0f} sobre ${k['total_spend']:.0f} invertidos (ROAS caja {k['cash_roas']}x).\n"
             f"2. Fuga en descartados: ${k['discarded_spend']:.0f} ({k['discarded_spend_pct']}% del gasto total).\n"
-            f"3. Mejor creativo actual: {top}. Revisá los creativos en estado ITERAR_HOOK / REVISAR_LANDING antes de subir presupuesto."
+            f"3. Mejor creativo actual: {top}. Revisá las ofertas y creativos en ITERAR_HOOK / REVISAR_LANDING antes de subir presupuesto."
         )
         return {"ok": True, "provider": "deterministic-fallback", "text": fallback, "warning": result.get("error", "")}
 

@@ -23,11 +23,14 @@ import base64
 import datetime as dt
 import html as html_lib
 import json
+import math
 import os
 import re
 import shutil
+import struct
 import subprocess
 import sys
+import wave
 from pathlib import Path
 from typing import Any
 
@@ -127,23 +130,97 @@ def transcribe_audio(audio_path: Path | None, model_size: str = "tiny") -> dict[
     }
 
 
-def _build_teardown_prompt(ad_meta: dict[str, Any], transcript: dict[str, Any]) -> str:
+def detect_scene_cuts(video_path: Path, dur: float, threshold: float = 0.30) -> dict[str, Any]:
+    """Use FFmpeg scene-change filter to measure visual pacing and cuts in 0-3s."""
+    cmd = [
+        "ffmpeg", "-hide_banner", "-i", str(video_path),
+        "-vf", f"select='gt(scene,{threshold})',showinfo",
+        "-f", "null", "-",
+    ]
+    try:
+        res = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30)
+        cut_times = [round(float(m), 2) for m in re.findall(r"pts_time:([0-9]+\.?[0-9]*)", res.stderr or "")]
+    except Exception:
+        cut_times = []
+    shots = max(1, len(cut_times) + 1)
+    avg_shot = round(dur / shots, 2) if dur > 0 else 0.0
+    cuts_0_3 = sum(1 for t in cut_times if t <= 3.0)
+    pacing = "fast" if avg_shot <= 2.2 else ("medium" if avg_shot <= 4.5 else "slow")
+    return {
+        "scene_cuts_count": len(cut_times),
+        "cuts_in_first_3s": cuts_0_3,
+        "avg_shot_duration_s": avg_shot,
+        "pacing_class": pacing,
+        "cut_timestamps_s": cut_times[:25],
+    }
+
+
+def extract_audio_features(audio_path: Path | None, dur: float, transcript: dict[str, Any]) -> dict[str, Any]:
+    """Compute lightweight audio energy (RMS dB) and speech pacing features without heavy deps."""
+    rms_db = None
+    if audio_path and audio_path.exists():
+        try:
+            with wave.open(str(audio_path), "rb") as wf:
+                nframes = min(wf.getnframes(), 16000 * 60)
+                raw = wf.readframes(nframes)
+                if len(raw) >= 2:
+                    samples = struct.unpack(f"<{len(raw)//2}h", raw)
+                    mean_sq = sum(s * s for s in samples) / len(samples)
+                    rms = math.sqrt(mean_sq) / 32768.0
+                    rms_db = round(20.0 * math.log10(max(rms, 1e-6)), 1)
+        except Exception:
+            rms_db = None
+
+    segs = transcript.get("segments") or []
+    speech_dur = sum(max(0.0, float(s["end"]) - float(s["start"])) for s in segs)
+    speech_ratio = round(min(1.0, speech_dur / dur), 2) if dur > 0 else 0.0
+    words = len((transcript.get("full_text") or "").split())
+    wps = round(words / max(speech_dur, 1.0), 2) if words > 0 else 0.0
+    has_speech_0_3 = bool((transcript.get("hook_0_3s") or "").strip())
+    profile = "voice_dominant" if speech_ratio >= 0.45 else ("mixed" if speech_ratio >= 0.12 else "music_or_silent")
+    return {
+        "rms_db": rms_db,
+        "speech_ratio": speech_ratio,
+        "words_per_second": wps,
+        "has_speech_0_3s": has_speech_0_3,
+        "audio_profile": profile,
+    }
+
+
+def _build_teardown_prompt(
+    ad_meta: dict[str, Any],
+    transcript: dict[str, Any],
+    video_features: dict[str, Any] | None = None,
+) -> str:
+    vf = video_features or {}
     return (
-        "Eres un Creative Strategist senior de Meta Ads. Analiza los 3 keyframes (0.5s, 2.5s, cuerpo) "
-        "y la transcripción del anuncio competidor. Devuelve EXCLUSIVAMENTE JSON válido sin markdown con estas claves:\n"
+        "Eres un Creative Strategist senior de Meta Ads. Analiza los 3 keyframes (0.5s, 2.5s, cuerpo), "
+        "los metadatos técnicos de edición/audio y la transcripción del anuncio competidor. "
+        "Devuelve EXCLUSIVAMENTE JSON válido sin markdown con estas claves:\n"
         "{\n"
-        '  "hook_type": "Problem-Agitation | Pattern Interrupt | Visual Demo | Callout | Stat | Social Proof",\n'
+        '  "hook_type": "Problem-Agitation | Pattern Interrupt | Visual Demo | Objection | Callout | Stat | Social Proof",\n'
         '  "visual_hook_0_3s": "Descripción precisa de qué ocurre visualmente en los primeros 3 segundos",\n'
-        '  "audio_hook_0_3s": "Frase hablada o texto principal en los primeros 3 segundos",\n'
+        '  "audio_hook_0_3s": "Frase hablada principal en los primeros 3 segundos",\n'
+        '  "on_screen_text_0_3s": "OCR literal del texto visible sobreimpreso en pantalla en 0-3s (o cadena vacía)",\n'
+        '  "on_screen_text_body": "OCR de textos/números/precios clave visibles en el cuerpo",\n'
         '  "core_angle": "Dolor principal o deseo que ataca",\n'
         '  "framework_structure": "Ej: Hook -> Agitación -> Demo UI -> Prueba -> CTA",\n'
-        '  "offer_detected": "Oferta exacta (trial, descuento, lead magnet, demo, etc.)",\n'
+        '  "offer_detected": "Oferta exacta (trial, descuento, garantía, lead magnet, demo, etc.)",\n'
         '  "cta_text": "Llamado a la acción final",\n'
         '  "why_it_works": "Por qué este creativo probablemente convierte",\n'
-        '  "remix_hooks_es": ["Hook variante 1 en español para testear", "Hook variante 2 en español"]\n'
+        '  "taxonomy": {\n'
+        '    "format_class": "ugc | demo_ui | motion_graphics | talking_head | before_after",\n'
+        '    "hook_archetype": "objection | problem_question | pattern_interrupt | visual_demo | stat | social_proof",\n'
+        '    "visual_proof_type": "screen_demo | real_environment | chart_numbers | testimonial | none",\n'
+        '    "offer_present": true,\n'
+        '    "risk_reversal_present": false,\n'
+        '    "cta_type": "whatsapp | quiz | demo | direct_checkout | soft_learn_more"\n'
+        "  },\n"
+        '  "remix_hooks_es": ["Hook variante 1 en español", "Hook variante 2 en español", "Hook de objeción en español"]\n'
         "}\n\n"
         f"Advertiser: {ad_meta.get('page_name', 'Unknown')}\n"
         f"Days active: {ad_meta.get('days_active', 'N/D')}\n"
+        f"Technical video/audio features: {json.dumps(vf, ensure_ascii=False)}\n"
         f"Ad Copy: {ad_meta.get('body', '')[:500]}\n"
         f"CTA Button: {ad_meta.get('cta_text', '')}\n"
         f"Spoken Hook (0-3s): {transcript.get('hook_0_3s', '')}\n"
@@ -488,6 +565,10 @@ def main() -> int:
         dur = probe_duration(vpath)
         frames, audio_wav = extract_frames_and_audio(vpath, work)
         transcript = transcribe_audio(audio_wav, model_size=args.whisper_model)
+        scene_feats = detect_scene_cuts(vpath, dur)
+        audio_feats = extract_audio_features(audio_wav, dur, transcript)
+        video_features = {**scene_feats, **audio_feats}
+        prompt_text = _build_teardown_prompt(ad, transcript, video_features)
 
         ai_out: dict[str, Any] | None = None
         if provider in {"claude-cli", "agy-cli"} and frames:
@@ -496,7 +577,7 @@ def main() -> int:
                 ai_out = call_cli_agent_teardown(
                     provider,
                     frames,
-                    _build_teardown_prompt(ad, transcript),
+                    prompt_text,
                     cli_model=args.cli_model,
                     timeout_s=args.cli_timeout,
                 )
@@ -504,12 +585,12 @@ def main() -> int:
                 console.print(f"[yellow]{provider} call failed: {e}[/yellow]")
         elif provider == "gemini" and gemini_key and frames:
             try:
-                ai_out = call_gemini_teardown(frames, _build_teardown_prompt(ad, transcript), gemini_key)
+                ai_out = call_gemini_teardown(frames, prompt_text, gemini_key)
             except Exception as e:
                 console.print(f"[yellow]Gemini call failed: {e}[/yellow]")
         elif provider == "anthropic" and anthropic_key and frames:
             try:
-                ai_out = call_anthropic_teardown(frames, _build_teardown_prompt(ad, transcript), anthropic_key)
+                ai_out = call_anthropic_teardown(frames, prompt_text, anthropic_key)
             except Exception as e:
                 console.print(f"[yellow]Anthropic call failed: {e}[/yellow]")
 
@@ -520,6 +601,7 @@ def main() -> int:
             "duration_s": round(dur, 2),
             "video_path": str(vpath),
             "frames": [{"label": lbl, "path": str(fp)} for lbl, fp in frames],
+            "video_features": video_features,
             "transcript": transcript,
             "ai_provider": provider,
             "ai_breakdown": ai_out,

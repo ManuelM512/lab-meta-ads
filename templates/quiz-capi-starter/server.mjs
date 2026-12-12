@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 /**
- * Build 05 — Zero-Dependency Quiz Funnel + Selective Meta CAPI Server (Node 20+/24).
+ * Build 05 — Zero-Dependency Quiz Funnel + Value-Based Selective Meta CAPI Server (Node 20+/24).
  *
- * Based on notas/quiz-funnels-y-vsl.md:
+ * Upgrades implementados (Dossier 08 — P0.3 & P2.9):
  *   - Never optimize Meta Ads for QuizStarted.
- *   - Compute qualification score & monthly hours/USD ROI server-side.
- *   - Hash email/phone (SHA-256) per Meta Conversions API spec.
- *   - Fire Meta CAPI `QualifiedLead` ONLY when score >= minQualificationScore,
- *     with shared `event_id` for browser Pixel <-> Server CAPI deduplication.
+ *   - Compute qualification score, monthly hours/USD waste & dynamic segment LTV server-side.
+ *   - Normalize phone with country code & SHA-256 hash email/phone per Meta Conversions API spec.
+ *   - Send `fbc` (fb.1.<ts>.<fbclid>) and `fbp` in `user_data` for iOS-resilient attribution.
+ *   - Fire Meta CAPI `QualifiedLead` ONLY when score >= minQualificationScore with `value = estimatedLtvUsd`.
+ *   - Track per-question drop-off (`POST /api/quiz-step`) and forward to Build 07 Command Center.
  *
  * Run: node server.mjs
  */
@@ -34,6 +35,38 @@ export function sha256Norm(value = "") {
   return clean ? crypto.createHash("sha256").update(clean).digest("hex") : undefined;
 }
 
+export function normalizePhoneWithCountry(phone = "", defaultCountryCode = "598") {
+  const raw = String(phone || "").trim();
+  if (!raw) return "";
+  const hasPlus = raw.startsWith("+");
+  let digits = raw.replace(/[^0-9]/g, "");
+  if (!digits) return "";
+  if (hasPlus) return digits;
+  const cc = String(defaultCountryCode || "598").replace(/[^0-9]/g, "");
+  if (digits.startsWith(cc) && digits.length >= cc.length + 7) {
+    return digits;
+  }
+  digits = digits.replace(/^0+/, "");
+  return `${cc}${digits}`;
+}
+
+export function parseCookie(cookieHeader = "", name = "") {
+  if (!cookieHeader || !name) return "";
+  const parts = String(cookieHeader).split(";");
+  for (const part of parts) {
+    const [k, ...rest] = part.trim().split("=");
+    if (k === name) return decodeURIComponent(rest.join("="));
+  }
+  return "";
+}
+
+export function buildFbc(fbc = "", fbclid = "", nowMs = Date.now()) {
+  if (fbc && String(fbc).trim()) return String(fbc).trim();
+  const cleanClid = String(fbclid || "").trim();
+  if (!cleanClid) return undefined;
+  return cleanClid.startsWith("fb.") ? cleanClid : `fb.1.${nowMs}.${cleanClid}`;
+}
+
 export function evaluateQuiz(config, answers = {}) {
   let score = 0;
   let hoursPerMonth = 0;
@@ -48,6 +81,11 @@ export function evaluateQuiz(config, answers = {}) {
   const monthlyUsdWaste = Math.round(hoursPerMonth * Number(config.hourlyCostUsd || 20));
   const isQualified = score >= Number(config.minQualificationScore || 60);
   const template = isQualified ? config.offers.qualified : config.offers.standard;
+  const baseLtv = Number(template.estimatedLtvUsd || (isQualified ? 1500 : 150));
+  const estimatedLtvUsd = isQualified
+    ? Math.max(baseLtv, Math.round(monthlyUsdWaste * 2))
+    : baseLtv;
+
   const headline = template.headline
     .replaceAll("{{hours}}", String(hoursPerMonth))
     .replaceAll("{{usd}}", monthlyUsdWaste.toLocaleString("en-US"));
@@ -56,15 +94,33 @@ export function evaluateQuiz(config, answers = {}) {
     score,
     hoursPerMonth,
     monthlyUsdWaste,
+    estimatedLtvUsd,
     isQualified,
     offer: { ...template, headline },
   };
 }
 
-export function buildCapiPayload({ email, phone, eventId, sourceUrl, clientIp, userAgent, evalResult, slug }) {
+export function buildCapiPayload({
+  email,
+  phone,
+  defaultCountryCode,
+  fbc,
+  fbclid,
+  fbp,
+  eventId,
+  sourceUrl,
+  clientIp,
+  userAgent,
+  evalResult,
+  slug,
+}) {
   const userData = {};
   if (email) userData.em = [sha256Norm(email)];
-  if (phone) userData.ph = [sha256Norm(phone.replace(/[^0-9]/g, ""))];
+  const normPhone = normalizePhoneWithCountry(phone, defaultCountryCode);
+  if (normPhone) userData.ph = [sha256Norm(normPhone)];
+  const resolvedFbc = buildFbc(fbc, fbclid);
+  if (resolvedFbc) userData.fbc = resolvedFbc;
+  if (fbp) userData.fbp = String(fbp).trim();
   if (clientIp) userData.client_ip_address = clientIp;
   if (userAgent) userData.client_user_agent = userAgent;
 
@@ -75,14 +131,15 @@ export function buildCapiPayload({ email, phone, eventId, sourceUrl, clientIp, u
         event_time: Math.floor(Date.now() / 1000),
         event_id: eventId,
         action_source: "website",
-        event_source_url: sourceUrl || "http://localhost:3456/",
+        event_source_url: sourceUrl || `http://127.0.0.1:${PORT}/`,
         user_data: userData,
         custom_data: {
           quiz_slug: slug,
+          offer_id: evalResult.offer?.offerId || "",
           qualification_score: evalResult.score,
           estimated_monthly_usd_waste: evalResult.monthlyUsdWaste,
           currency: "USD",
-          value: evalResult.isQualified ? 100 : 10,
+          value: evalResult.estimatedLtvUsd,
         },
       },
     ],
@@ -107,6 +164,20 @@ export async function dispatchSelectiveCapi(params) {
   return { sent: resp.ok, status: resp.status, response: body };
 }
 
+async function forwardToCommandCenter(eventBody) {
+  if (!COMMAND_CENTER_URL) return { forwarded: false };
+  try {
+    const ccRes = await fetch(`${COMMAND_CENTER_URL}/api/ingest/quiz-event`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(eventBody),
+    });
+    return { forwarded: ccRes.ok, status: ccRes.status };
+  } catch (err) {
+    return { forwarded: false, error: String(err) };
+  }
+}
+
 export function createServer() {
   const indexHtml = fs.readFileSync(path.join(__dirname, "public", "index.html"), "utf8");
   const themeCssPath = path.resolve(__dirname, "..", "..", "reportes", "theme.css");
@@ -127,6 +198,26 @@ export function createServer() {
       res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
       return res.end(JSON.stringify(loadConfig()));
     }
+    if (req.method === "POST" && url.pathname === "/api/quiz-step") {
+      let raw = "";
+      for await (const chunk of req) raw += chunk;
+      const body = JSON.parse(raw || "{}");
+      const fbc = buildFbc(body.fbc || parseCookie(req.headers.cookie, "_fbc"), body.fbclid);
+      const fbp = body.fbp || parseCookie(req.headers.cookie, "_fbp") || "";
+      const sync = await forwardToCommandCenter({
+        session_id: body.sessionId || `step_${Date.now()}`,
+        ad_id: body.utm_content || body.ad_id || "ORGANIC_DIRECT",
+        fbclid: body.fbclid || "",
+        fbc: fbc || "",
+        fbp,
+        step: body.step || "quiz_start",
+        score: Number(body.score || 0),
+        roi_usd_month: Number(body.roi_usd_month || 0),
+        is_qualified: false,
+      });
+      res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
+      return res.end(JSON.stringify({ ok: true, step: body.step, commandCenterSync: sync }));
+    }
     if (req.method === "POST" && url.pathname === "/api/submit-quiz") {
       let raw = "";
       for await (const chunk of req) raw += chunk;
@@ -134,9 +225,17 @@ export function createServer() {
       const config = loadConfig();
       const evalResult = evaluateQuiz(config, body.answers);
       const eventId = body.eventId || `quiz_${crypto.randomUUID()}`;
+      const fbc = buildFbc(body.fbc || parseCookie(req.headers.cookie, "_fbc"), body.fbclid);
+      const fbp = body.fbp || parseCookie(req.headers.cookie, "_fbp") || "";
+      const normPhone = normalizePhoneWithCountry(body.phone, config.defaultCountryCode);
+
       const capi = await dispatchSelectiveCapi({
         email: body.email,
         phone: body.phone,
+        defaultCountryCode: config.defaultCountryCode,
+        fbc,
+        fbclid: body.fbclid,
+        fbp,
         eventId,
         sourceUrl: body.sourceUrl,
         clientIp: req.socket.remoteAddress,
@@ -145,33 +244,24 @@ export function createServer() {
         slug: config.slug,
       });
 
-      let commandCenterSync = { forwarded: false };
-      if (COMMAND_CENTER_URL) {
-        try {
-          const ccRes = await fetch(`${COMMAND_CENTER_URL}/api/ingest/quiz-event`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              session_id: eventId,
-              ad_id: body.utm_content || body.ad_id || "ORGANIC_DIRECT",
-              fbclid: body.fbclid || "",
-              step: evalResult.isQualified ? "qualified_capi" : "email_captured",
-              score: evalResult.score,
-              roi_usd_month: evalResult.monthlyUsdWaste,
-              lead_name: body.name || "",
-              lead_email: body.email || "",
-              company: body.company || "",
-              is_qualified: evalResult.isQualified,
-            }),
-          });
-          commandCenterSync = { forwarded: ccRes.ok, status: ccRes.status };
-        } catch (err) {
-          commandCenterSync = { forwarded: false, error: String(err) };
-        }
-      }
+      const commandCenterSync = await forwardToCommandCenter({
+        session_id: body.sessionId || eventId,
+        ad_id: body.utm_content || body.ad_id || "ORGANIC_DIRECT",
+        fbclid: body.fbclid || "",
+        fbc: fbc || "",
+        fbp,
+        step: evalResult.isQualified ? "qualified_capi" : "email_captured",
+        score: evalResult.score,
+        roi_usd_month: evalResult.monthlyUsdWaste,
+        lead_name: body.name || "",
+        lead_email: body.email || "",
+        lead_phone: normPhone,
+        company: body.company || "",
+        is_qualified: evalResult.isQualified,
+      });
 
       res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
-      return res.end(JSON.stringify({ eventId, ...evalResult, capi, commandCenterSync }));
+      return res.end(JSON.stringify({ eventId, ...evalResult, fbc, fbp, capi, commandCenterSync }));
     }
 
     res.writeHead(404, { "Content-Type": "text/plain" });

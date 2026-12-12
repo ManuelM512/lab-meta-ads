@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Quiz Funnel + Selective Meta CAPI</title>
+  <title>Quiz Funnel + Value-Based Selective Meta CAPI</title>
   <link rel="stylesheet" href="/theme.css" />
   <style>
     .opt-btn {
@@ -21,6 +21,10 @@
       border: 1px solid var(--ink); cursor: pointer;
     }
     .submit-btn:hover { background: var(--accent); border-color: var(--accent); }
+    .preview-banner {
+      border: 1px solid var(--accent-2); border-left: 4px solid var(--accent-2);
+      background: var(--teal-soft); padding: 14px 16px; margin-bottom: 18px; border-radius: var(--radius);
+    }
   </style>
 </head>
 <body>
@@ -38,12 +42,50 @@
 
   <script>
     let cfg = null, step = 0, answers = {};
+    const sessionId = 'sess_' + (crypto.randomUUID ? crypto.randomUUID() : Date.now());
+    const qs = new URLSearchParams(location.search);
+    const utmContent = qs.get('utm_content') || qs.get('ad_id') || 'ORGANIC_DIRECT';
+    const fbclid = qs.get('fbclid') || '';
+
+    function getCookie(name) {
+      const m = document.cookie.match(new RegExp('(?:^|; )' + name + '=([^;]*)'));
+      return m ? decodeURIComponent(m[1]) : '';
+    }
+
+    function sendStepEvent(stepName, partial = {}) {
+      fetch('/api/quiz-step', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sessionId,
+          utm_content: utmContent,
+          fbclid,
+          fbc: getCookie('_fbc'),
+          fbp: getCookie('_fbp'),
+          step: stepName,
+          score: partial.score || 0,
+          roi_usd_month: partial.monthlyUsdWaste || 0
+        })
+      }).catch(() => {});
+    }
+
+    function computePartialPreview() {
+      let score = 0, hours = 0;
+      for (const q of cfg.questions) {
+        const idx = answers[q.id];
+        const opt = Number.isInteger(idx) ? q.options[idx] : null;
+        if (opt) { score += (opt.score || 0); hours += (opt.hoursPerMonth || 0); }
+      }
+      const monthlyUsdWaste = Math.round(hours * (cfg.hourlyCostUsd || 20));
+      return { score, hours, monthlyUsdWaste, isQualified: score >= (cfg.minQualificationScore || 60) };
+    }
 
     async function boot() {
       cfg = await (await fetch('/api/config')).json();
       document.getElementById('kicker').innerText = cfg.kicker;
       document.getElementById('title').innerText = cfg.title;
       document.getElementById('subtitle').innerText = cfg.subtitle;
+      sendStepEvent('quiz_start');
       render();
     }
 
@@ -57,45 +99,72 @@
         const q = cfg.questions[step];
         document.getElementById('stepLbl').innerText = `PREGUNTA ${step + 1} DE ${cfg.questions.length}`;
         stage.innerHTML = `<h4 style="margin-bottom:14px;">${q.text}</h4>` +
-          q.options.map((o, i) => `<button class="opt-btn" onclick="pick('${q.id}', ${i})">${o.label}</button>`).join('');
+          q.options.map((o, i) => `<button class="opt-btn" onclick="pick('${q.id}', ${i}, ${step + 1})">${o.label}</button>`).join('');
       } else {
-        document.getElementById('stepLbl').innerText = 'ÚLTIMO PASO · VER RESULTADO';
+        // P2.9: Mostrar resultado parcial ANTES de pedir el email (reduce fricción)
+        const prev = computePartialPreview();
+        document.getElementById('stepLbl').innerText = 'RESULTADO PRELIMINAR · DESBLOQUEAR DESGLOSE';
         stage.innerHTML = `
-          <h4>¿A qué correo te enviamos tu diagnóstico y la demo de 3 minutos?</h4>
-          <p class="muted" style="font-size:13.5px;">Calculamos tus horas/mes perdidas y te mostramos el camino recomendado.</p>
+          <div class="preview-banner">
+            <div class="dossier-kicker teal">TU RESULTADO PARCIAL (ESTIMACIÓN INMEDIATA)</div>
+            <div class="kpi-band" style="grid-template-columns:repeat(3,1fr); margin:10px 0 6px; border-top:none; border-bottom:none;">
+              <div class="kpi-item" style="padding:6px 10px 6px 0;"><div class="kpi-label">Horas / Mes</div><div class="kpi-num teal">${prev.hours}h</div></div>
+              <div class="kpi-item" style="padding:6px 10px;"><div class="kpi-label">Costo Estimado</div><div class="kpi-num accent">$${prev.monthlyUsdWaste.toLocaleString('en-US')}/m</div></div>
+              <div class="kpi-item" style="padding:6px 0 6px 10px;"><div class="kpi-label">Puntaje Fit</div><div class="kpi-num">${prev.score}/100</div></div>
+            </div>
+            <p style="font-size:13.5px; margin:0;">Detectamos una fuga operativa estimada de <strong>${prev.hours} horas/mes</strong>. Dejá tu contacto para ver el desglose paso a paso y la demo de 3 minutos adaptada a tu volumen.</p>
+          </div>
+          <h4>¿Dónde te enviamos el desglose completo y la demo?</h4>
           <input class="field" id="email" type="email" placeholder="nombre@empresa.com" required />
-          <input class="field" id="phone" type="text" placeholder="WhatsApp opcional (+598...)" />
-          <button class="submit-btn" onclick="submitQuiz()">Calcular mi ahorro →</button>
+          <input class="field" id="phone" type="text" placeholder="WhatsApp opcional (ej. 099 123 456)" />
+          <button class="submit-btn" onclick="submitQuiz()">Ver desglose completo y demo →</button>
         `;
       }
     }
 
-    function pick(qid, idx) { answers[qid] = idx; step++; render(); }
+    function pick(qid, idx, qNum) {
+      answers[qid] = idx;
+      const prev = computePartialPreview();
+      sendStepEvent('q' + qNum, prev);
+      step++;
+      render();
+    }
 
     async function submitQuiz() {
       const email = document.getElementById('email').value.trim();
       const phone = document.getElementById('phone').value.trim();
-      if (!email) { alert('Ingresá tu email para ver el resultado.'); return; }
+      if (!email) { alert('Ingresá tu email para desbloquear el desglose completo.'); return; }
       const eventId = 'quiz_' + (crypto.randomUUID ? crypto.randomUUID() : Date.now());
       const res = await (await fetch('/api/submit-quiz', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ answers, email, phone, eventId, sourceUrl: location.href })
+        body: JSON.stringify({
+          sessionId,
+          answers,
+          email,
+          phone,
+          eventId,
+          utm_content: utmContent,
+          fbclid,
+          fbc: getCookie('_fbc'),
+          fbp: getCookie('_fbp'),
+          sourceUrl: location.href
+        })
       })).json();
 
       document.getElementById('pFill').style.width = '100%';
-      document.getElementById('stepLbl').innerText = res.isQualified ? 'CALIFICADO · CAPI DISPARADO' : 'RESULTADO PERSONALIZADO';
+      document.getElementById('stepLbl').innerText = res.isQualified ? 'CALIFICADO · CAPI LTV DISPARADO' : 'RESULTADO PERSONALIZADO';
       document.getElementById('stage').innerHTML = `
         <div class="dossier-kicker ${res.isQualified ? '' : 'teal'}">${res.offer.badge}</div>
         <h4>${res.offer.headline}</h4>
         <div class="kpi-band" style="grid-template-columns:repeat(3,1fr); margin:16px 0;">
           <div class="kpi-item"><div class="kpi-label">Score</div><div class="kpi-num">${res.score}</div></div>
           <div class="kpi-item"><div class="kpi-label">Horas / Mes</div><div class="kpi-num teal">${res.hoursPerMonth}h</div></div>
-          <div class="kpi-item"><div class="kpi-label">Costo / Mes</div><div class="kpi-num accent">$${res.monthlyUsdWaste.toLocaleString('en-US')}</div></div>
+          <div class="kpi-item"><div class="kpi-label">LTV Estimado</div><div class="kpi-num accent">$${res.estimatedLtvUsd.toLocaleString('en-US')}</div></div>
         </div>
         <p>${res.offer.vslEmbedNote}</p>
         <p style="margin:18px 0;"><a class="dossier-link" href="${res.offer.ctaUrl}" target="_blank">${res.offer.ctaLabel}</a></p>
-        <div class="note-box teal"><strong class="lbl">Estado Meta CAPI (Server-Side)</strong>
+        <div class="note-box teal"><strong class="lbl">Estado Meta CAPI (Value-Based Server-Side)</strong>
           <code>${JSON.stringify(res.capi)}</code>
         </div>
       `;

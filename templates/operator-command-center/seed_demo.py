@@ -1,12 +1,10 @@
 #!/usr/bin/env python3
 """
-Pobla la base SQLite del Build 07 (Operator Command Center) con un dataset realista
-de demostración que cubre:
-  - 5 creativos activos (ESCALANDO, ACTIVO, ITERAR_HOOK, ITERAR_CUERPO, REVISAR_LANDING)
-  - 2 creativos en el Cementerio de Descartados (P&L real + lección aprendida)
-  - 7 días de métricas diarias (con curva de frecuencia/fatiga)
-  - Eventos del Quiz (drop-off visible entre Q1 -> Q3 -> Email -> QualifiedLead CAPI)
-  - 10 deals comerciales en distintas etapas del CRM hasta ventas cerradas ($)
+Pobla la base SQLite del Build 07 (Operator Command Center v2) con datos demo genéricos:
+  - 3 ofertas estructuradas (precio, garantía, risk reversal, LTV, max_cpa)
+  - 5 creativos activos + 2 en Cementerio vinculados a offer_id
+  - 3 experimentos pre-registrados (GANADOR, EN_CURSO, DESCARTADO)
+  - 7 días de métricas diarias + eventos del Quiz + 10 deals CRM con fbc/fbp
 """
 
 from __future__ import annotations
@@ -30,6 +28,65 @@ def seed_database(db_path: Path = DEFAULT_DB, reset: bool = False) -> None:
         if existing > 0 and not reset:
             return
 
+        offers = [
+            (
+                "OFFER_DIAGNOSTICO_GARANTIA",
+                "Diagnóstico Gratis + Garantía de Desvío 30d",
+                120.0,
+                "monthly",
+                "conditional",
+                30,
+                "Diagnóstico de planillas en 48h + onboarding guiado",
+                "capacity_cap",
+                "Si en 30 días no encontramos un desvío mayor a la cuota, no pagás.",
+                "caso_real_anonimizado",
+                1440.0,
+                0.80,
+                384.0,
+            ),
+            (
+                "OFFER_DFY_MCP",
+                "Setup Done-For-You + Licencia Remote MCP",
+                1800.0,
+                "setup_plus_monthly",
+                "milestone",
+                14,
+                "Migración de plantillas + soporte 30d + conector local",
+                "cohort_slots",
+                "Pagás 50% al iniciar y 50% al correr tu primer archivo real.",
+                "demo_pantalla_en_vivo",
+                2400.0,
+                0.75,
+                600.0,
+            ),
+            (
+                "OFFER_SELF_SERVE",
+                "Licencia Self-Serve ($49/mes)",
+                49.0,
+                "monthly",
+                "unconditional",
+                14,
+                "Guía de instalación en 10 min",
+                "none",
+                "Cancelás en 1 clic sin permanencia.",
+                "video_demo",
+                294.0,
+                0.85,
+                83.0,
+            ),
+        ]
+        for off in offers:
+            conn.execute(
+                """
+                INSERT INTO offers (
+                    id, name, price_usd, billing, guarantee_type, guarantee_days,
+                    bonus_stack, urgency_type, risk_reversal, proof_type,
+                    ltv_usd, margin_pct, max_cpa_usd, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (*off, now),
+            )
+
         creatives = [
             (
                 "AD_01_GPS_OBJECCION_7S",
@@ -38,7 +95,8 @@ def seed_database(db_path: Path = DEFAULT_DB, reset: bool = False) -> None:
                 "scaling",
                 "video_7s",
                 "Objeción GPS / Reparaciones Repetidas",
-                "En Meta Ad Library ES el 90% pauta hardware GPS (Quartix 666d, BlackGPS 377d). Atacamos el espacio vacío software-only con formato corto 7s estilo Software Andes.",
+                "OFFER_DIAGNOSTICO_GARANTIA",
+                "En Meta Ad Library ES el 90% pauta hardware GPS. Atacamos el espacio vacío software-only con formato corto 7s.",
                 "Control Position (242d) + Software Andes (242d)",
                 "Tu GPS te dice dónde está el camión. ¿Quién te avisa cuando pagaste dos veces el mismo embrague en 60 días?",
                 "https://www.facebook.com/ads/library/?id=2004269406706924",
@@ -49,11 +107,12 @@ def seed_database(db_path: Path = DEFAULT_DB, reset: bool = False) -> None:
             ),
             (
                 "AD_02_DEMO_EXCEL_CATALOGO",
-                "Demo Pantalla 15s — Excel a Tablero sin EasyCatalog",
+                "Demo Pantalla 15s — Excel a Tablero sin Plugin Caro",
                 "Q4_Scaling_Vertical_InDesign",
                 "scaling",
                 "demo_ui",
                 "Ahorro de Horas / Adiós Excel",
+                "OFFER_DFY_MCP",
                 "Mostrar la pantalla real transformando 200 SKUs en 12 segundos valida la Fórmula AutoCAD sin promesas abstractas.",
                 "Holded ES (65d) + Fleetio US (21d)",
                 "Si todavía actualizás precios a mano desde Excel, mirá estos 8 segundos.",
@@ -70,6 +129,7 @@ def seed_database(db_path: Path = DEFAULT_DB, reset: bool = False) -> None:
                 "remarketing",
                 "static",
                 "Ahorro de Horas / Adiós Excel",
+                "OFFER_DIAGNOSTICO_GARANTIA",
                 "Pieza de remarketing para visitantes que iniciaron el Quiz pero no dejaron email ni agendaron diagnóstico.",
                 "Tekmetric US (161d)",
                 "Izquierda: 4 planillas rotas. Derecha: desvíos detectados en 40 segundos.",
@@ -86,6 +146,7 @@ def seed_database(db_path: Path = DEFAULT_DB, reset: bool = False) -> None:
                 "lab",
                 "ugc",
                 "Carga por Voz / Cero Papel",
+                "OFFER_SELF_SERVE",
                 "Probar el ángulo nativo de taller (manos engrasadas -> audio). El desarrollo retiene pero la apertura tarda demasiado.",
                 "TS Sistemas (186d)",
                 "Buenas, hoy les queremos mostrar cómo funciona la carga por voz...",
@@ -101,14 +162,15 @@ def seed_database(db_path: Path = DEFAULT_DB, reset: bool = False) -> None:
                 "Q4_Lab_Testing_Flotas",
                 "lab",
                 "carousel",
-                "Desvíos de Combustible / Costo Oculto",
-                "Educar con el dato medido (3% combustible + 25% visitas repetidas) llevando directo a la calculadora del Quiz.",
+                "Desvíos Operativos / Costo Oculto",
+                "OFFER_DIAGNOSTICO_GARANTIA",
+                "Educar con el dato de desvíos llevando directo a la calculadora del Quiz.",
                 "Fleetio US (17d)",
                 "¿Cuánto dinero se fuga por mes en desvíos que nadie ve en Excel?",
                 "",
                 "REVISAR_LANDING",
                 "",
-                "Alto CTR y buena retención, pero los clics abandonan en la pregunta 3 del Quiz.",
+                "Alto CTR y buena retención, pero los clics abandonan antes de completar el Quiz.",
                 9,
             ),
             (
@@ -118,6 +180,7 @@ def seed_database(db_path: Path = DEFAULT_DB, reset: bool = False) -> None:
                 "lab",
                 "ugc",
                 "IA Genérica (Sin Dolor Concreto)",
+                "OFFER_SELF_SERVE",
                 "Hipótesis inicial de explicar beneficios generales de IA aplicada a pymes antes de bajar a dolores concretos.",
                 "Ninguno (prueba propia)",
                 "Hola, hoy te quiero contar cómo la inteligencia artificial está cambiando...",
@@ -134,12 +197,13 @@ def seed_database(db_path: Path = DEFAULT_DB, reset: bool = False) -> None:
                 "lab",
                 "static",
                 "Descuento Directo (Sin Contexto)",
+                "OFFER_SELF_SERVE",
                 "Testear si una oferta de descuento directo convertía más barato sin pasar por diagnóstico.",
                 "Quartix España (666d)",
                 "20% OFF este mes en software de gestión y automatización.",
                 "",
                 "DESCARTADO",
-                "Trajo clics baratos pero 92% no calificaba en el Quiz (<3 vehículos / curiosos). Quemó $112 generando $0.",
+                "Trajo clics baratos pero 92% no calificaba en el Quiz. Quemó $112 generando $0.",
                 "En B2B el descuento en tráfico frío atrae cazadores de ofertas; usar diagnóstico/calculadora en TOFU.",
                 6,
             ),
@@ -149,15 +213,67 @@ def seed_database(db_path: Path = DEFAULT_DB, reset: bool = False) -> None:
             conn.execute(
                 """
                 INSERT INTO creatives (
-                    ad_id, name, campaign_name, campaign_type, format, angle,
+                    ad_id, name, campaign_name, campaign_type, format, angle, offer_id,
                     hypothesis_why, competitor_ref, hook_0_3s, preview_url,
                     status, discard_reason, lesson_learned, days_active, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (*row, now, now),
             )
 
-        # 7 days of daily metrics
+        experiments = [
+            (
+                "EXP-01 · Objeción GPS vs. Beneficio Genérico",
+                "Abrir con la objeción #1 ('Ya tengo GPS') duplica la tasa de leads calificados frente a beneficio genérico.",
+                "hook_0_3s",
+                "AD_06_TALKING_HEAD_IA_GEN",
+                "AD_01_GPS_OBJECCION_7S",
+                "OFFER_DIAGNOSTICO_GARANTIA",
+                120,
+                "Apagar si Hook < 20% o P(CPA > max_cpa) > 80% tras 120 clics",
+                "GANADOR",
+                "AD_01 logró Hook 37.2%, 26 leads calificados y $2.592 en caja real vs $0 del control.",
+                "Los anuncios de objeción directa vencen 3x a los anuncios de beneficio abstracto.",
+            ),
+            (
+                "EXP-02 · Resultado Parcial Antes del Email en Quiz",
+                "Mostrar el ahorro estimado antes de pedir email sube la tasa de captura del Quiz >15 puntos porcentuales.",
+                "quiz_gate_position",
+                "AD_05_CARRUSEL_CALCULADORA",
+                "AD_02_DEMO_EXCEL_CATALOGO",
+                "OFFER_DFY_MCP",
+                150,
+                "Revertir si la tasa de QualifiedLead cae debajo de 25% tras 150 inicios de Quiz",
+                "EN_CURSO",
+                "Pendiente alcanzar n=150 inicios con el nuevo layout de resultado preliminar.",
+                "Medir drop-off Q3 -> Email en /api/quiz-step.",
+            ),
+            (
+                "EXP-03 · Descuento 20% OFF en Tráfico Frío",
+                "Una oferta de descuento directo baja el CPL frente al diagnóstico gratuito.",
+                "offer_structure",
+                "AD_01_GPS_OBJECCION_7S",
+                "AD_07_STATIC_DESCUENTO_FRIO",
+                "OFFER_SELF_SERVE",
+                100,
+                "Matar si <10% de los clics califican o gasto >= $110 con 0 ventas",
+                "DESCARTADO",
+                "Gastó $112 generando solo 1 lead calificado y $0 en caja.",
+                "Reservar descuentos únicamente para remarketing BOFU o anual prepago.",
+            ),
+        ]
+        for exp in experiments:
+            conn.execute(
+                """
+                INSERT INTO experiments (
+                    name, hypothesis, variable_tested, control_ad_id, variant_ad_id,
+                    offer_id, min_sample_n, kill_criterion, status, result_summary, learning,
+                    created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (*exp, now, now),
+            )
+
         today = dt.date.today()
         daily_profiles = {
             "AD_01_GPS_OBJECCION_7S": (38.0, 2900, 1.4, 96, 1080, 310),
@@ -182,7 +298,6 @@ def seed_database(db_path: Path = DEFAULT_DB, reset: bool = False) -> None:
                     (d_str, ad_id, sp, imp, freq, clk, v3s, thru),
                 )
 
-        # Funnel events per creative (realistic drop-off across Q1 -> Q3 -> email -> qualified_capi)
         funnel_specs = {
             "AD_01_GPS_OBJECCION_7S": (145, 102, 58, 26),
             "AD_02_DEMO_EXCEL_CATALOGO": (118, 84, 46, 21),
@@ -197,7 +312,7 @@ def seed_database(db_path: Path = DEFAULT_DB, reset: bool = False) -> None:
             for i in range(n_start):
                 sid = f"sess_{sess_idx}"
                 sess_idx += 1
-                fbclid = f"fb.1.{1700000000 + sess_idx}"
+                fbclid = f"IwAR{1700000000 + sess_idx}"
                 conn.execute(
                     "INSERT INTO funnel_events (session_id, ad_id, fbclid, step, score, roi_usd_month, created_at) VALUES (?, ?, ?, 'quiz_start', 0, 0, ?)",
                     (sid, ad_id, fbclid, now),
@@ -218,35 +333,35 @@ def seed_database(db_path: Path = DEFAULT_DB, reset: bool = False) -> None:
                         (sid, ad_id, fbclid, now),
                     )
 
-        # Commercial CRM deals attributed to exact ads
         deals = [
-            ("Martín Pereira", "mpereira@distribuidorasur.uy", "Distribuidora Sur (18 camiones)", "AD_01_GPS_OBJECCION_7S", "fb.1.1001", 92, 1920, "GANADO", 1440.0, "", "Plan anual Flota 15 veh + Boletas tras diagnóstico de Excel."),
-            ("Lucía Fernández", "lucia@logisticaeste.uy", "Logística Este (12 camiones)", "AD_01_GPS_OBJECCION_7S", "fb.1.1002", 88, 1340, "GANADO", 1152.0, "", "Cerrado en 9 días; llegó por video 7s objeción GPS."),
-            ("Diego Sosa", "dsosa@estudioeditorial.com", "Editorial Andina", "AD_02_DEMO_EXCEL_CATALOGO", "fb.1.1003", 90, 2100, "GANADO", 1800.0, "", "Setup + suscripción Remote MCP InDesign."),
-            ("Carolina Méndez", "cmendez@industrialb2b.cl", "Catálogos Industriales CL", "AD_02_DEMO_EXCEL_CATALOGO", "fb.1.1004", 84, 1750, "PROPUESTA", 1500.0, "", "Propuesta enviada; seguimiento el jueves."),
-            ("Gonzalo Ruiz", "gruiz@transporteruta5.uy", "Transporte Ruta 5 (22 veh)", "AD_01_GPS_OBJECCION_7S", "fb.1.1005", 95, 2600, "DEMO_AGENDADA", 1980.0, "", "Mandó planillas de gasoil; demo de devolución agendada."),
-            ("Federico Acosta", "facosta@repartoexpress.uy", "Reparto Express (10 veh)", "AD_03_ESTATICO_ANTES_DESPUES", "fb.1.1006", 80, 980, "GANADO", 960.0, "", "Convirtió por remarketing BOFU tras iniciar Quiz 4 días antes."),
-            ("Andrés Silva", "asilva@tallersilva.uy", "Taller Mecánico Silva (4 mec)", "AD_04_UGC_SIN_GANCHO", "fb.1.1007", 72, 640, "EXCEL_RECIBIDO", 540.0, "", "Interesado en carga por voz; esperando demo guiada."),
-            ("Paula Castro", "pcastro@flotascentro.uy", "Flotas Centro (8 utilitarios)", "AD_05_CARRUSEL_CALCULADORA", "fb.1.1008", 76, 820, "NUEVO", 768.0, "", "Completó Quiz; falta primer contacto WhatsApp."),
-            ("Jorge Morales", "jmorales@fletesnorte.uy", "Fletes Norte (6 camiones)", "AD_01_GPS_OBJECCION_7S", "fb.1.1009", 78, 720, "PERDIDO", 0.0, "Presupuesto congelado hasta Q1", "Pidió retomar en marzo."),
-            ("Nicolás Vera", "nvera@autoservice.uy", "Autoservice Chico (2 veh)", "AD_07_STATIC_DESCUENTO_FRIO", "fb.1.1010", 35, 180, "PERDIDO", 0.0, "Flota muy chica (<5 veh) / buscaba gratis", "Confirmó que anuncio de descuento atrae tráfico no calificado."),
+            ("Martín Pereira", "mpereira@distribuidorasur.example", "59899100001", "Distribuidora Sur (18 veh)", "AD_01_GPS_OBJECCION_7S", "IwAR1001", "fb.1.1700001001.IwAR1001", "fb.1.1700001001.8811", 92, 1920, "GANADO", 1440.0, "", "Plan anual tras diagnóstico de planillas.", 1, "deal_1"),
+            ("Lucía Fernández", "lucia@logisticaeste.example", "59899100002", "Logística Este (12 veh)", "AD_01_GPS_OBJECCION_7S", "IwAR1002", "fb.1.1700001002.IwAR1002", "fb.1.1700001002.8812", 88, 1340, "GANADO", 1152.0, "", "Cerrado en 9 días; llegó por video 7s.", 1, "deal_2"),
+            ("Diego Sosa", "dsosa@estudioeditorial.example", "59899100003", "Editorial Andina", "AD_02_DEMO_EXCEL_CATALOGO", "IwAR1003", "fb.1.1700001003.IwAR1003", "fb.1.1700001003.8813", 90, 2100, "GANADO", 1800.0, "", "Setup + suscripción Remote MCP.", 1, "deal_3"),
+            ("Carolina Méndez", "cmendez@industrialb2b.example", "59899100004", "Catálogos Industriales", "AD_02_DEMO_EXCEL_CATALOGO", "IwAR1004", "fb.1.1700001004.IwAR1004", "fb.1.1700001004.8814", 84, 1750, "PROPUESTA", 1500.0, "", "Propuesta enviada; seguimiento el jueves.", 0, ""),
+            ("Gonzalo Ruiz", "gruiz@transporteruta5.example", "59899100005", "Transporte Ruta 5 (22 veh)", "AD_01_GPS_OBJECCION_7S", "IwAR1005", "fb.1.1700001005.IwAR1005", "fb.1.1700001005.8815", 95, 2600, "DEMO_AGENDADA", 1980.0, "", "Mandó planillas; demo de devolución agendada.", 0, ""),
+            ("Federico Acosta", "facosta@repartoexpress.example", "59899100006", "Reparto Express (10 veh)", "AD_03_ESTATICO_ANTES_DESPUES", "IwAR1006", "fb.1.1700001006.IwAR1006", "fb.1.1700001006.8816", 80, 980, "GANADO", 960.0, "", "Convirtió por remarketing BOFU.", 1, "deal_6"),
+            ("Andrés Silva", "asilva@tallersilva.example", "59899100007", "Taller Demo (4 mec)", "AD_04_UGC_SIN_GANCHO", "IwAR1007", "fb.1.1700001007.IwAR1007", "fb.1.1700001007.8817", 72, 640, "EXCEL_RECIBIDO", 540.0, "", "Interesado en demo guiada.", 0, ""),
+            ("Paula Castro", "pcastro@flotascentro.example", "59899100008", "Flotas Centro (8 veh)", "AD_05_CARRUSEL_CALCULADORA", "IwAR1008", "fb.1.1700001008.IwAR1008", "fb.1.1700001008.8818", 76, 820, "NUEVO", 768.0, "", "Completó Quiz; falta primer contacto.", 0, ""),
+            ("Jorge Morales", "jmorales@fletesnorte.example", "59899100009", "Fletes Norte (6 veh)", "AD_01_GPS_OBJECCION_7S", "IwAR1009", "fb.1.1700001009.IwAR1009", "fb.1.1700001009.8819", 78, 720, "PERDIDO", 0.0, "Presupuesto congelado hasta Q1", "Pidió retomar en marzo.", 0, ""),
+            ("Nicolás Vera", "nvera@autoservice.example", "59899100010", "Taller Chico (2 veh)", "AD_07_STATIC_DESCUENTO_FRIO", "IwAR1010", "fb.1.1700001010.IwAR1010", "fb.1.1700001010.8820", 35, 180, "PERDIDO", 0.0, "Fuera de perfil / buscaba gratis", "Confirmó que anuncio de descuento atrae tráfico no calificado.", 0, ""),
         ]
 
         for d in deals:
             conn.execute(
                 """
                 INSERT INTO deals (
-                    lead_name, lead_email, company, ad_id, fbclid, quiz_score,
-                    estimated_roi_usd, stage, deal_value_usd, loss_reason, notes, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    lead_name, lead_email, lead_phone, company, ad_id, fbclid, fbc, fbp, quiz_score,
+                    estimated_roi_usd, stage, deal_value_usd, loss_reason, notes,
+                    capi_purchase_sent, capi_event_id, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (*d, now, now),
             )
 
         log_action(conn, "el-juez", "creative", "AD_06_TALKING_HEAD_IA_GEN", "DESCARTAR", "Apagado automático: gastó $138 sin leads calificados (Hook 11.8%).")
-        log_action(conn, "el-juez", "creative", "AD_07_STATIC_DESCUENTO_FRIO", "DESCARTAR", "Apagado comercial: atrajo curiosos fuera de perfil (<5 vehículos), $0 caja.")
+        log_action(conn, "el-juez", "creative", "AD_07_STATIC_DESCUENTO_FRIO", "DESCARTAR", "Apagado comercial: atrajo curiosos fuera de perfil, $0 caja.")
         log_action(conn, "operador", "creative", "AD_01_GPS_OBJECCION_7S", "ESCALAR", "Subido presupuesto +25% tras cerrar 2 ventas reales ($2.592 caja).")
-        log_action(conn, "operador", "deal", "1", "GANADO", "Distribuidora Sur cerrada ($1.440) atribuida a AD_01_GPS_OBJECCION_7S.")
+        log_action(conn, "capi-offline", "deal", "1", "PURCHASE_CAPI", "Evento Purchase ($1.440) registrado para deal_1.")
         conn.commit()
 
 

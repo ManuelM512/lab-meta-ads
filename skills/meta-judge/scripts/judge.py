@@ -21,6 +21,8 @@ import datetime as dt
 import html
 import json
 import os
+import random
+import re
 import shutil
 import subprocess
 import sys
@@ -154,7 +156,105 @@ def classify_creative_matrix(
     )
 
 
-def evaluate_ad(ad: dict[str, Any], cfg: argparse.Namespace) -> dict[str, Any]:
+def bayesian_cpa_analysis(
+    spend: float,
+    clicks: int,
+    purchases: int,
+    max_cpa: float,
+    scale_max_cpa: float,
+    draws: int = 2000,
+) -> dict[str, Any]:
+    """
+    Beta-Binomial posterior over click->purchase conversion rate (seeded for reproducibility).
+    Computes P(CPA > max_cpa), P(CPA <= scale_max_cpa), 90% credible interval for CPA,
+    and expected loss per conversion if the ad continues running.
+    """
+    if clicks <= 0 or spend <= 0:
+        return {
+            "prob_exceeds_max_cpa": None,
+            "prob_scalable_cpa": None,
+            "expected_loss_usd": None,
+            "cpa_ci_low": None,
+            "cpa_ci_high": None,
+        }
+
+    cpc = spend / clicks
+    # Weakly informative prior centered around ~2.5% CVR
+    alpha_post = 1.0 + max(0, purchases)
+    beta_post = 39.0 + max(0, clicks - purchases)
+
+    rng = random.Random(42 + clicks * 17 + purchases * 31)
+    cpas: list[float] = []
+    exceeds = 0
+    scalable = 0
+    loss_acc = 0.0
+    cap_cpa = max_cpa * 5.0
+
+    for _ in range(draws):
+        cvr = rng.betavariate(alpha_post, beta_post)
+        est_cpa = min(cpc / max(cvr, 1e-6), cap_cpa)
+        cpas.append(est_cpa)
+        if est_cpa > max_cpa:
+            exceeds += 1
+            loss_acc += est_cpa - max_cpa
+        if est_cpa <= scale_max_cpa:
+            scalable += 1
+
+    cpas.sort()
+    ci_low = round(cpas[int(draws * 0.05)], 2)
+    ci_high = round(cpas[int(draws * 0.95)], 2)
+    return {
+        "prob_exceeds_max_cpa": round((exceeds / draws) * 100.0, 1),
+        "prob_scalable_cpa": round((scalable / draws) * 100.0, 1),
+        "expected_loss_usd": round(loss_acc / draws, 2),
+        "cpa_ci_low": ci_low,
+        "cpa_ci_high": ci_high,
+    }
+
+
+def check_claims_compliance(ad: dict[str, Any], rules: list[dict[str, Any]]) -> list[dict[str, str]]:
+    if not rules:
+        return []
+    blob = " | ".join(
+        str(ad.get(k, "") or "") for k in ("ad_name", "angle", "hook_0_3s", "copy", "body")
+    )
+    hits: list[dict[str, str]] = []
+    for r in rules:
+        pat = r.get("pattern", "")
+        if not pat:
+            continue
+        if re.search(pat, blob, flags=re.IGNORECASE):
+            hits.append({"id": str(r.get("id", "RULE")), "reason": str(r.get("reason", "Patrón prohibido"))})
+    return hits
+
+
+def resolve_offer_max_cpa(
+    ad: dict[str, Any],
+    offers_map: dict[str, dict[str, Any]],
+    default_max_cpa: float,
+) -> tuple[float, str]:
+    if ad.get("offer_max_cpa") is not None:
+        return float(ad["offer_max_cpa"]), str(ad.get("offer_id") or "custom")
+    if ad.get("offer_ltv_usd") is not None:
+        margin = float(ad.get("offer_margin_pct") or 0.75)
+        return round(float(ad["offer_ltv_usd"]) * margin / 3.0, 2), str(ad.get("offer_id") or "ltv")
+    oid = str(ad.get("offer_id") or "")
+    if oid and oid in offers_map:
+        o = offers_map[oid]
+        if o.get("max_cpa_usd") is not None:
+            return float(o["max_cpa_usd"]), oid
+        if o.get("ltv_usd") is not None:
+            margin = float(o.get("margin_pct") or 0.75)
+            return round(float(o["ltv_usd"]) * margin / 3.0, 2), oid
+    return default_max_cpa, oid or "global"
+
+
+def evaluate_ad(
+    ad: dict[str, Any],
+    cfg: argparse.Namespace,
+    offers_map: dict[str, dict[str, Any]] | None = None,
+    claims_rules: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
     spend = float(ad.get("spend", 0.0) or 0.0)
     impressions = int(ad.get("impressions", 0) or 0)
     clicks = int(ad.get("clicks", 0) or 0)
@@ -174,44 +274,51 @@ def evaluate_ad(ad: dict[str, Any], cfg: argparse.Namespace) -> dict[str, Any]:
         hook_rate, hold_rate, cfg.hook_threshold, cfg.hold_threshold
     )
 
-    scale_max_cpa = cfg.scale_max_cpa if cfg.scale_max_cpa is not None else cfg.max_cpa * 0.75
+    eff_max_cpa, offer_label = resolve_offer_max_cpa(ad, offers_map or {}, cfg.max_cpa)
+    scale_max_cpa = cfg.scale_max_cpa if cfg.scale_max_cpa is not None else eff_max_cpa * 0.75
+    bayes = bayesian_cpa_analysis(spend, clicks, purchases, eff_max_cpa, scale_max_cpa)
+    violations = check_claims_compliance(ad, claims_rules or [])
+    p_bad = bayes["prob_exceeds_max_cpa"]
+    p_scale = bayes["prob_scalable_cpa"]
+    exp_loss = bayes["expected_loss_usd"]
 
-    if purchases == 0 and spend < cfg.min_spend_eval:
-        verdict = "ESPERAR_DATOS"
+    if violations:
+        verdict = "CLAIM_BLOQUEADO"
+        priority = "ALTA"
+        v_txt = "; ".join(f"{v['id']} ({v['reason']})" for v in violations)
+        reason = f"Violación de compliance en copy/hook: {v_txt}"
+        action = "Pausar y reescribir copy antes de escalar o publicar."
+    elif (purchases == 0 and spend < cfg.min_spend_eval) or (clicks < cfg.min_clicks_eval and spend < cfg.max_spend_no_sale):
+        verdict = "MUESTRA_INSUFICIENTE" if clicks < cfg.min_clicks_eval and spend >= cfg.min_spend_eval else "ESPERAR_DATOS"
         priority = "BAJA"
-        reason = f"Gasto ${spend:.2f} menor al mínimo de evaluación (${cfg.min_spend_eval:.0f}). Dejar correr."
-        action = "No tocar. Reevaluar mañana."
-    elif purchases == 0 and spend >= cfg.max_spend_no_sale:
+        reason = f"Muestra chica (gasto ${spend:.2f}, {clicks}/{cfg.min_clicks_eval} clics). P(CPA>${eff_max_cpa:.0f})={fmt_pct(p_bad)}."
+        action = f"Bloquear decisión hasta alcanzar n_min={cfg.min_clicks_eval} clics o tope de gasto."
+    elif (purchases == 0 and spend >= cfg.max_spend_no_sale) or (p_bad is not None and p_bad >= 80.0 and (purchases == 0 or (cpa is not None and cpa > eff_max_cpa))):
         verdict = "APAGAR"
         priority = "ALTA"
-        reason = f"Gastó ${spend:.2f} sin ventas (límite ${cfg.max_spend_no_sale:.0f}). {matrix_note}"
+        reason = f"Riesgo Bayesiano alto: P(CPA>${eff_max_cpa:.0f})={fmt_pct(p_bad)}, pérdida esp. {fmt_money(exp_loss)} (oferta {offer_label}). {matrix_note}"
         action = "Pausar anuncio hoy y registrar fallo en memoria."
-    elif purchases > 0 and cpa is not None and cpa > cfg.max_cpa:
-        verdict = "APAGAR"
-        priority = "ALTA"
-        reason = f"CPA ${cpa:.2f} supera tope rentable (${cfg.max_cpa:.0f}). {matrix_note}"
-        action = "Pausar o bajar presupuesto; no escala rentable."
-    elif purchases >= cfg.scale_min_purchases and cpa is not None and cpa <= scale_max_cpa:
+    elif purchases >= cfg.scale_min_purchases and cpa is not None and cpa <= scale_max_cpa and (p_scale is None or p_scale >= 65.0):
         verdict = "ESCALAR"
         priority = "ALTA"
-        reason = f"{purchases} compras a CPA ${cpa:.2f} (<= ${scale_max_cpa:.0f}) y ROAS {roas:.2f}x."
-        action = "Subir presupuesto +25% o duplicar ad set + producir 3 variaciones del gancho."
+        reason = f"{purchases} compras a CPA ${cpa:.2f} (tope oferta ${eff_max_cpa:.0f}), P(escalable)={fmt_pct(p_scale)}, ROAS {roas:.2f}x."
+        action = "Subir presupuesto +20% y producir 3 variaciones del gancho."
     elif purchases == 0 and cfg.min_spend_eval <= spend < cfg.max_spend_no_sale:
         if quadrant == "BAJO_HOOK_ALTO_HOLD":
             verdict = "ITERAR_HOOK"
             priority = "MEDIA"
-            reason = f"Sin ventas aún (${spend:.2f}), pero Hold Rate alto ({hold_rate:.1f}%)."
+            reason = f"Sin ventas aún (${spend:.2f}), Hold alto ({hold_rate:.1f}%), P(CPA>tope)={fmt_pct(p_bad)}."
             action = "Grabar 3 nuevos hooks de 0-3s manteniendo exactamente el mismo cuerpo."
         elif quadrant == "ALTO_HOOK_BAJO_HOLD":
             verdict = "ITERAR_CUERPO"
             priority = "MEDIA"
-            reason = f"Hook fuerte ({hook_rate:.1f}%), pero caída rápida (Hold {hold_rate:.1f}%)."
+            reason = f"Hook fuerte ({hook_rate:.1f}%), caída rápida (Hold {hold_rate:.1f}%)."
             action = "Recortar segundos 4-12 y mostrar demo del resultado antes."
         elif quadrant == "ALTO_HOOK_ALTO_HOLD":
             verdict = "REVISAR_LANDING"
             priority = "MEDIA"
             reason = f"Retención excelente (Hook {hook_rate:.1f}% / Hold {hold_rate:.1f}%) con 0 compras."
-            action = "Auditar promesa del quiz/landing, fricción de checkout y precio."
+            action = "Auditar promesa del quiz/landing, fricción del email y oferta."
         else:
             verdict = "APAGAR"
             priority = "ALTA"
@@ -220,13 +327,15 @@ def evaluate_ad(ad: dict[str, Any], cfg: argparse.Namespace) -> dict[str, Any]:
     else:
         verdict = "MANTENER"
         priority = "BAJA"
-        reason = f"Rendimiento dentro de zona tolerable ({purchases} compras, gasto ${spend:.2f})."
-        action = "Mantener activo 24-48h más y monitorear fatiga."
+        reason = f"Zona intermedia ({purchases} compras, CPA {fmt_money(cpa)}, P(CPA>${eff_max_cpa:.0f})={fmt_pct(p_bad)})."
+        action = "Mantener activo 24-48h más para estrechar intervalo Bayesiano."
 
     return {
         "ad_id": str(ad.get("ad_id", "")),
         "ad_name": str(ad.get("ad_name", "Sin nombre")),
         "campaign_name": str(ad.get("campaign_name", "")),
+        "offer_id": offer_label,
+        "offer_max_cpa": eff_max_cpa,
         "angle": str(ad.get("angle", "")),
         "hook_0_3s": str(ad.get("hook_0_3s", "")),
         "spend": spend,
@@ -242,6 +351,12 @@ def evaluate_ad(ad: dict[str, Any], cfg: argparse.Namespace) -> dict[str, Any]:
         "revenue": revenue,
         "cpa": cpa,
         "roas": roas,
+        "prob_exceeds_max_cpa": p_bad,
+        "prob_scalable_cpa": p_scale,
+        "expected_loss_usd": exp_loss,
+        "cpa_ci_low": bayes["cpa_ci_low"],
+        "cpa_ci_high": bayes["cpa_ci_high"],
+        "compliance_violations": violations,
         "quadrant": quadrant,
         "verdict": verdict,
         "priority": priority,
@@ -297,7 +412,7 @@ def append_memory(memory_path: Path, run_date: str, evaluated: list[dict[str, An
 def verdict_badge_class(verdict: str) -> str:
     if verdict == "ESCALAR":
         return "tag-ok"
-    if verdict == "APAGAR":
+    if verdict in {"APAGAR", "CLAIM_BLOQUEADO"}:
         return "tag-danger"
     if verdict in {"ITERAR_HOOK", "ITERAR_CUERPO", "REVISAR_LANDING"}:
         return "tag-warn"
@@ -348,9 +463,8 @@ def render_html_report(
               </td>
               <td class="num">{fmt_money(r['spend'])}</td>
               <td class="num">{r['purchases']}</td>
-              <td class="num">{fmt_money(r['cpa'])}</td>
-              <td class="num">{fmt_pct(r['hook_rate'])}</td>
-              <td class="num">{fmt_pct(r['hold_rate'])}</td>
+              <td class="num">{fmt_money(r['cpa'])}<br><span class="muted">P&gt;tope: {fmt_pct(r['prob_exceeds_max_cpa'])}</span></td>
+              <td class="num">{fmt_pct(r['hook_rate'])} / {fmt_pct(r['hold_rate'])}</td>
               <td><span class="tag {badge}">{html.escape(r['verdict'])}</span></td>
               <td>{html.escape(r['action'])}<br><span class="muted">{html.escape(r['reason'])}</span></td>
             </tr>
@@ -484,9 +598,8 @@ def render_html_report(
               <th>Anuncio / Campaña</th>
               <th class="num">Gasto</th>
               <th class="num">Compras</th>
-              <th class="num">CPA</th>
-              <th class="num">Hook 3s</th>
-              <th class="num">Hold</th>
+              <th class="num">CPA / Bayes</th>
+              <th class="num">Hook / Hold</th>
               <th>Veredicto</th>
               <th>Acción y Diagnóstico</th>
             </tr>
@@ -568,6 +681,9 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--scale-max-cpa", type=float, default=None)
     p.add_argument("--scale-min-purchases", type=int, default=2)
     p.add_argument("--min-spend-eval", type=float, default=30.0)
+    p.add_argument("--min-clicks-eval", type=int, default=50, help="n_min de clics antes de emitir veredicto definitivo")
+    p.add_argument("--offers-json", type=Path, default=None, help="JSON opcional con guardrails (ltv_usd, margin_pct, max_cpa_usd) por offer_id")
+    p.add_argument("--claims-file", type=Path, default=None, help="JSON opcional con patrones de copy prohibidos (compliance)")
     p.add_argument("--hook-threshold", type=float, default=25.0)
     p.add_argument("--hold-threshold", type=float, default=15.0)
     p.add_argument("--memory-file", type=Path, default=DEFAULT_MEMORY_FILE)
@@ -668,8 +784,21 @@ def main() -> int:
             return 2
         data = json.loads(cfg.input.read_text(encoding="utf-8"))
 
+    offers_map: dict[str, dict[str, Any]] = {}
+    if cfg.offers_json and cfg.offers_json.exists():
+        raw_offers = json.loads(cfg.offers_json.read_text(encoding="utf-8"))
+        if isinstance(raw_offers, dict):
+            offers_map = raw_offers
+        elif isinstance(raw_offers, list):
+            offers_map = {str(o["id"]): o for o in raw_offers if isinstance(o, dict) and o.get("id")}
+
+    claims_rules: list[dict[str, Any]] = []
+    if cfg.claims_file and cfg.claims_file.exists():
+        raw_claims = json.loads(cfg.claims_file.read_text(encoding="utf-8"))
+        claims_rules = raw_claims.get("forbidden_patterns", []) if isinstance(raw_claims, dict) else []
+
     ads = data.get("ads", [])
-    evaluated = [evaluate_ad(ad, cfg) for ad in ads]
+    evaluated = [evaluate_ad(ad, cfg, offers_map=offers_map, claims_rules=claims_rules) for ad in ads]
 
     written = 0
     if not cfg.no_memory_write:
@@ -686,20 +815,21 @@ def main() -> int:
 
     print(f"\n=== EL JUEZ v2 — Parte Diario ({run_date}) ===")
     print(f"Cuenta: {data.get('account_name', 'N/A')} | Anuncios: {len(evaluated)}")
-    print("-" * 102)
-    print(f"{'ANUNCIO':36} {'GASTO':>9} {'COMP':>5} {'CPA':>9} {'HOOK':>7} {'HOLD':>7}  {'VEREDICTO':16}")
-    print("-" * 102)
+    print("-" * 116)
+    print(f"{'ANUNCIO':34} {'GASTO':>8} {'COMP':>4} {'CPA':>8} {'P>TOPE':>7} {'HOOK':>6} {'HOLD':>6}  {'VEREDICTO':20}")
+    print("-" * 116)
     for r in evaluated:
         print(
-            f"{r['ad_name'][:36]:36} "
-            f"{fmt_money(r['spend']):>9} "
-            f"{r['purchases']:>5} "
-            f"{fmt_money(r['cpa']):>9} "
-            f"{fmt_pct(r['hook_rate']):>7} "
-            f"{fmt_pct(r['hold_rate']):>7}  "
-            f"{r['verdict']:16}"
+            f"{r['ad_name'][:34]:34} "
+            f"{fmt_money(r['spend']):>8} "
+            f"{r['purchases']:>4} "
+            f"{fmt_money(r['cpa']):>8} "
+            f"{fmt_pct(r['prob_exceeds_max_cpa']):>7} "
+            f"{fmt_pct(r['hook_rate']):>6} "
+            f"{fmt_pct(r['hold_rate']):>6}  "
+            f"{r['verdict']:20}"
         )
-    print("-" * 102)
+    print("-" * 116)
     print(f"[OK] Memoria actualizada: +{written} registros en {cfg.memory_file}")
     print(f"[OK] Reporte HTML generado: {out_path}")
     if cfg.push_command_center:

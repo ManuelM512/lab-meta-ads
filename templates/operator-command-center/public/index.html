@@ -380,13 +380,51 @@
       </div>
     </section>
 
-    <!-- 05. PIPELINE COMERCIAL / CRM -->
+    <!-- 05. OFERTAS Y REGISTRO DE EXPERIMENTOS (P2.8) -->
     <section>
       <div class="sec-head">
         <span class="sec-num">05</span>
-        <h2>Pipeline Comercial (CRM Conectado por Anuncio de Origen)</h2>
+        <h2>Rendimiento por Oferta y Registro de Experimentos</h2>
       </div>
-      <p class="lead-p">Cuando el comercial mueve un lead a <strong>GANADO</strong> y carga el monto real cobrado, la <strong>Caja Real</strong> y el <strong>ROAS</strong> del anuncio que lo trajo se recalculan al instante.</p>
+      <p class="lead-p">Separa el impacto de la <strong>oferta</strong> (precio, garantía, risk reversal) del impacto del hook creativo, y pre-registra hipótesis con criterio de muerte explícito.</p>
+      <div class="table-wrap" style="margin-bottom:20px;">
+        <table>
+          <thead>
+            <tr>
+              <th>Oferta / Risk Reversal</th>
+              <th class="num">Precio</th>
+              <th class="num">Tope CPA</th>
+              <th class="num">Gasto</th>
+              <th class="num">Leads Cal.</th>
+              <th class="num">Caja ($)</th>
+              <th class="num">ROAS</th>
+            </tr>
+          </thead>
+          <tbody id="byOfferBody"></tbody>
+        </table>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Experimento · Variable</th>
+              <th>Hipótesis y Criterio de Muerte</th>
+              <th>Estado</th>
+              <th>Resultado / Aprendizaje</th>
+            </tr>
+          </thead>
+          <tbody id="experimentsBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 06. PIPELINE COMERCIAL / CRM -->
+    <section>
+      <div class="sec-head">
+        <span class="sec-num">06</span>
+        <h2>Pipeline Comercial (CRM + Meta CAPI Offline Purchase)</h2>
+      </div>
+      <p class="lead-p">Cuando el comercial mueve un lead a <strong>GANADO</strong> y guarda el monto real cobrado, la <strong>Caja Real</strong> y el <strong>ROAS</strong> se recalculan al instante y se dispara el evento <code>Purchase</code> offline hacia Meta CAPI (<code>DRY_RUN=true</code> por defecto).</p>
       <div class="table-wrap">
         <table>
           <thead>
@@ -396,6 +434,7 @@
               <th class="num">Quiz / ROI est.</th>
               <th>Etapa Comercial</th>
               <th class="num">Valor USD</th>
+              <th>CAPI Purchase</th>
               <th>Acción</th>
             </tr>
           </thead>
@@ -404,11 +443,11 @@
       </div>
     </section>
 
-    <!-- 06. BITÁCORA DEL OPERADOR -->
+    <!-- 07. BITÁCORA DEL OPERADOR -->
     <section>
       <div class="sec-head">
-        <span class="sec-num">06</span>
-        <h2>Bitácora de Decisiones (Operador + El Juez + Quiz)</h2>
+        <span class="sec-num">07</span>
+        <h2>Bitácora de Decisiones (Operador + El Juez + Quiz + CAPI)</h2>
       </div>
       <div class="table-wrap">
         <table>
@@ -579,6 +618,28 @@
         </tr>
       `).join('');
 
+      // By Offer & Experiments
+      document.getElementById('byOfferBody').innerHTML = (data.by_offer || []).map(o => `
+        <tr>
+          <td><strong>${esc(o.offer_name)}</strong><span class="sub-muted">${esc(o.risk_reversal)}</span></td>
+          <td class="num">${money(o.price_usd)}</td>
+          <td class="num">${money(o.max_cpa_usd)}</td>
+          <td class="num">${money(o.spend)}</td>
+          <td class="num">${o.qualified}</td>
+          <td class="num"><strong>${money(o.revenue)}</strong></td>
+          <td class="num"><strong>${Number(o.roas).toFixed(1)}x</strong></td>
+        </tr>
+      `).join('');
+
+      document.getElementById('experimentsBody').innerHTML = (data.experiments || []).map(e => `
+        <tr>
+          <td><strong>${esc(e.name)}</strong><span class="sub-muted">Var: <code>${esc(e.variable_tested)}</code> · n&ge;${e.min_sample_n}</span></td>
+          <td>${esc(e.hypothesis)}<span class="sub-muted">Kill: ${esc(e.kill_criterion)}</span></td>
+          <td><span class="tag ${statusTagClass(e.status === 'GANADOR' ? 'ESCALANDO' : (e.status === 'DESCARTADO' ? 'DESCARTADO' : 'MEDIA'))}">${esc(e.status)}</span></td>
+          <td>${esc(e.result_summary || '—')}<span class="sub-muted">${esc(e.learning || '')}</span></td>
+        </tr>
+      `).join('');
+
       // Deals CRM
       const stages = ['NUEVO', 'EXCEL_RECIBIDO', 'DEMO_AGENDADA', 'PROPUESTA', 'GANADO', 'PERDIDO'];
       document.getElementById('dealsBody').innerHTML = data.deals.map(d => `
@@ -599,6 +660,9 @@
           </td>
           <td class="num">
             <input type="number" id="val_${d.id}" value="${Number(d.deal_value_usd || 0)}" style="width:92px; text-align:right;" />
+          </td>
+          <td>
+            ${d.capi_event_id ? `<span class="tag tag-teal">${esc(d.capi_event_id)}</span>` : '<span class="sub-muted">—</span>'}
           </td>
           <td>
             <button class="btn btn-teal btn-sm" onclick="saveDeal(${d.id})">Guardar</button>

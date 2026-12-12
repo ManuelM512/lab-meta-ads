@@ -1,0 +1,56 @@
+{
+  "slug": "b2b-saas-vertical-demo",
+  "source": "Comentarios públicos de muestra (anuncios y foros del rubro)",
+  "comments": [
+    {
+      "author": "user_m1",
+      "text": "Ya probamos otro software el año pasado y mis empleados nunca cargaron nada porque pierden tiempo en la computadora.",
+      "url": "https://www.reddit.com/r/smallbusiness/comments/example1/"
+    },
+    {
+      "author": "user_m2",
+      "text": "Se ve lindo en la demo pero cobrar $150 al mes por algo que hoy llevamos en Excel me parece carísimo.",
+      "url": "https://www.reddit.com/r/smallbusiness/comments/example2/"
+    },
+    {
+      "author": "user_m3",
+      "text": "Ya tenemos GPS en todos los vehículos, ¿para qué pagaría otro sistema aparte?",
+      "url": "https://www.reddit.com/r/fleetmanagement/comments/example3/"
+    },
+    {
+      "author": "user_m4",
+      "text": "El problema de migrar es que tenemos 4 años de historial en planillas y no tengo tiempo de pasar todo a mano.",
+      "url": "https://www.reddit.com/r/indesign/comments/example4/"
+    },
+    {
+      "author": "user_m5",
+      "text": "Con el proveedor anterior nos cobraban cada ajuste aparte y el soporte tardaba una semana en contestar.",
+      "url": "https://www.reddit.com/r/AutoMechanics/comments/example5/"
+    },
+    {
+      "author": "user_m6",
+      "text": "¿Cómo sé que de verdad ahorra plata y no es puro humo de marketing? Muestren un caso real con números.",
+      "url": "https://www.reddit.com/r/smallbusiness/comments/example6/"
+    },
+    {
+      "author": "user_m7",
+      "text": "Con las manos engrasadas nadie en mi taller se va a sentar a tipear órdenes en una PC.",
+      "url": "https://www.reddit.com/r/AutoMechanics/comments/example7/"
+    },
+    {
+      "author": "user_m8",
+      "text": "Si se me cae internet en el galpón o en la ruta, ¿me quedo trabado sin poder cerrar una orden?",
+      "url": "https://www.reddit.com/r/fleetmanagement/comments/example8/"
+    },
+    {
+      "author": "user_m9",
+      "text": "EasyCatalog cuesta más de $1.400 al año por licencia, es impagable para un estudio chico.",
+      "url": "https://www.reddit.com/r/indesign/comments/example9/"
+    },
+    {
+      "author": "user_m10",
+      "text": "No quiero pasar dos meses capacitando al equipo para que al mes vuelvan al cuaderno.",
+      "url": "https://www.reddit.com/r/smallbusiness/comments/example10/"
+    }
+  ]
+}

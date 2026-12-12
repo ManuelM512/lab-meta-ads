@@ -19,10 +19,12 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import hashlib
 import html as html_lib
 import json
 import os
 import re
+import sqlite3
 import sys
 import time
 import urllib.parse
@@ -147,6 +149,166 @@ def _first_non_empty(*vals: Any) -> str:
     return fallback
 
 
+def _normalize_media_key(url: str) -> str:
+    """Strip expiring CDN query parameters so identical creatives share the same media key."""
+    if not url:
+        return ""
+    parsed = urllib.parse.urlparse(url)
+    return Path(parsed.path).name.lower()
+
+
+def compute_fingerprint(page_id: str, body: str, media_url: str) -> str:
+    norm_body = re.sub(r"\s+", " ", (body or "").strip().lower())
+    norm_body = re.sub(r"https?://\S+", "", norm_body).strip()
+    media_key = _normalize_media_key(media_url)
+    raw_key = f"{page_id.strip()}|{norm_body}|{media_key}"
+    return hashlib.sha256(raw_key.encode("utf-8")).hexdigest()[:16]
+
+
+def deduplicate_ads(ads: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], int]:
+    """Collapse duplicate creatives (same page_id + normalized body + media key) into one record."""
+    groups: dict[str, list[dict[str, Any]]] = {}
+    for ad in ads:
+        fp = ad.get("fingerprint") or compute_fingerprint(
+            str(ad.get("page_id", "")),
+            str(ad.get("body", "")),
+            str(ad.get("video_url") or ad.get("preview_url") or ""),
+        )
+        ad["fingerprint"] = fp
+        groups.setdefault(fp, []).append(ad)
+
+    deduped: list[dict[str, Any]] = []
+    collapsed_groups = 0
+    for grp in groups.values():
+        grp.sort(
+            key=lambda a: (
+                int(a.get("days_active") or 0),
+                int(a.get("eu_total_reach") or 0),
+                int(a.get("variations_count") or 1),
+            ),
+            reverse=True,
+        )
+        rep = dict(grp[0])
+        if len(grp) > 1:
+            collapsed_groups += 1
+        rep["duplicate_count"] = len(grp)
+        rep["duplicate_ad_ids"] = [str(x.get("ad_archive_id", "")) for x in grp]
+        rep["variations_count"] = max(int(rep.get("variations_count") or 1), len(grp))
+        deduped.append(rep)
+
+    deduped.sort(key=lambda a: (a["days_active"], a["variations_count"]), reverse=True)
+    return deduped, collapsed_groups
+
+
+def save_ad_snapshots(db_path: Path, slug: str, country: str, ads: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """Persist daily ad snapshots in SQLite instead of overwriting history across runs."""
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    snap_date = dt.date.today().isoformat()
+    conn = sqlite3.connect(str(db_path))
+    try:
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS ad_snapshots (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                snapshot_date TEXT NOT NULL,
+                slug TEXT NOT NULL,
+                country TEXT NOT NULL,
+                ad_archive_id TEXT NOT NULL,
+                fingerprint TEXT NOT NULL,
+                page_name TEXT NOT NULL,
+                days_active INTEGER NOT NULL,
+                variations_count INTEGER NOT NULL,
+                duplicate_count INTEGER NOT NULL DEFAULT 1,
+                eu_total_reach INTEGER,
+                data_quality TEXT NOT NULL DEFAULT 'missing',
+                is_active INTEGER NOT NULL DEFAULT 1,
+                UNIQUE(snapshot_date, slug, ad_archive_id)
+            )
+            """
+        )
+        for ad in ads:
+            conn.execute(
+                """
+                INSERT INTO ad_snapshots (
+                    snapshot_date, slug, country, ad_archive_id, fingerprint, page_name,
+                    days_active, variations_count, duplicate_count, eu_total_reach, data_quality, is_active
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(snapshot_date, slug, ad_archive_id) DO UPDATE SET
+                    days_active=excluded.days_active,
+                    variations_count=excluded.variations_count,
+                    duplicate_count=excluded.duplicate_count,
+                    eu_total_reach=COALESCE(excluded.eu_total_reach, ad_snapshots.eu_total_reach),
+                    data_quality=excluded.data_quality,
+                    is_active=excluded.is_active
+                """,
+                (
+                    snap_date,
+                    slug,
+                    country,
+                    str(ad["ad_archive_id"]),
+                    str(ad.get("fingerprint", "")),
+                    str(ad.get("page_name", "")),
+                    int(ad.get("days_active") or 0),
+                    int(ad.get("variations_count") or 1),
+                    int(ad.get("duplicate_count") or 1),
+                    ad.get("eu_total_reach"),
+                    str(ad.get("data_quality") or "missing"),
+                    1 if ad.get("is_active", True) else 0,
+                ),
+            )
+        conn.commit()
+
+        history: dict[str, dict[str, Any]] = {}
+        for ad in ads:
+            fp = str(ad.get("fingerprint", ""))
+            row = conn.execute(
+                "SELECT MIN(snapshot_date), COUNT(DISTINCT snapshot_date) FROM ad_snapshots WHERE fingerprint = ?",
+                (fp,),
+            ).fetchone()
+            history[fp] = {
+                "first_seen_snapshot": row[0] if row else snap_date,
+                "snapshots_seen": int(row[1]) if row and row[1] else 1,
+            }
+        return history
+    finally:
+        conn.close()
+
+
+def _parse_eu_reach_from_text(text: str) -> int | None:
+    """Fallback parser for EU Transparency modal text (English/Spanish)."""
+    patterns = [
+        r"(?:EU\s+total\s+reach|Total\s+reach|Alcance\s+total(?:\s+en\s+la\s+UE)?)[:\s]+([0-9][0-9.,\s]{0,14})",
+        r"([0-9][0-9.,]{1,12})\s+(?:people\s+reached\s+in\s+the\s+EU|personas\s+alcanzadas\s+en\s+la\s+UE)",
+    ]
+    for pat in patterns:
+        m = re.search(pat, text, flags=re.IGNORECASE)
+        if m:
+            digits = re.sub(r"[^0-9]", "", m.group(1))
+            if digits:
+                val = int(digits)
+                if val > 0:
+                    return val
+    return None
+
+
+def _extract_reach_from_payload(payload: Any) -> int | None:
+    if isinstance(payload, dict):
+        if "eu_total_reach" in payload and isinstance(payload["eu_total_reach"], (int, float)) and payload["eu_total_reach"] > 0:
+            return int(payload["eu_total_reach"])
+        for v in payload.values():
+            if isinstance(v, (dict, list)):
+                found = _extract_reach_from_payload(v)
+                if found:
+                    return found
+    elif isinstance(payload, list):
+        for item in payload:
+            if isinstance(item, (dict, list)):
+                found = _extract_reach_from_payload(item)
+                if found:
+                    return found
+    return None
+
+
 def normalize_ad(raw: dict[str, Any], now_ts: float, cpm_b2b: float, freq: float) -> dict[str, Any]:
     ad_id = str(raw.get("ad_archive_id") or raw.get("adArchiveID") or "")
     snap = raw.get("snapshot") or {}
@@ -202,15 +364,19 @@ def normalize_ad(raw: dict[str, Any], now_ts: float, cpm_b2b: float, freq: float
     link_url = _first_non_empty(snap.get("link_url"), first_card.get("link_url"))
     caption = _first_non_empty(snap.get("caption"), first_card.get("caption"))
 
-    # EU / DSA transparency reach
+    # EU / DSA transparency reach — never fake 0 spend when reach is missing
     aaa = raw.get("aaa_info") if isinstance(raw.get("aaa_info"), dict) else {}
     eu_reach = aaa.get("eu_total_reach")
     if eu_reach is None:
         eu_reach = raw.get("eu_total_reach")
     eu_reach_int = int(eu_reach) if isinstance(eu_reach, (int, float)) and eu_reach > 0 else None
+    data_quality = "ok" if eu_reach_int is not None else "missing"
     est_eu_spend = (
         round((eu_reach_int * freq / 1000.0) * cpm_b2b) if eu_reach_int else None
     )
+
+    page_id = str(raw.get("page_id") or snap.get("page_id") or "")
+    fingerprint = compute_fingerprint(page_id, body, video_url or preview_url)
 
     collation_count = raw.get("collation_count") or 1
     if not isinstance(collation_count, int) or collation_count < 1:
@@ -232,9 +398,12 @@ def normalize_ad(raw: dict[str, Any], now_ts: float, cpm_b2b: float, freq: float
 
     return {
         "ad_archive_id": ad_id,
+        "fingerprint": fingerprint,
+        "duplicate_count": 1,
+        "duplicate_ad_ids": [ad_id],
         "permalink": f"https://www.facebook.com/ads/library/?id={ad_id}",
         "page_name": _first_non_empty(raw.get("page_name"), snap.get("page_name"), "Unknown"),
-        "page_id": str(raw.get("page_id") or snap.get("page_id") or ""),
+        "page_id": page_id,
         "is_active": bool(raw.get("is_active", True)),
         "start_date": start_iso,
         "days_active": days_active,
@@ -251,6 +420,7 @@ def normalize_ad(raw: dict[str, Any], now_ts: float, cpm_b2b: float, freq: float
         "image_url": image_url,
         "video_url": video_url,
         "eu_total_reach": eu_reach_int,
+        "data_quality": data_quality,
         "est_eu_spend_usd": est_eu_spend,
         "local_preview": "",
         "local_video": "",
@@ -355,6 +525,69 @@ def scrape_meta_ad_library(
     # Sort longest-running & highest-variation winners first
     normalized.sort(key=lambda a: (a["days_active"], a["variations_count"]), reverse=True)
     return normalized, warning
+
+
+def enrich_eu_reach_details(
+    ads: list[dict[str, Any]],
+    cpm_b2b: float,
+    freq: float,
+    limit: int = 5,
+    headless: bool = True,
+) -> int:
+    """Open individual EU Ad Library detail pages to extract aaa_info.eu_total_reach when missing."""
+    targets = [a for a in ads if a.get("eu_total_reach") is None][:limit]
+    if not targets:
+        return 0
+    enriched = 0
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=headless)
+        context = browser.new_context(viewport={"width": 1280, "height": 900}, locale="en-US")
+        page = context.new_page()
+        for ad in targets:
+            found_reach: list[int] = []
+
+            def on_resp(resp: Response) -> None:
+                if "graphql" in resp.url and resp.status == 200:
+                    try:
+                        txt = resp.text()
+                        if "eu_total_reach" in txt:
+                            for line in txt.splitlines():
+                                line = line.strip()
+                                if line.startswith("for (;;);"):
+                                    line = line[9:].strip()
+                                if not line.startswith("{"):
+                                    continue
+                                val = _extract_reach_from_payload(json.loads(line))
+                                if val:
+                                    found_reach.append(val)
+                    except Exception:
+                        pass
+
+            page.on("response", on_resp)
+            try:
+                page.goto(ad["permalink"], wait_until="domcontentloaded", timeout=25000)
+                page.wait_for_timeout(2800)
+                for tab_lbl in ("EU transparency", "Transparencia de la UE"):
+                    tab = page.get_by_text(tab_lbl, exact=False)
+                    if tab.count() > 0:
+                        try:
+                            tab.first.click(timeout=1500)
+                            page.wait_for_timeout(1400)
+                            break
+                        except Exception:
+                            pass
+                reach_val = found_reach[0] if found_reach else _parse_eu_reach_from_text(page.inner_text("body")[:6000])
+                if reach_val and reach_val > 0:
+                    ad["eu_total_reach"] = reach_val
+                    ad["data_quality"] = "ok"
+                    ad["est_eu_spend_usd"] = round((reach_val * freq / 1000.0) * cpm_b2b)
+                    enriched += 1
+            except Exception:
+                pass
+            finally:
+                page.remove_listener("response", on_resp)
+        browser.close()
+    return enriched
 
 
 def render_monograph_html(
@@ -518,6 +751,10 @@ def main() -> int:
     parser.add_argument("--download-videos", action="store_true", help="Also download MP4 video files for Build 02 teardown")
     parser.add_argument("--cpm", type=float, default=30.0, help="Estimated B2B CPM (USD) for EU Reach spend proxy")
     parser.add_argument("--freq", type=float, default=1.6, help="Estimated B2B frequency for EU Reach spend proxy")
+    parser.add_argument("--fetch-eu-reach", action="store_true", help="Open top EU ad detail pages to extract aaa_info.eu_total_reach")
+    parser.add_argument("--eu-reach-limit", type=int, default=5, help="Max detail pages to inspect when --fetch-eu-reach is set")
+    parser.add_argument("--no-dedupe", action="store_true", help="Disable creative fingerprint deduplication")
+    parser.add_argument("--snapshots-db", type=Path, default=DEFAULT_DATA_DIR / "ad_snapshots.db", help="SQLite DB for longitudinal ad snapshots")
     parser.add_argument("--headed", action="store_true", help="Show Chromium window instead of headless mode")
     parser.add_argument("--slug", type=str, help="Custom output folder/report slug")
     parser.add_argument("--no-html", action="store_true", help="Skip generating Monograph HTML report in reportes/")
@@ -553,12 +790,34 @@ def main() -> int:
     if args.advertiser:
         needle = args.advertiser.lower()
         filtered = [a for a in filtered if needle in a["page_name"].lower()]
+
+    collapsed_groups = 0
+    if not args.no_dedupe:
+        filtered, collapsed_groups = deduplicate_ads(filtered)
     filtered = filtered[: args.max_ads]
+
+    eu_enriched = 0
+    if args.fetch_eu_reach and filtered:
+        console.print(f"[cyan]Inspecting up to {args.eu_reach_limit} ad detail pages for EU transparency reach...[/cyan]")
+        eu_enriched = enrich_eu_reach_details(
+            filtered,
+            cpm_b2b=args.cpm,
+            freq=args.freq,
+            limit=args.eu_reach_limit,
+            headless=not args.headed,
+        )
 
     out_dir = DEFAULT_DATA_DIR / slug
     img_dir = out_dir / "previews"
     vid_dir = out_dir / "videos"
     out_dir.mkdir(parents=True, exist_ok=True)
+
+    # Persist longitudinal snapshots in SQLite
+    snap_hist = save_ad_snapshots(args.snapshots_db, slug, args.country.upper(), filtered)
+    for ad in filtered:
+        h = snap_hist.get(ad.get("fingerprint", ""), {})
+        ad["first_seen_snapshot"] = h.get("first_seen_snapshot", "")
+        ad["snapshots_seen"] = h.get("snapshots_seen", 1)
 
     # Download local creative previews & optional videos
     do_images = not args.no_images
@@ -575,6 +834,7 @@ def main() -> int:
                         ad["local_video"] = str(dest_v)
 
     json_path = out_dir / "ads.json"
+    eu_with_reach = sum(1 for a in filtered if a.get("data_quality") == "ok")
     payload = {
         "meta": {
             "label": label,
@@ -584,7 +844,12 @@ def main() -> int:
             "target_url": target_url,
             "scraped_at": dt.datetime.now(dt.timezone.utc).isoformat(),
             "total_captured": len(ads),
+            "duplicate_groups_collapsed": collapsed_groups,
             "total_kept": len(filtered),
+            "eu_reach_captured": eu_with_reach,
+            "eu_reach_missing": len(filtered) - eu_with_reach,
+            "eu_reach_enriched_details": eu_enriched,
+            "snapshots_db": str(args.snapshots_db),
         },
         "ads": filtered,
     }

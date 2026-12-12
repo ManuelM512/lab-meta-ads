@@ -1,0 +1,20 @@
+{
+  "description": "Reglas configurables de compliance de copy (genérico — adaptar a las políticas legales de cada vertical).",
+  "forbidden_patterns": [
+    {
+      "id": "NO_GARANTIA_ABSOLUTA",
+      "pattern": "\\b(garantizado\\s+100%|100%\\s+garantizado|resultados\\s+garantizados)\\b",
+      "reason": "Evitar promesas absolutas no verificables (riesgo regulatorio y rechazo en Meta)."
+    },
+    {
+      "id": "NO_ACUSACION_DELITO",
+      "pattern": "\\b(te\\s+roban|chofer\\s+roba|empleados\\s+roban)\\b",
+      "reason": "Usar terminología técnica verificable ('desvíos operativos'), nunca imputar delitos."
+    },
+    {
+      "id": "NO_URGENCIA_FALSA",
+      "pattern": "\\b(últimos\\s+minutos\\s+para\\s+siempre|solo\\s+por\\s+hoy\\s+nunca\\s+más)\\b",
+      "reason": "Escasez/urgencia debe ser real y auditable."
+    }
+  ]
+}

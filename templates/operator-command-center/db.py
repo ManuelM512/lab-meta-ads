@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """
-Capa SQLite del Build 07 — Operator Command Center.
-Unifica 5 tablas:
-  1. creatives     (ficha del anuncio, tipo/formato, ángulo, hipótesis del PORQUÉ, estado y lección)
-  2. daily_metrics (métricas diarias de Meta Ads: gasto, impresiones, frecuencia, Hook/Hold)
-  3. funnel_events (eventos del Quiz paso a paso + CAPI selectivo atribuidos por ad_id / fbclid)
-  4. deals         (pipeline comercial CRM desde NUEVO hasta GANADO $ / PERDIDO)
-  5. operator_log  (bitácora de decisiones humanas y del Juez)
+Capa SQLite del Build 07 — Operator Command Center (v2 — Upgrades P0.4 & P2.8).
+Unifica 7 tablas:
+  1. offers        (precio, garantía, bonus, escasez, risk reversal, LTV, margen, max_cpa)
+  2. creatives     (ficha del anuncio, offer_id, tipo/formato, ángulo, hipótesis del PORQUÉ, estado)
+  3. experiments   (hipótesis pre-registrada, variable, control, criterio de muerte, resultado)
+  4. daily_metrics (métricas diarias de Meta Ads: gasto, impresiones, frecuencia, Hook/Hold)
+  5. funnel_events (eventos del Quiz paso a paso + CAPI selectivo atribuidos por ad_id / fbclid)
+  6. deals         (pipeline comercial CRM + fbc/fbp/phone + estado Meta CAPI Purchase offline)
+  7. operator_log  (bitácora de decisiones humanas, del Juez y de disparos CAPI)
 """
 
 from __future__ import annotations
@@ -18,21 +20,56 @@ from typing import Any
 
 
 SCHEMA_SQL = """
+CREATE TABLE IF NOT EXISTS offers (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    price_usd REAL NOT NULL DEFAULT 0,
+    billing TEXT NOT NULL DEFAULT 'monthly',
+    guarantee_type TEXT NOT NULL DEFAULT 'none',
+    guarantee_days INTEGER NOT NULL DEFAULT 0,
+    bonus_stack TEXT NOT NULL DEFAULT '',
+    urgency_type TEXT NOT NULL DEFAULT 'none',
+    risk_reversal TEXT NOT NULL DEFAULT '',
+    proof_type TEXT NOT NULL DEFAULT '',
+    ltv_usd REAL NOT NULL DEFAULT 0,
+    margin_pct REAL NOT NULL DEFAULT 0.75,
+    max_cpa_usd REAL NOT NULL DEFAULT 120,
+    created_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS creatives (
     ad_id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
     campaign_name TEXT NOT NULL DEFAULT '',
-    campaign_type TEXT NOT NULL DEFAULT 'lab',       -- lab | scaling | remarketing
-    format TEXT NOT NULL DEFAULT 'video_7s',         -- video_7s | demo_ui | ugc | static | carousel
+    campaign_type TEXT NOT NULL DEFAULT 'lab',
+    format TEXT NOT NULL DEFAULT 'video_7s',
     angle TEXT NOT NULL DEFAULT '',
+    offer_id TEXT NOT NULL DEFAULT '',
     hypothesis_why TEXT NOT NULL DEFAULT '',
     competitor_ref TEXT NOT NULL DEFAULT '',
     hook_0_3s TEXT NOT NULL DEFAULT '',
     preview_url TEXT NOT NULL DEFAULT '',
-    status TEXT NOT NULL DEFAULT 'ACTIVO',           -- ESCALANDO | ACTIVO | ITERAR_HOOK | ITERAR_CUERPO | REVISAR_LANDING | DESCARTADO
+    status TEXT NOT NULL DEFAULT 'ACTIVO',
     discard_reason TEXT NOT NULL DEFAULT '',
     lesson_learned TEXT NOT NULL DEFAULT '',
     days_active INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS experiments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    hypothesis TEXT NOT NULL,
+    variable_tested TEXT NOT NULL,
+    control_ad_id TEXT NOT NULL DEFAULT '',
+    variant_ad_id TEXT NOT NULL DEFAULT '',
+    offer_id TEXT NOT NULL DEFAULT '',
+    min_sample_n INTEGER NOT NULL DEFAULT 100,
+    kill_criterion TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'EN_CURSO',         -- EN_CURSO | GANADOR | DESCARTADO | INCONCLUSO
+    result_summary TEXT NOT NULL DEFAULT '',
+    learning TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
@@ -58,7 +95,7 @@ CREATE TABLE IF NOT EXISTS funnel_events (
     session_id TEXT NOT NULL,
     ad_id TEXT NOT NULL,
     fbclid TEXT NOT NULL DEFAULT '',
-    step TEXT NOT NULL,                              -- quiz_start | q1 | q2 | q3 | q4 | q5 | email_captured | qualified_capi
+    step TEXT NOT NULL,
     score INTEGER NOT NULL DEFAULT 0,
     roi_usd_month REAL NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL
@@ -68,15 +105,20 @@ CREATE TABLE IF NOT EXISTS deals (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     lead_name TEXT NOT NULL DEFAULT '',
     lead_email TEXT NOT NULL DEFAULT '',
+    lead_phone TEXT NOT NULL DEFAULT '',
     company TEXT NOT NULL DEFAULT '',
     ad_id TEXT NOT NULL DEFAULT '',
     fbclid TEXT NOT NULL DEFAULT '',
+    fbc TEXT NOT NULL DEFAULT '',
+    fbp TEXT NOT NULL DEFAULT '',
     quiz_score INTEGER NOT NULL DEFAULT 0,
     estimated_roi_usd REAL NOT NULL DEFAULT 0,
-    stage TEXT NOT NULL DEFAULT 'NUEVO',             -- NUEVO | EXCEL_RECIBIDO | DEMO_AGENDADA | PROPUESTA | GANADO | PERDIDO
+    stage TEXT NOT NULL DEFAULT 'NUEVO',
     deal_value_usd REAL NOT NULL DEFAULT 0,
     loss_reason TEXT NOT NULL DEFAULT '',
     notes TEXT NOT NULL DEFAULT '',
+    capi_purchase_sent INTEGER NOT NULL DEFAULT 0,
+    capi_event_id TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
@@ -104,9 +146,22 @@ def connect(db_path: Path) -> sqlite3.Connection:
     return conn
 
 
+def _ensure_column(conn: sqlite3.Connection, table: str, column: str, col_def: str) -> None:
+    cols = {r[1] for r in conn.execute(f"PRAGMA table_info({table})").fetchall()}
+    if column not in cols:
+        conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {col_def}")
+
+
 def init_db(db_path: Path) -> None:
     with connect(db_path) as conn:
         conn.executescript(SCHEMA_SQL)
+        # Safe migrations for pre-existing local DBs
+        _ensure_column(conn, "creatives", "offer_id", "TEXT NOT NULL DEFAULT ''")
+        _ensure_column(conn, "deals", "lead_phone", "TEXT NOT NULL DEFAULT ''")
+        _ensure_column(conn, "deals", "fbc", "TEXT NOT NULL DEFAULT ''")
+        _ensure_column(conn, "deals", "fbp", "TEXT NOT NULL DEFAULT ''")
+        _ensure_column(conn, "deals", "capi_purchase_sent", "INTEGER NOT NULL DEFAULT 0")
+        _ensure_column(conn, "deals", "capi_event_id", "TEXT NOT NULL DEFAULT ''")
         conn.commit()
 
 
@@ -125,12 +180,19 @@ def _safe_div(num: float, den: float) -> float | None:
     return round(num / den, 2) if den > 0 else None
 
 
-def compute_judge_hint(spend: float, hook_rate: float | None, hold_rate: float | None, qualified_leads: int, won_deals: int) -> str:
+def compute_judge_hint(
+    spend: float,
+    hook_rate: float | None,
+    hold_rate: float | None,
+    qualified_leads: int,
+    won_deals: int,
+    max_cpa_usd: float = 140.0,
+) -> str:
     if spend < 30 and won_deals == 0:
         return "ESPERAR_DATOS"
-    if won_deals >= 2 and spend > 0 and (spend / won_deals) <= 140:
+    if won_deals >= 2 and spend > 0 and (spend / won_deals) <= max_cpa_usd:
         return "ESCALAR"
-    if spend >= 120 and qualified_leads <= 1 and won_deals == 0:
+    if spend >= max_cpa_usd and qualified_leads <= 1 and won_deals == 0:
         return "APAGAR"
     if hook_rate is not None and hold_rate is not None and won_deals == 0:
         if hook_rate < 25 and hold_rate >= 15:
@@ -161,6 +223,9 @@ def get_dashboard_data(
         creatives_rows = conn.execute(
             f"""
             SELECT c.*,
+                   COALESCE(o.name, 'Sin oferta asignada') AS offer_name,
+                   COALESCE(o.risk_reversal, '') AS offer_risk_reversal,
+                   COALESCE(o.max_cpa_usd, 140.0) AS offer_max_cpa,
                    COALESCE(m.spend, 0) AS spend,
                    COALESCE(m.impressions, 0) AS impressions,
                    COALESCE(m.avg_freq, 1.0) AS frequency,
@@ -170,6 +235,7 @@ def get_dashboard_data(
                    COALESCE(m.thruplays, 0) AS thruplays,
                    COALESCE(m.days_logged, 0) AS days_logged
             FROM creatives c
+            LEFT JOIN offers o ON o.id = c.offer_id
             LEFT JOIN (
                 SELECT ad_id,
                        SUM(spend) AS spend,
@@ -198,7 +264,6 @@ def get_dashboard_data(
 
         selected_ids = [r["ad_id"] for r in creatives_rows]
 
-        # Funnel counts per ad_id & step
         funnel_by_ad: dict[str, dict[str, int]] = {}
         if selected_ids:
             qmarks = ",".join("?" for _ in selected_ids)
@@ -208,7 +273,6 @@ def get_dashboard_data(
             ).fetchall():
                 funnel_by_ad.setdefault(row["ad_id"], {})[row["step"]] = int(row["cnt"])
 
-        # Deals per ad_id
         deals_rows = []
         if selected_ids:
             qmarks = ",".join("?" for _ in selected_ids)
@@ -285,7 +349,14 @@ def get_dashboard_data(
                     "cpl_qualified": cpl_qualified,
                     "cash_cpa": cash_cpa,
                     "cash_roas": cash_roas,
-                    "judge_hint": compute_judge_hint(spend, hook_rate, hold_rate, qualified_leads, len(won_deals)),
+                    "judge_hint": compute_judge_hint(
+                        spend,
+                        hook_rate,
+                        hold_rate,
+                        qualified_leads,
+                        len(won_deals),
+                        max_cpa_usd=float(c.get("offer_max_cpa") or 140.0),
+                    ),
                 }
             )
             all_creatives.append(c)
@@ -294,7 +365,6 @@ def get_dashboard_data(
             else:
                 active_creatives.append(c)
 
-        # Aggregate KPIs
         total_spend = round(sum(c["spend"] for c in all_creatives), 2)
         discarded_spend = round(sum(c["spend"] for c in graveyard), 2)
         discarded_revenue = round(sum(c["cash_revenue"] for c in graveyard), 2)
@@ -307,7 +377,6 @@ def get_dashboard_data(
         total_demos = sum(c["demos_count"] for c in all_creatives)
         total_proposals = sum(1 for d in deals_rows if d["stage"] in {"PROPUESTA", "GANADO"})
 
-        # Funnel step aggregation across selected ads
         step_totals: dict[str, int] = {}
         for fmap in funnel_by_ad.values():
             for st, cnt in fmap.items():
@@ -330,7 +399,6 @@ def get_dashboard_data(
             st["step_conv_pct"] = _safe_pct(st["count"], prev_cnt) if (prev_cnt and prev_cnt > 0) else 100.0
             prev_cnt = st["count"]
 
-        # Budget mix (Lab 40% / Scaling 40% / Remarketing 20%)
         mix_map = {"lab": 0.0, "scaling": 0.0, "remarketing": 0.0}
         for c in all_creatives:
             ctype = c["campaign_type"] if c["campaign_type"] in mix_map else "lab"
@@ -346,7 +414,6 @@ def get_dashboard_data(
             for k, v in mix_map.items()
         ]
 
-        # Breakdown by format and by angle
         def group_by(field: str) -> list[dict[str, Any]]:
             buckets: dict[str, dict[str, Any]] = {}
             for c in all_creatives:
@@ -372,7 +439,24 @@ def get_dashboard_data(
             out.sort(key=lambda x: (x["revenue"], -x["spend"]), reverse=True)
             return out
 
-        # Daily trend across selected ads
+        offers_list = [dict(r) for r in conn.execute("SELECT * FROM offers ORDER BY ltv_usd DESC").fetchall()]
+        offers_by_id = {o["id"]: o for o in offers_list}
+        by_offer_raw = group_by("offer_id")
+        by_offer = []
+        for item in by_offer_raw:
+            off = offers_by_id.get(item["key"], {})
+            by_offer.append(
+                {
+                    **item,
+                    "offer_name": off.get("name", "Sin oferta"),
+                    "price_usd": off.get("price_usd", 0),
+                    "risk_reversal": off.get("risk_reversal", "—"),
+                    "max_cpa_usd": off.get("max_cpa_usd", 120),
+                }
+            )
+
+        experiments_list = [dict(r) for r in conn.execute("SELECT * FROM experiments ORDER BY id DESC").fetchall()]
+
         trend_rows = []
         if selected_ids:
             qmarks = ",".join("?" for _ in selected_ids)
@@ -392,11 +476,7 @@ def get_dashboard_data(
             ).fetchall():
                 trend_rows.append(dict(row))
 
-        logs = [
-            dict(r)
-            for r in conn.execute("SELECT * FROM operator_log ORDER BY id DESC LIMIT 25").fetchall()
-        ]
-
+        logs = [dict(r) for r in conn.execute("SELECT * FROM operator_log ORDER BY id DESC LIMIT 25").fetchall()]
         all_ad_options = [
             {"ad_id": r["ad_id"], "name": r["name"], "status": r["status"]}
             for r in conn.execute("SELECT ad_id, name, status FROM creatives ORDER BY name ASC").fetchall()
@@ -427,6 +507,9 @@ def get_dashboard_data(
             "graveyard": graveyard,
             "by_format": group_by("format"),
             "by_angle": group_by("angle"),
+            "offers": offers_list,
+            "by_offer": by_offer,
+            "experiments": experiments_list,
             "daily_trend": trend_rows,
             "deals": [dict(d) for d in deals_rows],
             "operator_log": logs,
