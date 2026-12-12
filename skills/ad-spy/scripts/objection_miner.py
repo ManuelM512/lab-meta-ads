@@ -12,6 +12,9 @@ con modo `heuristic` 100% determinístico offline.
 Uso:
   python skills/ad-spy/scripts/objection_miner.py --input-json skills/ad-spy/scripts/sample_comments.json --provider heuristic
   python skills/ad-spy/scripts/objection_miner.py --subreddits fleetmanagement,AutoMechanics --query "software" --provider auto
+  python skills/ad-spy/scripts/objection_miner.py --ad-url "https://www.facebook.com/..." --provider auto
+  python skills/ad-spy/scripts/objection_miner.py --ads-json ad-spy-data/holded-es/ads.json --max-ads 3 --provider auto
+  python skills/ad-spy/scripts/objection_miner.py --input-txt mis_comentarios.txt --provider auto
 """
 
 from __future__ import annotations
@@ -113,6 +116,248 @@ def fetch_reddit_comments(subreddits: list[str], query: str, limit: int = 25) ->
             except Exception:
                 continue
     return comments
+
+
+UI_NOISE_EXACT = {
+    "like", "reply", "share", "see more", "view more comments", "most relevant",
+    "all comments", "newest", "sponsored", "learn more", "sign up", "send message",
+    "me gusta", "responder", "compartir", "ver más", "ver más comentarios",
+    "más relevantes", "todos los comentarios", "publicidad", "más información",
+    "escribir un comentario...", "write a comment...", "author", "autor", "top fan",
+}
+
+ACCESS_GATE_SIGNALS = (
+    "log in to continue",
+    "you must log in",
+    "inicia sesión para continuar",
+    "debes iniciar sesión",
+    "enter the characters you see",
+    "security check",
+    "captcha",
+    "confirm you're human",
+)
+
+
+def _detect_access_gate(page_text: str) -> str | None:
+    low = (page_text or "")[:3000].lower()
+    for sig in ACCESS_GATE_SIGNALS:
+        if sig in low:
+            return f"Bloqueo detectado ({sig}). No se evade login ni CAPTCHA; usá --input-txt o --input-json con comentarios copiados manualmente."
+    return None
+
+
+def _extract_meta_graphql_comments(payload: Any, source_url: str, out: list[dict[str, str]]) -> None:
+    """Recursively locate public comment objects inside Meta GraphQL JSON responses."""
+    if isinstance(payload, dict):
+        typename = str(payload.get("__typename") or "")
+        # Pattern 1: GraphQL Comment node with body.text or preferred_body.text
+        body_obj = payload.get("preferred_body") or payload.get("body")
+        if isinstance(body_obj, dict) and isinstance(body_obj.get("text"), str):
+            author_obj = payload.get("author")
+            is_comment = (
+                typename == "Comment"
+                or "comment" in typename.lower()
+                or (isinstance(author_obj, dict) and bool(author_obj.get("name")) and "created_time" in payload)
+                or "comment_action_links" in payload
+                or "feedback" in payload and isinstance(author_obj, dict)
+            )
+            if is_comment:
+                txt = body_obj["text"].strip().replace("\n", " ")
+                author = str((author_obj or {}).get("name") or "meta_user") if isinstance(author_obj, dict) else "meta_user"
+                c_url = str(payload.get("url") or source_url)
+                if txt:
+                    out.append({"author": author, "text": txt[:420], "url": c_url, "source_type": "meta_graphql"})
+
+        for v in payload.values():
+            if isinstance(v, (dict, list)):
+                _extract_meta_graphql_comments(v, source_url, out)
+    elif isinstance(payload, list):
+        for item in payload:
+            if isinstance(item, (dict, list)):
+                _extract_meta_graphql_comments(item, source_url, out)
+
+
+def _parse_meta_graphql_text(raw_text: str, source_url: str, out: list[dict[str, str]]) -> None:
+    text = (raw_text or "").strip()
+    if text.startswith("for (;;);"):
+        text = text[len("for (;;);"):].strip()
+    if not text:
+        return
+    try:
+        _extract_meta_graphql_comments(json.loads(text), source_url, out)
+        return
+    except json.JSONDecodeError:
+        pass
+    for line in text.splitlines():
+        line = line.strip()
+        if line.startswith("{"):
+            try:
+                _extract_meta_graphql_comments(json.loads(line), source_url, out)
+            except json.JSONDecodeError:
+                continue
+
+
+def _clean_extracted_comments(
+    raw_comments: list[dict[str, str]],
+    exclude_copies: list[str] | None = None,
+    min_chars: int = 18,
+) -> list[dict[str, str]]:
+    """Remove UI chrome, short timestamps, own ad copy and duplicates."""
+    excluded_norms = [
+        re.sub(r"\s+", " ", (c or "").strip().lower())
+        for c in (exclude_copies or [])
+        if c and len(c.strip()) >= 20
+    ]
+    seen: set[str] = set()
+    cleaned: list[dict[str, str]] = []
+    for item in raw_comments:
+        txt = re.sub(r"\s+", " ", str(item.get("text") or "")).strip()
+        low = txt.lower()
+        if len(txt) < min_chars or low in UI_NOISE_EXACT:
+            continue
+        if re.fullmatch(r"\d+\s*[smhdw]|(\d+\s*(min|hr|hrs|d|sem|wk|y|año|años|mes|meses))", low):
+            continue
+        if any(low in ex or ex[:80] in low for ex in excluded_norms):
+            continue
+        norm_key = re.sub(r"[^a-z0-9áéíóúñ]+", "", low)
+        if not norm_key or norm_key in seen:
+            continue
+        seen.add(norm_key)
+        cleaned.append(
+            {
+                "author": str(item.get("author") or "public_user"),
+                "text": txt[:420],
+                "url": _safe_http_url(str(item.get("url") or "")),
+                "source_type": str(item.get("source_type") or "public"),
+            }
+        )
+    return cleaned
+
+
+def load_plain_text_comments(txt_path: Path, source_url: str = "") -> list[dict[str, str]]:
+    rows: list[dict[str, str]] = []
+    for idx, line in enumerate(txt_path.read_text(encoding="utf-8").splitlines(), 1):
+        clean = line.strip().lstrip("-*• ").strip()
+        if len(clean) >= 15:
+            rows.append({"author": f"comment_{idx}", "text": clean[:420], "url": source_url, "source_type": "manual_txt"})
+    return _clean_extracted_comments(rows)
+
+
+def fetch_meta_public_comments(
+    urls: list[str],
+    max_comments_per_url: int = 40,
+    scrolls: int = 3,
+    headless: bool = True,
+    exclude_copies: list[str] | None = None,
+) -> tuple[list[dict[str, str]], list[str]]:
+    """
+    Playwright extractor over public Meta/Facebook/Instagram permalinks.
+    Intercepts public GraphQL comment payloads with visible DOM fallback.
+    Stops cleanly without bypassing if a login wall or CAPTCHA is served.
+    """
+    from playwright.sync_api import Response, sync_playwright
+
+    collected: list[dict[str, str]] = []
+    warnings: list[str] = []
+
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=headless)
+        context = browser.new_context(
+            viewport={"width": 1360, "height": 900},
+            locale="es-ES",
+            user_agent=(
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                "AppleWebKit/537.36 (KHTML, like Gecko) "
+                "Chrome/126.0.0.0 Safari/537.36"
+            ),
+        )
+        page = context.new_page()
+
+        for target_url in urls:
+            safe_u = _safe_http_url(target_url)
+            if not safe_u:
+                warnings.append(f"URL inválida omitida: {target_url}")
+                continue
+            gql_hits: list[dict[str, str]] = []
+
+            def on_response(resp: Response) -> None:
+                if "graphql" in resp.url and resp.status == 200:
+                    try:
+                        ct = resp.headers.get("content-type", "")
+                        if any(t in ct for t in ("json", "javascript", "text")):
+                            body_txt = resp.text()
+                            if "comment" in body_txt.lower() or "preferred_body" in body_txt:
+                                _parse_meta_graphql_text(body_txt, safe_u, gql_hits)
+                    except Exception:
+                        pass
+
+            page.on("response", on_response)
+            try:
+                page.goto(safe_u, wait_until="domcontentloaded", timeout=35000)
+                page.wait_for_timeout(3200)
+
+                # Dismiss standard optional cookie banners
+                for lbl in ("Decline optional cookies", "Rechazar cookies opcionales", "Close", "Cerrar"):
+                    btn = page.get_by_role("button", name=lbl)
+                    if btn.count() > 0:
+                        try:
+                            btn.first.click(timeout=1200)
+                            page.wait_for_timeout(600)
+                            break
+                        except Exception:
+                            pass
+
+                body_text = page.inner_text("body")[:3500] if page.locator("body").count() else ""
+                gate = _detect_access_gate(body_text)
+                if gate:
+                    warnings.append(f"{safe_u} -> {gate}")
+                    continue
+
+                # Scroll & expand public comment threads if visible
+                for _ in range(scrolls):
+                    for expand_lbl in ("View more comments", "Ver más comentarios", "Load more comments"):
+                        ebtn = page.get_by_text(expand_lbl, exact=False)
+                        if ebtn.count() > 0:
+                            try:
+                                ebtn.first.click(timeout=1200)
+                                page.wait_for_timeout(1200)
+                            except Exception:
+                                pass
+                    page.evaluate("window.scrollBy(0, 900)")
+                    page.wait_for_timeout(1400)
+
+                dom_hits: list[dict[str, str]] = []
+                if not gql_hits:
+                    selectors = [
+                        '[aria-label*="Comment" i] div[dir="auto"]',
+                        '[aria-label*="Comentario" i] div[dir="auto"]',
+                        'div[role="article"] div[dir="auto"]',
+                    ]
+                    for sel in selectors:
+                        nodes = page.locator(sel)
+                        cnt = min(nodes.count(), max_comments_per_url * 2)
+                        for idx in range(cnt):
+                            try:
+                                t = nodes.nth(idx).inner_text(timeout=500).strip()
+                                if t:
+                                    dom_hits.append({"author": "meta_public_dom", "text": t, "url": safe_u, "source_type": "meta_dom"})
+                            except Exception:
+                                continue
+                        if dom_hits:
+                            break
+
+                merged = _clean_extracted_comments(gql_hits + dom_hits, exclude_copies=exclude_copies)[:max_comments_per_url]
+                if not merged:
+                    warnings.append(f"{safe_u} -> Sin comentarios públicos accesibles (Meta Ad Library suele requerir el permalink del post público de la página o sesión).")
+                collected.extend(merged)
+            except Exception as exc:
+                warnings.append(f"{safe_u} -> Error cargando página: {exc}")
+            finally:
+                page.remove_listener("response", on_response)
+
+        browser.close()
+
+    return _clean_extracted_comments(collected, exclude_copies=exclude_copies), warnings
 
 
 def cluster_heuristic(comments: list[dict[str, str]]) -> list[dict[str, Any]]:
@@ -253,8 +498,15 @@ def render_html(slug: str, source: str, total_comments: int, objections: list[di
 
 
 def main() -> int:
-    p = argparse.ArgumentParser(description="P1.6 — Objection Miner (Public Comments -> Objection Ad Clusters)")
+    p = argparse.ArgumentParser(description="P1.6 — Objection Miner (Meta Public Permalinks / Reddit / JSON / TXT -> Objection Clusters)")
     p.add_argument("--input-json", type=Path, help="Archivo JSON local con comentarios")
+    p.add_argument("--input-txt", type=Path, help="Archivo de texto plano con 1 comentario por línea (útil si Meta pide login)")
+    p.add_argument("--ad-url", action="append", default=[], help="Permalink público de anuncio/post de Meta (repetible)")
+    p.add_argument("--ads-json", type=Path, help="Archivo ads.json de spy_meta.py (extrae permalinks de los top N anuncios)")
+    p.add_argument("--max-ads", type=int, default=3, help="Cantidad máxima de anuncios a visitar con --ads-json")
+    p.add_argument("--scrolls", type=int, default=3, help="Scrolls en cada permalink con Playwright")
+    p.add_argument("--max-comments", type=int, default=40, help="Máximo de comentarios por URL")
+    p.add_argument("--headed", action="store_true", help="Mostrar navegador Chromium al extraer comentarios")
     p.add_argument("--subreddits", type=str, default="", help="Subreddits separados por coma (vía Arctic Shift)")
     p.add_argument("--query", type=str, default="software", help="Keyword para buscar comentarios en Arctic Shift")
     p.add_argument("--provider", choices=["auto", "claude-cli", "agy-cli", "heuristic"], default="auto")
@@ -262,19 +514,48 @@ def main() -> int:
     args = p.parse_args()
 
     comments: list[dict[str, str]] = []
+    warnings: list[str] = []
     source_desc = ""
     if args.input_json:
         raw = json.loads(args.input_json.read_text(encoding="utf-8"))
         comments = raw.get("comments", [])
         source_desc = raw.get("source") or str(args.input_json)
         slug = args.slug or slugify(raw.get("slug") or args.input_json.stem)
+    elif args.input_txt:
+        comments = load_plain_text_comments(args.input_txt)
+        source_desc = f"Texto manual ({args.input_txt.name})"
+        slug = args.slug or slugify(args.input_txt.stem)
+    elif args.ad_url or args.ads_json:
+        target_urls: list[str] = list(args.ad_url)
+        exclude_copies: list[str] = []
+        if args.ads_json:
+            ad_data = json.loads(args.ads_json.read_text(encoding="utf-8"))
+            for ad in ad_data.get("ads", [])[: args.max_ads]:
+                if ad.get("permalink"):
+                    target_urls.append(str(ad["permalink"]))
+                if ad.get("body"):
+                    exclude_copies.append(str(ad["body"]))
+            slug = args.slug or slugify(args.ads_json.parent.name + "-meta-comments")
+            source_desc = f"Meta permalinks desde {args.ads_json}"
+        else:
+            slug = args.slug or slugify("meta-ad-comments")
+            source_desc = f"Meta permalinks ({len(target_urls)} URLs)"
+        comments, warnings = fetch_meta_public_comments(
+            target_urls,
+            max_comments_per_url=args.max_comments,
+            scrolls=args.scrolls,
+            headless=not args.headed,
+            exclude_copies=exclude_copies,
+        )
+        for w in warnings:
+            print(f"[WARN] {w}", file=sys.stderr)
     elif args.subreddits:
         subs = [s.strip() for s in args.subreddits.split(",") if s.strip()]
         comments = fetch_reddit_comments(subs, args.query)
         source_desc = f"Reddit Arctic Shift ({', '.join(subs)} · q={args.query})"
         slug = args.slug or slugify(f"{subs[0]}-{args.query}")
     else:
-        p.error("Proporcioná --input-json o --subreddits.")
+        p.error("Proporcioná --input-json, --input-txt, --ad-url, --ads-json o --subreddits.")
 
     provider = args.provider
     if provider == "auto":
@@ -296,7 +577,18 @@ def main() -> int:
     out_dir.mkdir(parents=True, exist_ok=True)
     out_json = out_dir / "objections.json"
     out_json.write_text(
-        json.dumps({"slug": slug, "source": source_desc, "provider": provider, "total_comments": len(comments), "objections": objections}, indent=2, ensure_ascii=False),
+        json.dumps(
+            {
+                "slug": slug,
+                "source": source_desc,
+                "provider": provider,
+                "total_comments": len(comments),
+                "warnings": warnings,
+                "objections": objections,
+            },
+            indent=2,
+            ensure_ascii=False,
+        ),
         encoding="utf-8",
     )
 

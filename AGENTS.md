@@ -15,7 +15,7 @@ Este archivo replica las reglas operativas del proyecto para compatibilidad con 
 
 ## Comandos de verificación (antes de commitear)
 - Build 01 (Ad Spy dedupe/snapshots/EU): `cd skills/ad-spy/scripts; python test_ad_spy.py`
-- Build 02b (Objection Miner): `python skills/ad-spy/scripts/objection_miner.py --input-json skills/ad-spy/scripts/sample_comments.json --provider heuristic`
+- Build 02b (Objection Miner + Meta comments): `cd skills/ad-spy/scripts; python test_objection_miner.py`
 - Build 04 (Remote MCP): `cd templates/remote-mcp-starter; python test_server.py`
 - Build 05 (Quiz + CAPI v2): `cd templates/quiz-capi-starter; node test_quiz.mjs`
 - Build 06 (El Juez Bayes + claims): `cd skills/meta-judge/scripts; python test_judge.py`

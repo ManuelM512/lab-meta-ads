@@ -25,7 +25,7 @@ Reference implementation: `templates/operator-command-center/ai_runtime.py` and 
 
 ### Build 02 — Video Ad Teardown v2 (`skills/ad-spy/scripts/teardown_video.py`) & Objection Miner (`objection_miner.py`)
 - Tech: FFmpeg (3 keyframes + `scene` cuts pacing) + audio features (`rms_db`, `speech_ratio`, `wps`) + `faster-whisper` (VAD) + multimodal OCR/taxonomic JSON via `claude-cli` / `agy-cli` / Gemini / Anthropic (note: `--provider none` runs offline without OCR).
-- Objection Miner: `python skills/ad-spy/scripts/objection_miner.py --input-json skills/ad-spy/scripts/sample_comments.json --provider heuristic` (supports local JSON & Reddit Arctic Shift comments; validates `http/https` href schemes).
+- Objection Miner: `cd skills/ad-spy/scripts; python test_objection_miner.py` — supports Meta/FB/IG public permalinks (`--ad-url` / `--ads-json` via Playwright GraphQL+DOM with clean login/CAPTCHA stop), `--input-txt` manual fallback, `--input-json`, and Reddit Arctic Shift (`--subreddits`).
 
 ### Build 03 — Pain Radar CLI (`skills/pain-hunter/scripts/radar.py`)
 - Tech: Arctic Shift Reddit Archive API (no OAuth, avoids 403) + YouTube `ytInitialData` direct video resolver (`watch?v=`).
@@ -70,4 +70,4 @@ Reference implementation: `templates/operator-command-center/ai_runtime.py` and 
 - `Higgsfield / ElevenLabs` -> plug after Build 02 (`teardowns.json`) to auto-generate Lego System creative variants.
 - `PostHog (Free)` + `Stape sGTM` -> plug into Build 05 for session replays & higher CAPI Event Match Quality.
 - `Resend / WhatsApp Cloud API` -> plug into Build 05+07 for <60s automated follow-up on QualifiedLeads.
-- `Meta Ad Comments + Local OCR + Holdout/Geo-Test` -> future extensions for Build 02/02b/06 (Meta Offline `Purchase` CAPI is already implemented in Build 07).
+- `Local OCR + Holdout/Geo-Test + Auto Experiment Evaluation` -> future extensions for Build 02/06/07 (Meta public comment extraction is implemented in Build 02b and Offline `Purchase` CAPI in Build 07).

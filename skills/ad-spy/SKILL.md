@@ -182,7 +182,14 @@ python skills/ad-spy/scripts/teardown_video.py --ads-json ad-spy-data/holded-es/
 
 3. **Build 02b — Objection Miner (`scripts/objection_miner.py`):**
 ```powershell
-# Desde comentarios locales o Reddit vía Arctic Shift (con citas literales, links sanitizados y ángulos 0-3s)
+# Suite unitaria (Meta GraphQL parser, limpieza UI/copy, detección login/CAPTCHA, XSS guard, TXT loader)
+cd skills/ad-spy/scripts; python test_objection_miner.py
+
+# Desde permalink público de post de Meta/Facebook/Instagram (Playwright + GraphQL + DOM fallback; se detiene limpiamente ante login/CAPTCHA)
+python skills/ad-spy/scripts/objection_miner.py --ad-url "https://www.facebook.com/<pagina>/posts/<id>" --provider auto
+
+# Desde texto plano copiado manualmente (plan B si el post exige login), JSON local o Reddit vía Arctic Shift
+python skills/ad-spy/scripts/objection_miner.py --input-txt comentarios.txt --provider auto
 python skills/ad-spy/scripts/objection_miner.py --input-json skills/ad-spy/scripts/sample_comments.json --provider heuristic
 python skills/ad-spy/scripts/objection_miner.py --subreddits fleetmanagement,AutoMechanics --query "software" --provider auto
 ```
