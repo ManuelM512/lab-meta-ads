@@ -74,6 +74,35 @@ assert.ok(ev.user_data.fbc.startsWith("fb.1.") && ev.user_data.fbc.endsWith(".Iw
 assert.equal(ev.user_data.fbp, "fb.1.1700000000.555444");
 assert.equal(ev.custom_data.value, 450);
 
+// 4. Server-side CAPI consent gate: even a qualified lead must NOT fire Meta CAPI when marketingConsent is false
+const blockedByConsent = await dispatchSelectiveCapi({
+  email: "Director@Estudio.com",
+  phone: "612 345 678",
+  countryCode: "34",
+  fbclid: "IwAR999",
+  eventId: "evt_no_consent",
+  evalResult: hiEval,
+  slug: cfg.slug,
+  requireCookieConsent: true,
+  marketingConsent: false,
+});
+assert.equal(blockedByConsent.sent, false);
+assert.equal(blockedByConsent.skippedByConsent, true);
+
+const allowedByConsent = await dispatchSelectiveCapi({
+  email: "Director@Estudio.com",
+  phone: "612 345 678",
+  countryCode: "34",
+  fbclid: "IwAR999",
+  eventId: "evt_with_consent",
+  evalResult: hiEval,
+  slug: cfg.slug,
+  requireCookieConsent: true,
+  marketingConsent: true,
+});
+assert.equal(allowedByConsent.dryRun, true);
+assert.equal(allowedByConsent.payload.data[0].custom_data.value, 450);
+
 console.log(
-  `[PASS] Quiz v2 verified: maxScore=${hiEval.maxScore}, expectedLeadValue=$${hiEval.expectedLeadValueUsd} (LTV $${hiEval.estimatedLtvUsd} x ${hiEval.closeRate}), E.164 & fbc/fbp!`
+  `[PASS] Quiz v2 verified: maxScore=${hiEval.maxScore}, expectedLeadValue=$${hiEval.expectedLeadValueUsd} (LTV $${hiEval.estimatedLtvUsd} x ${hiEval.closeRate}), E.164, fbc/fbp & CAPI consent gate!`
 );

@@ -87,16 +87,16 @@
       }
       return { fbc, fbp };
     }
-    // Solo leemos cookies ya existentes al cargar; nunca escribimos _fbp/_fbc antes del consentimiento (GDPR/EU).
-    let metaCookies = { fbc: getCookie('_fbc'), fbp: getCookie('_fbp') };
+    // Solo leemos cookies ya existentes si hay consentimiento; nunca escribimos _fbp/_fbc antes del consentimiento (GDPR/EU).
+    let marketingConsent = false;
+    let metaCookies = { fbc: '', fbp: '' };
 
     function setCookieConsent(choice) {
       try { localStorage.setItem('quiz_cookie_consent', choice); } catch (_) {}
       const bar = document.getElementById('consentBar');
       if (bar) bar.style.display = 'none';
-      if (choice === 'accepted') {
-        metaCookies = ensureMetaCookies();
-      }
+      marketingConsent = choice === 'accepted';
+      metaCookies = marketingConsent ? ensureMetaCookies() : { fbc: '', fbp: '' };
     }
 
     function sendStepEvent(stepName, partial = {}) {
@@ -106,9 +106,10 @@
         body: JSON.stringify({
           sessionId,
           utm_content: utmContent,
-          fbclid,
-          fbc: getCookie('_fbc') || metaCookies.fbc,
-          fbp: getCookie('_fbp') || metaCookies.fbp,
+          marketingConsent,
+          fbclid: marketingConsent ? fbclid : '',
+          fbc: marketingConsent ? (getCookie('_fbc') || metaCookies.fbc) : '',
+          fbp: marketingConsent ? (getCookie('_fbp') || metaCookies.fbp) : '',
           step: stepName,
           score: partial.score || 0,
           roi_usd_month: partial.monthlyUsdWaste || 0
@@ -137,6 +138,7 @@
       let storedConsent = '';
       try { storedConsent = localStorage.getItem('quiz_cookie_consent') || ''; } catch (_) {}
       if (!requireConsent || storedConsent === 'accepted') {
+        marketingConsent = true;
         metaCookies = ensureMetaCookies();
       } else if (!storedConsent) {
         const bar = document.getElementById('consentBar');
@@ -217,15 +219,18 @@
           countryCode,
           eventId,
           utm_content: utmContent,
-          fbclid,
-          fbc: getCookie('_fbc') || metaCookies.fbc,
-          fbp: getCookie('_fbp') || metaCookies.fbp,
+          marketingConsent,
+          fbclid: marketingConsent ? fbclid : '',
+          fbc: marketingConsent ? (getCookie('_fbc') || metaCookies.fbc) : '',
+          fbp: marketingConsent ? (getCookie('_fbp') || metaCookies.fbp) : '',
           sourceUrl: location.href
         })
       })).json();
 
       document.getElementById('pFill').style.width = '100%';
-      document.getElementById('stepLbl').innerText = res.isQualified ? 'CALIFICADO · CAPI VALUE DISPARADO' : 'RESULTADO PERSONALIZADO';
+      document.getElementById('stepLbl').innerText = res.isQualified
+        ? (res.capi && res.capi.skippedByConsent ? 'CALIFICADO · CAPI OMITIDO POR CONSENTIMIENTO' : 'CALIFICADO · CAPI VALUE DISPARADO')
+        : 'RESULTADO PERSONALIZADO';
       document.getElementById('stage').innerHTML = `
         <div class="dossier-kicker ${res.isQualified ? '' : 'teal'}">${res.offer.badge}</div>
         <h4>${res.offer.headline}</h4>

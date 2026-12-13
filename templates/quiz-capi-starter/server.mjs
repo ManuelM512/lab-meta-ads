@@ -178,6 +178,14 @@ export async function dispatchSelectiveCapi(params) {
   if (!params.evalResult.isQualified) {
     return { sent: false, reason: "Lead below qualification threshold — CAPI skipped intentionally" };
   }
+  const requireConsent = params.requireCookieConsent !== false;
+  if (requireConsent && params.marketingConsent !== true) {
+    return {
+      sent: false,
+      skippedByConsent: true,
+      reason: "Marketing consent not granted — Meta CAPI skipped intentionally",
+    };
+  }
   const payload = buildCapiPayload(params);
   if (DRY_RUN || !META_PIXEL_ID || !META_CAPI_TOKEN) {
     return { sent: false, dryRun: true, reason: "DRY_RUN active or Meta credentials unset", payload };
@@ -230,12 +238,15 @@ export function createServer() {
       let raw = "";
       for await (const chunk of req) raw += chunk;
       const body = JSON.parse(raw || "{}");
-      const fbc = buildFbc(body.fbc || parseCookie(req.headers.cookie, "_fbc"), body.fbclid);
-      const fbp = body.fbp || parseCookie(req.headers.cookie, "_fbp") || "";
+      const config = loadConfig();
+      const requireConsent = config.requireCookieConsent !== false;
+      const hasConsent = !requireConsent || body.marketingConsent === true;
+      const fbc = hasConsent ? buildFbc(body.fbc || parseCookie(req.headers.cookie, "_fbc"), body.fbclid) : "";
+      const fbp = hasConsent ? (body.fbp || parseCookie(req.headers.cookie, "_fbp") || "") : "";
       const sync = await forwardToCommandCenter({
         session_id: body.sessionId || `step_${Date.now()}`,
         ad_id: body.utm_content || body.ad_id || "ORGANIC_DIRECT",
-        fbclid: body.fbclid || "",
+        fbclid: hasConsent ? (body.fbclid || "") : "",
         fbc: fbc || "",
         fbp,
         step: body.step || "quiz_start",
@@ -253,8 +264,10 @@ export function createServer() {
       const config = loadConfig();
       const evalResult = evaluateQuiz(config, body.answers);
       const eventId = body.eventId || `quiz_${crypto.randomUUID()}`;
-      const fbc = buildFbc(body.fbc || parseCookie(req.headers.cookie, "_fbc"), body.fbclid);
-      const fbp = body.fbp || parseCookie(req.headers.cookie, "_fbp") || "";
+      const requireConsent = config.requireCookieConsent !== false;
+      const hasConsent = !requireConsent || body.marketingConsent === true;
+      const fbc = hasConsent ? buildFbc(body.fbc || parseCookie(req.headers.cookie, "_fbc"), body.fbclid) : undefined;
+      const fbp = hasConsent ? (body.fbp || parseCookie(req.headers.cookie, "_fbp") || "") : "";
       const effCountry = body.countryCode ?? config.defaultCountryCode ?? "";
       const normPhone = normalizePhoneWithCountry(body.phone, effCountry);
 
@@ -263,7 +276,7 @@ export function createServer() {
         phone: body.phone,
         countryCode: effCountry,
         fbc,
-        fbclid: body.fbclid,
+        fbclid: hasConsent ? body.fbclid : "",
         fbp,
         eventId,
         sourceUrl: body.sourceUrl,
@@ -271,12 +284,14 @@ export function createServer() {
         userAgent: req.headers["user-agent"],
         evalResult,
         slug: config.slug,
+        requireCookieConsent: requireConsent,
+        marketingConsent: hasConsent,
       });
 
       const commandCenterSync = await forwardToCommandCenter({
         session_id: body.sessionId || eventId,
         ad_id: body.utm_content || body.ad_id || "ORGANIC_DIRECT",
-        fbclid: body.fbclid || "",
+        fbclid: hasConsent ? (body.fbclid || "") : "",
         fbc: fbc || "",
         fbp,
         step: evalResult.isQualified ? "qualified_capi" : "email_captured",
