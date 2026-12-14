@@ -340,6 +340,22 @@ def main() -> None:
         assert read_state("nicho-forge")["margin_warning"] and "70" in read_state("nicho-forge")["margin_warning"]
         assert "Aviso de margen" in (TMP / "reportes" / "maquina-nicho-forge.html").read_text(encoding="utf-8")
         assert machine.main(["run", "--niche", "Nicho Forge", "--margin", "150", "--stages", "score"] + common_args) == 2
+        # revision v2: --urgency-type/--urgency-basis y --approved-claims llegan a forge; invalidos -> exit 2 sin correr etapas
+        assert "urgency" in forge_args[0] and forge_args[0]["urgency"] is None and forge_args[0]["approved_claims"] is None, forge_args[0]
+        n_calls = len(forge_args)
+        ap_file = TMP / "approved.json"
+        ap_file.write_text(json.dumps([{"text": "Más de 200 estudios ya confían en nosotros", "source": "CRM 2026-12"}]), encoding="utf-8")
+        assert machine.main(mrun + ["--stages", "forge", "--urgency-type", "capacity", "--urgency-basis", "cupo real de 10 personas",
+                                    "--approved-claims", str(ap_file), "--force"]) == 0
+        assert forge_args[n_calls]["urgency"] == {"type": "capacity", "real_basis": "cupo real de 10 personas"}, forge_args[n_calls]
+        assert forge_args[n_calls]["approved_claims"] == [{"text": "Más de 200 estudios ya confían en nosotros", "source": "CRM 2026-12"}]
+        noy = TMP / "approved_nosource.json"
+        noy.write_text(json.dumps([{"text": "algo"}]), encoding="utf-8")
+        for bad in (["--urgency-type", "capacity"], ["--urgency-basis", "algo"], ["--urgency-type", "inventada", "--urgency-basis", "x"],
+                    ["--urgency-type", "deadline", "--urgency-basis", "  "], ["--approved-claims", str(noy)],
+                    ["--approved-claims", str(TMP / "no_existe.json")]):
+            assert machine.main(mrun + ["--stages", "forge"] + bad) == 2, bad
+        assert len(forge_args) == n_calls + 1
         # forge ok pero la ganadora de la DB no tiene evidencia -> plan skipped (con status viejo 'ganadora' y con el nuevo)
         fake_forge_res["ok"] = True
         cn = intel_db.connect(db)
@@ -470,6 +486,113 @@ def main() -> None:
         sel = machine._select_stages(machine.build_parser().parse_args(["run", "--niche", "x", "--from-stage", "relevance"]))
         assert sel == ["relevance", "funnel", "score", "memo", "forge", "plan"], sel
         assert rel_calls[n_calls]["queries"] == ["q1"] and rel_calls[n_calls]["provider"] == "none"
+
+        # ------------------------------------------------ perfil infoproducto (despacho a modulos por import perezoso)
+        new_mods = {n: m for n, m in machine.info_stages.STAGE_MODULES.items()}
+        saved_mods = {m: sys.modules.get(m, "__absent__") for m in new_mods.values()}
+
+        def set_missing():  # None en sys.modules -> ModuleNotFoundError con name == modulo
+            for m in new_mods.values():
+                sys.modules[m] = None
+        iargs = ["run", "--niche", "Info Nicho", "--profile", "infoproducto", "--provider", "none"] + common_args
+        islug = "info-nicho"
+        try:
+            set_missing()
+            assert machine.main(iargs) == 0
+            ist = read_state(islug)
+            assert list(ist["stages"]) == machine.info_stages.INFO_STAGES and ist["profile"] == "infoproducto", list(ist["stages"])
+            for n, m in new_mods.items():
+                assert ist["stages"][n]["status"] == "skipped" and f"módulo {m} no disponible" in ist["stages"][n]["summary"], ist["stages"][n]
+            with closing(intel_db.connect(db)) as cv:
+                assert cv.execute("SELECT business_profile FROM niches WHERE slug=?", (islug,)).fetchone()[0] == "infoproducto"
+            iidx = (TMP / "reportes" / f"maquina-{islug}.html").read_text(encoding="utf-8")
+            assert "plan_test" in iidx and "board" in iidx and "forge" not in iidx.split("Etapas")[1].split("Reportes del nicho")[0]
+            # status usa las etapas del perfil
+            import io
+            from contextlib import redirect_stdout
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                assert machine.main(["status", "--niche", islug] + common_args) == 0
+            assert "plan_test" in buf.getvalue() and "memo" not in buf.getvalue().split("{")[0]
+            # --stages detect: solo con el perfil infoproducto; --info-config invalido -> 2
+            assert machine.main(["run", "--niche", "Info Nicho", "--stages", "detect", "--provider", "none"] + common_args) == 2
+            assert machine.main(iargs + ["--stages", "detect", "--force"]) == 0
+            assert machine.main(iargs + ["--stages", "score"]) == 2  # score no esta en el perfil
+            assert machine.main(iargs + ["--info-config", str(TMP / "no-existe.json")]) == 2
+            assert machine.main(iargs + ["--from-stage", "estimate", "--force"]) == 0
+            assert [k for k, v in read_state(islug)["stages"].items() if v.get("summary", "").startswith("módulo")][0] == "detect"
+
+            # etapas falsas: ctx con info_cfg y flags; ok deja seguir, blocked detiene las siguientes
+            seen_ctx: list = []
+            behaviour = {"estimate": "blocked"}
+
+            def fake_module(stage):
+                mod = types.ModuleType(new_mods[stage])
+
+                def run_stage(ctx):
+                    seen_ctx.append((stage, ctx))
+                    st_ = behaviour.get(stage, "ok")
+                    return {"status": st_, "summary": f"{stage} {st_}", "data": {"awaiting_approvals": [1]} if st_ == "blocked" else {"k": 1}}
+                mod.run_stage = run_stage
+                return mod
+            sys.modules[new_mods["detect"]] = fake_module("detect")
+            sys.modules[new_mods["estimate"]] = fake_module("estimate")
+            sys.modules[new_mods["transfer"]] = fake_module("transfer")
+            rc = machine.main(iargs + ["--stages", "detect,estimate,transfer,create", "--force", "--dest-country", "MX", "AR",
+                                       "--target-industry", "yoga", "--live-meta"])
+            ss_ = read_state(islug)["stages"]
+            assert rc == 0 and ss_["detect"]["status"] == "ok" and ss_["detect"]["data"] == {"k": 1}
+            assert ss_["estimate"]["status"] == "blocked" and ss_["estimate"]["data"]["awaiting_approvals"] == [1]
+            assert ss_["transfer"]["status"] == "skipped" and "estimate" in ss_["transfer"]["summary"], ss_["transfer"]
+            assert ss_["create"]["status"] == "skipped" and "estimate" in ss_["create"]["summary"]
+            assert [s for s, _ in seen_ctx] == ["detect", "estimate"], seen_ctx  # transfer no corrio
+            c0 = seen_ctx[0][1]
+            assert isinstance(c0, machine.Ctx) and c0.info_cfg.get("audit") and c0.args.dest_country == ["MX", "AR"]
+            assert c0.args.target_industry == "yoga" and c0.args.live_meta is True and c0.slug == islug
+            # tras "aprobar": --resume vuelve a correr solo lo no ok y las siguientes avanzan
+            behaviour["estimate"] = "ok"
+            seen_ctx.clear()
+            assert machine.main(iargs + ["--stages", "detect,estimate,transfer,create", "--resume"]) == 0
+            ss_ = read_state(islug)["stages"]
+            assert [s for s, _ in seen_ctx] == ["estimate", "transfer"], seen_ctx  # detect ya ok; create sin modulo
+            assert ss_["estimate"]["status"] == "ok" and ss_["transfer"]["status"] == "ok" and ss_["create"]["status"] == "skipped"
+            assert "no disponible" in ss_["create"]["summary"]
+            # una excepcion de la etapa es error (exit 1) y no detiene las siguientes
+            sys.modules[new_mods["detect"]].run_stage = lambda ctx: (_ for _ in ()).throw(RuntimeError("boom"))
+            assert machine.main(iargs + ["--stages", "detect,estimate", "--force"]) == 1
+            assert read_state(islug)["stages"]["detect"]["status"] == "error" and read_state(islug)["stages"]["estimate"]["status"] == "ok"
+        finally:
+            for m, v in saved_mods.items():
+                if v == "__absent__":
+                    sys.modules.pop(m, None)
+                else:
+                    sys.modules[m] = v
+        # b2b sigue igual: sin flags de perfil, mismas etapas, sin 'profile' en el estado y etapas de infoproducto invalidas
+        assert machine.STAGES == ["pain", "spy", "ingest", "relevance", "funnel", "score", "memo", "forge", "plan"]
+        assert machine.main(["run", "--niche", "Nicho Forge", "--stages", "score", "--provider", "none"] + common_args) == 0
+        assert "profile" not in read_state("nicho-forge")
+        for bad_stage in ("detect", "board"):
+            assert machine.main(["run", "--niche", "Nicho Forge", "--stages", bad_stage] + common_args) == 2
+        with closing(intel_db.connect(db)) as cv:
+            assert cv.execute("SELECT business_profile FROM niches WHERE slug='nicho-forge'").fetchone()[0] == "b2b"
+
+        # forge: caida a plantilla tras fallo de IA -> etapa partial con el motivo (no aplica a --provider none)
+        fb_state = {"used": True}
+
+        def fb_forge(conn, slug_, product, cfg, **kw):
+            return {**fake_forge_res, "ok": True, "concepts": 1, "winner": {"name": "W", "db_id": 99}, "offline": True, "provider": "offline-template",
+                    "kit_dir": "k", "report": "r", "status_counts": {}, "notes": [], "fallback_used": fb_state["used"],
+                    "fallback_reason": "Generacion IA fallida (timeout): se usa la oferta-plantilla offline." if fb_state["used"] else None}
+        offer_forge.forge = fb_forge
+        set_verdict("ATACAR", "ok")
+        assert machine.main(mrun + ["--stages", "forge,plan", "--force"]) == 0
+        sfb = read_state("nicho-forge")["stages"]
+        assert sfb["forge"]["status"] == "partial" and "timeout" in sfb["forge"]["summary"] and sfb["forge"]["data"]["fallback_used"], sfb["forge"]
+        assert sfb["plan"]["status"] == "ok", sfb["plan"]  # la oferta de plantilla sigue siendo valida para planificar
+        fb_state["used"] = False
+        assert machine.main(mrun + ["--stages", "forge", "--force"]) == 0
+        assert read_state("nicho-forge")["stages"]["forge"]["status"] == "ok"
+        offer_forge.forge = orig_forge
 
         # ------------------------------------------------ _save_state: temporal unico y reintento ante PermissionError
         sdir = TMP / "state-test"

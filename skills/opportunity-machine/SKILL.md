@@ -78,7 +78,7 @@ python validation_scorecard.py evaluate --experiment 1 --metrics-json metricas.j
 python validation_scorecard.py evaluate --experiment 1 --metrics-json metricas.json --force   # reabre un CERRADO
 ```
 
-Flags útiles de `run`: `--slug`, `--price-hint`, `--presale`, `--provider auto|none`, `--stages a,b` o `--from-stage X`, `--db`, `--reports-dir`, `--data-dir`, `--config`, `--funnel-delay` (pausa por dominio, default 2 s), `--funnel-render auto|httpx|playwright`. `--margin` acepta fracción 0–1 (`0.75`); un valor 1–100 (`75`) se normaliza con aviso.
+Flags útiles de `run`: `--slug`, `--price-hint`, `--presale`, `--provider auto|none`, `--stages a,b` o `--from-stage X`, `--db`, `--reports-dir`, `--data-dir`, `--config`, `--funnel-delay` (pausa por dominio, default 2 s), `--funnel-render auto|httpx|playwright`, `--urgency-type`/`--urgency-basis` (urgencia real declarada por el operador; el modelo nunca la declara), `--approved-claims archivo.json` (pruebas/afirmaciones aprobadas con `source`). `--margin` acepta fracción 0–1 (`0.75`); un valor 1–100 (`75`) se normaliza con aviso.
 
 ## Qué escribe y dónde
 
@@ -127,7 +127,12 @@ Salidas de los subprocess: `ad-spy-data/<slug>-<query>/ads.json` y `pain-radar-d
 - Scraping **sin login**, con pausa entre requests y respeto de `robots.txt` en landings. Los términos de Meta prohíben la recolección automatizada sin permiso: riesgo asumido; la API oficial `ads_archive` no devuelve anuncios comerciales fuera de la UE.
 - `funnel_spy` bloquea hosts internos (loopback, privados, link-local, reservados) y valida cada redirect. `funnel_allow_private_hosts` existe solo para tests.
 - **No copiar** copy, assets ni testimonios de competidores: se analizan estructuras. `compliance_lint.py` bloquea copy con n-gramas compartidos con anuncios de competidores.
-- Sin reseñas ni escasez falsas: `lint_text` aislado deja `urgency_unbased` en `warn` (no sabe si la escasez es real), pero `lint_kit` lo eleva a `block` (`urgency_false_in_kit`, "la oferta no declara base real de urgencia") cuando la oferta declara `urgency.type` vacío/`none` o sin `real_basis` (parámetro `urgency_basis`; el reintento de corrección de conceptos de `offer_forge` incluye esa violación). `competitor_brand` sigue en `warn`: la publicidad comparativa veraz es legítima. La preventa lleva fecha de entrega y reembolso explícitos.
+- **Nada inventado sale publicable (revisión v2).** El kit es para validar un producto que todavía no existe: no hay clientes, casos ni resultados, y la urgencia solo puede declararla el operador.
+  - **Urgencia:** `forge`/`machine.py run` aceptan `--urgency-type deadline|capacity|price_increase` + `--urgency-basis "..."` (ambos o ninguno; tipo inválido o base vacía → exit 2). Lo que el LLM devuelva en `urgency` se **descarta siempre** (`{"type":"none","real_basis":"","source":"none"}`); con flags, todas las candidatas llevan `source:"operator"`. `kit_urgency_basis` es `True` solo con `source=="operator"` + tipo + base (un kit sin `source` cuenta como `False`). Con base `False`, **toda** coincidencia de urgencia/escasez es `urgency_false_in_kit` (block), aunque el texto traiga una fecha o un "porque": justificar dentro del copy no vale. La fecha de entrega de preventa y el plazo de reembolso no son urgencia. Con base del operador, la urgencia en el copy se permite y queda `urgency_unbased` (warn) si el texto no menciona fecha ni motivo. Sin `urgency_basis`, `lint_text` suelto sigue en `warn`. No se verifica `real_basis` contra el corpus (ver nota de decisiones).
+  - **Prueba social y cifras de resultado:** testimonios, citas atribuidas, casos con nombre, "nuestro cliente pasó de 10 a 30", "el 87 % de los clientes", "9 de cada 10", "casos de éxito", reseñas, calificaciones, "más de 200 clientes". `lint_text(..., proof_strict=True)` (siempre en `lint_kit` y en `offer_forge`) los marca `proof_unverified_in_kit` (**block**) y "según…/fuente:" NO exime; sin `proof_strict` queda `proof_unsourced` (warn, la fuente exime). Descuentos de precio ("pagás 30 % menos en la preventa") no cuentan.
+  - **Única salida:** `--approved-claims claims.json` (`machine.py run`, `offer_forge.py`, `compliance_lint.py`): lista de `{"text","source"}` (`source` obligatorio y no vacío). Solo queda exenta una aparición **literal** (comparación normalizada con `fold`) del `text`; una variante no. Se le pasan al generador como únicas pruebas utilizables y `forge` devuelve/guarda `approved_claims_used` (texto + fuente), también en el reporte del kit.
+  - Un kit con cualquiera de los dos bloqueos queda `publishable=False` con `publish_blocker` legible; el reintento de corrección le pide al modelo **quitar** la prueba/urgencia, no inventar fuente, fecha o motivo.
+  - `competitor_brand` sigue en `warn`: la publicidad comparativa veraz es legítima. La preventa lleva fecha de entrega y reembolso explícitos.
 - Copy sin atributos personales en segunda persona, sin resultados con plazo, sin "garantizado" / "100 %" (como promesa) / "sin riesgo". "Reembolso del 100 %" describe un término y está permitido.
 - Ningún dato privado (socios, clientes piloto, tokens) en fixtures ni reportes.
 
@@ -148,3 +153,97 @@ python test_offer_forge.py; python test_validation_scorecard.py; python test_mac
 
 Limitaciones conocidas (detalle en `notas/decisiones-y-plan-maquina-2026-12-13.md`, sección 9): el score es heurística v0 sin calibrar; el linter de copy es léxico y no detecta paráfrasis; en la captura de landings con httpx la IP validada queda fijada para la conexión (protege contra DNS rebinding), y en la ruta Playwright Chromium no resuelve DNS ni conecta (`--host-resolver-rules=MAP * ~NOTFOUND`): todo http/https pasa por ese mismo cliente de IP fijada (`route` + `fulfill`, solo GET/HEAD, WebSockets bloqueados; los redirects se siguen dentro del handler, así que `page.url` conserva la URL original). WebRTC queda cubierto por los mismos flags (test: TURN/TCP a un puerto interno abre cero conexiones; STUN por UDP no se midió). No verificado: comportamiento con un proxy de entorno (`HTTP(S)_PROXY`).
 Sin red real ni CLIs de IA: servidor `http.server` local, DB y carpetas temporales en `.tmp_test_*` (se limpian solas).
+
+## Perfil infoproducto (`--profile infoproducto`)
+
+Valida un infoproducto de compra directa que ya se vende en el país de origen y lo traslada a un destino con demanda. Las etapas, en orden, están en `info_stages.py` (`INFO_STAGES`). `spy`, `ingest`, `relevance` y `funnel` reutilizan las funciones de `machine.py`; las demás tienen su módulo, que expone `run_stage(ctx)`.
+
+| # | Etapa | Módulo | Qué hace |
+| :-- | :--- | :--- | :--- |
+| 1 | `spy` | `spy_meta.py` (vía `machine.py`) | Trae anuncios de competidores del país de origen |
+| 2 | `ingest` | `intel_db.py` | Carga lo capturado en `intel.db` |
+| 3 | `relevance` | `relevance.py` | Marca qué anunciantes son del nicho |
+| 4 | `funnel` | `funnel_spy.py` | Captura landings y ofertas observadas |
+| 5 | `detect` | `product_detect.py` | Detecta infoproductos de compra directa, plataforma y formato |
+| 6 | `estimate` | `perf_estimate.py` | Estima el desempeño indirecto del producto ajeno |
+| 7 | `transfer` | `transfer.py` | Propone traslados a otro país: hueco de mercado y precio local |
+| 8 | `create` | `product_build.py` | Genera el esqueleto del producto en el destino y frena la firma hasta revisarlo |
+| 9 | `offer` | `info_offer.py` | Arma oferta, promesas y textos de anuncio |
+| 10 | `plan_test` | `info_test_plan.py` | Plan de test con criterios de muerte pre-registrados |
+| 11 | `sales` | `sales_core.py` | Libro de ventas desde webhook o CSV de la plataforma |
+| 12 | `audit` | `ad_audit.py` | Auditoría de campañas, solo lectura |
+| 13 | `board` | `board.py` | Tablero `reportes/tablero.html` |
+
+### Puntos de aprobación
+
+| Gate | Sujeto | Qué se aprueba |
+| :--- | :--- | :--- |
+| `elegir_traslado` | `transfer` | Qué traslado seguir |
+| `firmar_producto` | `product_version` | Versión del producto |
+| `aprobar_promesa` | `claim` | Promesa o afirmación del copy |
+| `aprobar_pieza` | `asset` | Pieza de anuncio |
+| `aprobar_plan_test` | `experiment` | Plan del test |
+
+- **Decide siempre una persona.** `decided_by` vacío o `maquina` se rechaza.
+- **Una aprobación vale solo para el contenido exacto aprobado** (hash SHA-256 del contenido). Si el contenido cambia, la pendiente caduca y hay que pedirla de nuevo.
+- **Una aprobación simulada nunca hace publicable un kit.** Solo existe en el ciclo simulado (`simulated = 1`); `info_kit` la cuenta como bloqueo.
+
+```powershell
+python approvals.py pending [--niche NICHO]
+python approvals.py approve --id 4 --by NOMBRE [--note "..."]
+python approvals.py reject --id 4 --by NOMBRE --note "motivo"     # rechazar exige nota
+```
+
+### Reglas duras
+
+- **Meta es solo lectura.** Nada crea, edita, pausa ni escala campañas. `meta_insights.py` solo lee insights, cuenta y anuncios. El único envío a Meta es el evento de compra a la API de Conversiones (`capi_purchase.py`), con `dry_run` activo en la configuración.
+- **Se traslada el modelo de negocio, nunca el contenido del competidor.** El producto se escribe desde cero, y `originality.py` lo compara con el material observado.
+- **Ningún dato personal de compradores se guarda en claro.** La base guarda un `buyer_hash`; las claves personales están en `sales.pii_keys`.
+- **Los secretos van en variables de entorno, nunca en archivos:** `META_ACCESS_TOKEN`, `META_AD_ACCOUNT_ID`, `META_PIXEL_ID`, `HOTMART_HOTTOK`, `GUMROAD_PING_SECRET`. `setup_guide.py` solo comprueba que existan.
+
+### Configuración
+
+- Archivo: `scripts/infoproduct.config.json` (o `--info-config RUTA`).
+- Cada valor es `{"value", "source", "confidence"}`, con `confidence` en `A`, `B`, `C`, `opinion` o `dueño`.
+- Ningún umbral es constante en el código: se lee con `info_config.val(cfg, "seccion.clave", default)`.
+- Los valores con confianza `C` u `opinion` no están confirmados contra cuentas ni plataformas reales. Son supuestos a verificar antes de gastar dinero.
+
+### Ciclo simulado, ejecución y tests
+
+```powershell
+cd skills/opportunity-machine/scripts
+
+# Ciclo completo sobre datos sintéticos, sin red (directorio temporal que se borra al terminar)
+python cycle_sim.py
+python cycle_sim.py --out .tmp_ciclo          # deja base, datos y reportes en la carpeta indicada
+python cycle_sim.py --platform gumroad        # misma ruta con el adaptador de Gumroad
+python cycle_sim.py --deep                    # agrega webhook HTTP real local, Gumroad, exportaciones y tablero con POST
+python cycle_sim.py --report --out .tmp_ciclo # escribe ciclo-simulado.html (implica --deep)
+
+# Ejecución del perfil (--provider none = sin IA)
+python machine.py run --profile infoproducto --niche mi-nicho --ads-json RUTA/ads.json --dest-country MX --provider none
+python machine.py run --profile infoproducto --niche mi-nicho --resume
+
+# Decisiones y operación
+python decide.py list [--niche NICHO]
+python decide.py record --subject experiment --id 3 --decision validado --by NOMBRE --why "..." [--lesson "..." --scope formato]
+python board.py [--out RUTA] [--niche NICHO]  # escribe reportes/tablero.html
+python board.py --serve [--port N]            # tablero con acciones solo en 127.0.0.1; el token va dentro de la página
+python product_build.py --product ID          # etapa create suelta (--facts, --mark-fact, --new-version, --report)
+python sales_webhook.py --db RUTA [--port N]  # requiere HOTMART_HOTTOK o GUMROAD_PING_SECRET; escucha en 127.0.0.1
+python setup_guide.py [--db RUTA] [--out DIR] # reportes/alta-cuentas.html; sin red
+
+# Tests (sin red real)
+python run_all_info_tests.py                  # todos los tests del Build 08 y del Juez, uno por uno; exit 1 si alguno falla
+python cycle_sim.py --report --out DIR        # ciclo simulado profundo + DIR/reportes/ciclo-simulado.html y tablero.html
+python test_cycle.py
+python test_info_stages.py
+python test_docs_sync.py
+```
+
+### Qué NO está probado contra el mundo real
+
+- **Ninguna cuenta real de Meta, Hotmart ni Gumroad.** Todo corre con fixtures sintéticos y respuestas de ejemplo; no se hizo ninguna petición real a esas APIs.
+- **Nombres de campos de webhooks y CSV sin confirmar** (`sales.hotmart.*`, `sales.gumroad.*`, confianza `C`).
+- **Plazos legales de desistimiento sin confirmar** (`offer.legal_withdrawal_days`, confianza `C`).
+- **El webhook solo se probó con envíos locales a 127.0.0.1**, no con la plataforma.

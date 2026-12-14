@@ -182,7 +182,7 @@ def render_page(
 ) -> str:
     """Pagina completa estilo Monograph. ``sections``: ``{"num": "01", "title": ..., "html": ...}``
     (``html`` se inserta tal cual; escapar con ``esc`` antes). ``nav``: lista de (etiqueta, href)."""
-    nav_html = "".join(f'<a href="{esc(h)}">{esc(l)}</a>' for l, h in (nav or [("Indice", "index.html")]))
+    nav_html = "".join(f'<a href="{esc(h)}">{esc(l)}</a>' for l, h in (nav or [("Índice", "index.html")]))
     stamp = dt.datetime.now().strftime("%Y-%m-%d %H:%M")
     secs = "".join(
         f'<section><div class="sec-head"><span class="sec-num">{esc(s.get("num", ""))}</span>'

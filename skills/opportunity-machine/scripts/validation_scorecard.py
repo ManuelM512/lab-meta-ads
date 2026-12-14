@@ -43,6 +43,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import common  # noqa: E402
 import intel_db  # noqa: E402
+import info_stats  # noqa: E402
 
 PASA, FALLA, SIN, NO_APLICA = "PASA", "FALLA", "SIN_EVIDENCIA", "NO_APLICA"
 CANON_METRICS = {"ctr_pct", "hook_rate_pct", "quiz_completion_pct", "deposit_rate_pct", "presales", "cpa_usd", "ltv_cpa"}
@@ -155,16 +156,17 @@ def default_kill_criteria(cfg: dict[str, Any], budget_cap_usd: float | None = No
 
 
 def plan_experiment(conn, niche_slug: str, cfg: dict[str, Any], offer_candidate_id: int | None = None,
-                    hypothesis: str | None = None, budget_cap_usd: float | None = None) -> int:
+                    hypothesis: str | None = None, budget_cap_usd: float | None = None,
+                    profile: str = "b2b", funnel_type: str = "quiz") -> int:
     slug = common.slugify(niche_slug)
     cap = _budget_cap(cfg, budget_cap_usd)
     criteria = default_kill_criteria(cfg, cap)
     cur = conn.execute(
         "INSERT INTO experiments(niche_slug, offer_candidate_id, hypothesis, variable, control, metric_primary,"
-        " kill_criteria_json, budget_cap_usd, status) VALUES(?,?,?,?,?,?,?,?,?)",
+        " kill_criteria_json, budget_cap_usd, status, profile, funnel_type) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
         (slug, offer_candidate_id, hypothesis or f"Existe demanda pagable en {slug} con la oferta propuesta",
          "oferta+anuncio", None, cfg.get("metric_primary", "deposit_rate_pct"),
-         json.dumps(criteria, ensure_ascii=False), cap, "PLANIFICADO"),
+         json.dumps(criteria, ensure_ascii=False), cap, "PLANIFICADO", profile, funnel_type),
     )
     conn.commit()
     return int(cur.lastrowid)
@@ -235,7 +237,7 @@ def update_kill_criteria(conn, experiment_id: int, criteria: list[dict[str, Any]
     conn.commit()
 
 
-def plan_requirements(cfg: dict[str, Any], budget_cap_usd: float | None = None) -> list[str]:
+def plan_requirements(cfg: dict[str, Any], budget_cap_usd: float | None = None, funnel_type: str | None = None) -> list[str]:
     cpc = float(cfg.get("assumed_cpc_usd", 0.5))
     min_clicks = int(cfg.get("min_clicks_decide", 100))
     min_imp = int(cfg.get("min_impressions_decide", 5000))
@@ -247,13 +249,17 @@ def plan_requirements(cfg: dict[str, Any], budget_cap_usd: float | None = None) 
     clicks_att = math.ceil(min_imp * ctr / 100)
     clicks_quiz = math.ceil(qs / 0.6)  # supuesto: 60 % de clics inicia el quiz
     clicks_dep = max(min_clicks, math.ceil(MIN_CONVERSIONS / (dep / 100)))
-    return [
+    no_quiz = funnel_type == "checkout_directo"
+    lines = [
         f"G1 atencion (hook/CTR): {min_imp} impresiones (~{clicks_att} clics, ~USD {clicks_att * cpc:.0f} con CPC supuesto USD {cpc}).",
         f"G2 quiz (finalizacion >= {qc}%): {qs} inicios (~{clicks_quiz} clics, ~USD {clicks_quiz * cpc:.0f}).",
         f"G2 deposito (>= {dep}%): minimo {min_clicks} clics (~USD {min_clicks * cpc:.0f}); para ver >= {MIN_CONVERSIONS} depositos al umbral: ~{clicks_dep} clics (~USD {clicks_dep * cpc:.0f}).",
         f"G3 economia: >= {MIN_CONVERSIONS} preventas para calcular CPA; tope de gasto USD {cap:.0f}.",
         f"G4 cualitativo: {int(cfg.get('min_interviews', 5))} entrevistas.",
     ]
+    if no_quiz:
+        lines = [x for x in lines if not x.startswith("G2 quiz")]
+    return lines
 
 
 # --------------------------------------------------------------------------- evaluacion
@@ -310,10 +316,10 @@ def _rate_gate(name: str, label: str, succ: float | None, trials: float | None, 
     if trials < min_trials:
         g["reason"] = f"muestra {int(trials)} < minimo {int(min_trials)}"
         return g
-    if need_conv and succ < MIN_CONVERSIONS and g["observed"] < thr_pct:
+    pass_p, fail_p = float(cfg.get("pass_prob", 0.8)), float(cfg.get("fail_prob", 0.1))
+    if need_conv and succ < MIN_CONVERSIONS and g["observed"] < thr_pct and g["p_ge_threshold"] > fail_p:
         g["reason"] = f"solo {int(succ)} conversiones (< {MIN_CONVERSIONS})"
         return g
-    pass_p, fail_p = float(cfg.get("pass_prob", 0.8)), float(cfg.get("fail_prob", 0.1))
     if g["p_ge_threshold"] >= pass_p:
         g["status"] = PASA
     elif g["p_ge_threshold"] <= fail_p:
@@ -353,6 +359,18 @@ def evaluate(conn, experiment_id: int, metrics: dict[str, Any], cfg: dict[str, A
     row = conn.execute("SELECT * FROM experiments WHERE id=?", (experiment_id,)).fetchone()
     if row is None:
         raise KeyError(f"experimento {experiment_id} no existe")
+    keys = row.keys()
+    if (row["profile"] if "profile" in keys else "b2b") == "infoproducto":
+        try:
+            from info_scorecard import evaluate_info  # import perezoso: modulo de la Fase M10
+        except ModuleNotFoundError as exc:
+            if exc.name != "info_scorecard":
+                raise
+            raise ValueError("el experimento tiene profile='infoproducto' pero el modulo info_scorecard no esta disponible "
+                             "(evaluate_info pendiente de implementar)") from None
+        return evaluate_info(conn, experiment_id, metrics, cfg, force)
+    funnel_type = (row["funnel_type"] if "funnel_type" in keys else None) or "quiz"
+    no_quiz = funnel_type == "checkout_directo"
     reopened = row["status"] == "CERRADO"
     if reopened and not force:
         raise ValueError(f"el experimento {experiment_id} esta CERRADO ({row['decision']}): el pre-registro no se reescribe; "
@@ -368,6 +386,8 @@ def evaluate(conn, experiment_id: int, metrics: dict[str, Any], cfg: dict[str, A
             m["margin_pct"] = mv / 100.0
     d = derived_metrics(m)
     criteria = json.loads(row["kill_criteria_json"] or "[]")
+    if no_quiz:
+        criteria = [c for c in criteria if c.get("metric") != "quiz_completion_pct"]
     cap = float(row["budget_cap_usd"] or _budget_cap(cfg))
     spend = _num(m, "spend_usd")
     min_imp = float(cfg.get("min_impressions_decide", 5000))
@@ -401,6 +421,8 @@ def evaluate(conn, experiment_id: int, metrics: dict[str, Any], cfg: dict[str, A
             warnings.append(f"{gname}: {gx['reason']}")
     g2a = _rate_gate("G2a", "Finalizacion de quiz", _num(m, "quiz_completions"), _num(m, "quiz_starts"),
                      float(cfg.get("quiz_completion_min_pct", 20)), float(cfg.get("min_quiz_starts_decide", 50)), cfg, True)
+    if no_quiz:
+        g2a.update({"status": NO_APLICA, "reason": "funnel_type=checkout_directo: sin quiz"})
     g2b = _rate_gate("G2b", "Deposito / waitlist", _num(m, "deposits"), dep_den,
                      float(cfg.get("deposit_rate_min_pct", 5)), min_clicks, cfg, True)
     pre = _num(m, "presales")
@@ -421,8 +443,17 @@ def evaluate(conn, experiment_id: int, metrics: dict[str, Any], cfg: dict[str, A
     enough = pre is not None and pre >= MIN_CONVERSIONS
     g3a: dict[str, Any] = {"gate": "G3a", "label": "CPA <= LTV x margen / 3", "threshold": cpa_max, "observed": cpa, "p_ge_threshold": None,
                            "ci90": None, "n": int(pre) if pre is not None else None, "status": SIN}
-    if cpa is not None and cpa_max is not None and enough:
-        g3a["status"] = PASA if cpa <= cpa_max else FALLA
+    if cpa is not None and cpa_max is not None and enough and spend is not None:
+        cp = info_stats.cpa_posterior(pre, spend)
+        p_ok = float(cp["p_le"](cpa_max))
+        g3a["p_ge_threshold"] = p_ok  # P(CPA <= cpa_max)
+        g3a["ci90"] = [float(x) for x in cp["ci90"]]
+        if p_ok >= float(cfg.get("cpa_pass_prob", cfg.get("pass_prob", 0.8))):
+            g3a["status"] = PASA
+        elif p_ok <= float(cfg.get("cpa_fail_prob", cfg.get("fail_prob", 0.1))):
+            g3a["status"] = FALLA
+        else:
+            g3a["reason"] = f"P(CPA <= max) = {p_ok:.2f}: estimacion puntual con pocas preventas, posterior ambiguo"
     else:
         g3a["reason"] = "faltan LTV/margen" if cpa_max is None else f"menos de {MIN_CONVERSIONS} preventas"
     g3b: dict[str, Any] = {"gate": "G3b", "label": "LTV / CPA", "threshold": ltv_min, "observed": d["ltv_cpa"], "p_ge_threshold": None,
@@ -483,7 +514,7 @@ def evaluate(conn, experiment_id: int, metrics: dict[str, Any], cfg: dict[str, A
         "ITERAR_ANUNCIO": "Cambiar concepto/hook del anuncio (nuevo angulo, no otra variante) y repetir la prueba.",
         "ITERAR_FUNNEL": "Mantener el anuncio y rehacer quiz/landing/oferta de deposito; repetir la prueba del funnel.",
         "ITERAR_OFERTA": "Rehacer precio, garantia o LTV de la oferta hasta que CPA <= LTV x margen / 3.",
-        "SEGUIR_MIDIENDO": "Seguir gastando hasta la muestra minima (" + "; ".join(plan_requirements(cfg, cap)[:3]) + ")",
+        "SEGUIR_MIDIENDO": "Seguir gastando hasta la muestra minima (" + "; ".join(plan_requirements(cfg, cap, funnel_type)[:3]) + ")",
     }[decision]
     if decision == "MATAR" and capped and not fired:
         bad = [g for g in (g1a, g1b, g2a, g2b, g2c, g3a, g3b) if g["status"] == FALLA]
@@ -510,6 +541,7 @@ def evaluate(conn, experiment_id: int, metrics: dict[str, Any], cfg: dict[str, A
         "next_action": next_action, "stages": stage, "gates": [g for gs in groups.values() for g in gs],
         "derived": d, "metrics": m, "kill_criteria": criteria, "fired_criteria": fired,
         "budget_cap_usd": cap, "budget_capped": bool(capped), "budget_exhausted": budget_exhausted, "warnings": warnings,
+        "profile": "b2b", "funnel_type": funnel_type,
     }
     terminal = result["status"] == "CERRADO"
     prev_post = _load_post(row["posterior_json"])

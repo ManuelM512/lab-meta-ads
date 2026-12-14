@@ -1,0 +1,377 @@
+{
+  "data": [
+    {
+      "ad_id": "940000001",
+      "ad_name": "Kit boda [A1]",
+      "adset_id": "930000001",
+      "campaign_id": "950000001",
+      "date_start": "2026-12-05",
+      "date_stop": "2026-12-05",
+      "spend": "250.00",
+      "impressions": "5000",
+      "reach": 4100,
+      "frequency": 1.22,
+      "inline_link_clicks": 60,
+      "actions": [
+        {
+          "action_type": "link_click",
+          "value": "60"
+        },
+        {
+          "action_type": "landing_page_view",
+          "value": "45"
+        },
+        {
+          "action_type": "offsite_conversion.fb_pixel_initiate_checkout",
+          "value": "3"
+        },
+        {
+          "action_type": "offsite_conversion.fb_pixel_purchase",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "ad_id": "940000002",
+      "ad_name": "Kit boda [A2]",
+      "adset_id": "930000002",
+      "campaign_id": "950000001",
+      "date_start": "2026-12-05",
+      "date_stop": "2026-12-05",
+      "spend": "150.00",
+      "impressions": "4000",
+      "reach": 3500,
+      "frequency": 1.14,
+      "inline_link_clicks": 56,
+      "actions": [
+        {
+          "action_type": "link_click",
+          "value": "56"
+        },
+        {
+          "action_type": "landing_page_view",
+          "value": "42"
+        },
+        {
+          "action_type": "offsite_conversion.fb_pixel_initiate_checkout",
+          "value": "4"
+        },
+        {
+          "action_type": "offsite_conversion.fb_pixel_purchase",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "ad_id": "940000003",
+      "ad_name": "Kit boda [A3]",
+      "adset_id": "930000003",
+      "campaign_id": "950000001",
+      "date_start": "2026-12-05",
+      "date_stop": "2026-12-05",
+      "spend": "30.00",
+      "impressions": "1500",
+      "reach": 1300,
+      "frequency": 1.15,
+      "inline_link_clicks": 12,
+      "actions": [
+        {
+          "action_type": "link_click",
+          "value": "12"
+        },
+        {
+          "action_type": "landing_page_view",
+          "value": "9"
+        },
+        {
+          "action_type": "offsite_conversion.fb_pixel_initiate_checkout",
+          "value": "0"
+        },
+        {
+          "action_type": "offsite_conversion.fb_pixel_purchase",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "ad_id": "940000004",
+      "ad_name": "Kit boda [A4]",
+      "adset_id": "930000004",
+      "campaign_id": "950000001",
+      "date_start": "2026-12-05",
+      "date_stop": "2026-12-05",
+      "spend": "100.00",
+      "impressions": "3000",
+      "reach": 2600,
+      "frequency": 1.15,
+      "inline_link_clicks": 40,
+      "actions": [
+        {
+          "action_type": "link_click",
+          "value": "40"
+        },
+        {
+          "action_type": "landing_page_view",
+          "value": "30"
+        },
+        {
+          "action_type": "offsite_conversion.fb_pixel_initiate_checkout",
+          "value": "2"
+        },
+        {
+          "action_type": "offsite_conversion.fb_pixel_purchase",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "ad_id": "940000001",
+      "ad_name": "Kit boda [A1]",
+      "adset_id": "930000001",
+      "campaign_id": "950000001",
+      "date_start": "2026-12-06",
+      "date_stop": "2026-12-06",
+      "spend": "250.00",
+      "impressions": "5000",
+      "reach": 4100,
+      "frequency": 1.22,
+      "inline_link_clicks": 60,
+      "actions": [
+        {
+          "action_type": "link_click",
+          "value": "60"
+        },
+        {
+          "action_type": "landing_page_view",
+          "value": "45"
+        },
+        {
+          "action_type": "offsite_conversion.fb_pixel_initiate_checkout",
+          "value": "3"
+        },
+        {
+          "action_type": "offsite_conversion.fb_pixel_purchase",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "ad_id": "940000002",
+      "ad_name": "Kit boda [A2]",
+      "adset_id": "930000002",
+      "campaign_id": "950000001",
+      "date_start": "2026-12-06",
+      "date_stop": "2026-12-06",
+      "spend": "150.00",
+      "impressions": "4000",
+      "reach": 3500,
+      "frequency": 1.14,
+      "inline_link_clicks": 56,
+      "actions": [
+        {
+          "action_type": "link_click",
+          "value": "56"
+        },
+        {
+          "action_type": "landing_page_view",
+          "value": "42"
+        },
+        {
+          "action_type": "offsite_conversion.fb_pixel_initiate_checkout",
+          "value": "4"
+        },
+        {
+          "action_type": "offsite_conversion.fb_pixel_purchase",
+          "value": "2"
+        }
+      ]
+    },
+    {
+      "ad_id": "940000003",
+      "ad_name": "Kit boda [A3]",
+      "adset_id": "930000003",
+      "campaign_id": "950000001",
+      "date_start": "2026-12-06",
+      "date_stop": "2026-12-06",
+      "spend": "30.00",
+      "impressions": "1500",
+      "reach": 1300,
+      "frequency": 1.15,
+      "inline_link_clicks": 12,
+      "actions": [
+        {
+          "action_type": "link_click",
+          "value": "12"
+        },
+        {
+          "action_type": "landing_page_view",
+          "value": "9"
+        },
+        {
+          "action_type": "offsite_conversion.fb_pixel_initiate_checkout",
+          "value": "0"
+        },
+        {
+          "action_type": "offsite_conversion.fb_pixel_purchase",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "ad_id": "940000004",
+      "ad_name": "Kit boda [A4]",
+      "adset_id": "930000004",
+      "campaign_id": "950000001",
+      "date_start": "2026-12-06",
+      "date_stop": "2026-12-06",
+      "spend": "100.00",
+      "impressions": "3000",
+      "reach": 2600,
+      "frequency": 1.15,
+      "inline_link_clicks": 40,
+      "actions": [
+        {
+          "action_type": "link_click",
+          "value": "40"
+        },
+        {
+          "action_type": "landing_page_view",
+          "value": "30"
+        },
+        {
+          "action_type": "offsite_conversion.fb_pixel_initiate_checkout",
+          "value": "2"
+        },
+        {
+          "action_type": "offsite_conversion.fb_pixel_purchase",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "ad_id": "940000001",
+      "ad_name": "Kit boda [A1]",
+      "adset_id": "930000001",
+      "campaign_id": "950000001",
+      "date_start": "2026-12-07",
+      "date_stop": "2026-12-07",
+      "spend": "250.00",
+      "impressions": "5000",
+      "reach": 4100,
+      "frequency": 1.22,
+      "inline_link_clicks": 60,
+      "actions": [
+        {
+          "action_type": "link_click",
+          "value": "60"
+        },
+        {
+          "action_type": "landing_page_view",
+          "value": "45"
+        },
+        {
+          "action_type": "offsite_conversion.fb_pixel_initiate_checkout",
+          "value": "3"
+        },
+        {
+          "action_type": "offsite_conversion.fb_pixel_purchase",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "ad_id": "940000002",
+      "ad_name": "Kit boda [A2]",
+      "adset_id": "930000002",
+      "campaign_id": "950000001",
+      "date_start": "2026-12-07",
+      "date_stop": "2026-12-07",
+      "spend": "150.00",
+      "impressions": "4000",
+      "reach": 3500,
+      "frequency": 1.14,
+      "inline_link_clicks": 56,
+      "actions": [
+        {
+          "action_type": "link_click",
+          "value": "56"
+        },
+        {
+          "action_type": "landing_page_view",
+          "value": "42"
+        },
+        {
+          "action_type": "offsite_conversion.fb_pixel_initiate_checkout",
+          "value": "4"
+        },
+        {
+          "action_type": "offsite_conversion.fb_pixel_purchase",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "ad_id": "940000003",
+      "ad_name": "Kit boda [A3]",
+      "adset_id": "930000003",
+      "campaign_id": "950000001",
+      "date_start": "2026-12-07",
+      "date_stop": "2026-12-07",
+      "spend": "30.00",
+      "impressions": "1500",
+      "reach": 1300,
+      "frequency": 1.15,
+      "inline_link_clicks": 12,
+      "actions": [
+        {
+          "action_type": "link_click",
+          "value": "12"
+        },
+        {
+          "action_type": "landing_page_view",
+          "value": "9"
+        },
+        {
+          "action_type": "offsite_conversion.fb_pixel_initiate_checkout",
+          "value": "0"
+        },
+        {
+          "action_type": "offsite_conversion.fb_pixel_purchase",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "ad_id": "940000004",
+      "ad_name": "Kit boda [A4]",
+      "adset_id": "930000004",
+      "campaign_id": "950000001",
+      "date_start": "2026-12-07",
+      "date_stop": "2026-12-07",
+      "spend": "100.00",
+      "impressions": "3000",
+      "reach": 2600,
+      "frequency": 1.15,
+      "inline_link_clicks": 40,
+      "actions": [
+        {
+          "action_type": "link_click",
+          "value": "40"
+        },
+        {
+          "action_type": "landing_page_view",
+          "value": "30"
+        },
+        {
+          "action_type": "offsite_conversion.fb_pixel_initiate_checkout",
+          "value": "2"
+        },
+        {
+          "action_type": "offsite_conversion.fb_pixel_purchase",
+          "value": "1"
+        }
+      ]
+    }
+  ],
+  "paging": {}
+}

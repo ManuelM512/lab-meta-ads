@@ -10,7 +10,7 @@ Basado en:
 Uso offline (prueba):
   python skills/meta-judge/scripts/judge.py --input skills/meta-judge/scripts/sample_ads.json --dry-run
 
-Uso live (Meta Graph API v21.0, solo lectura):
+Uso live (Meta Graph API, version en META_GRAPH_API_VERSION, solo lectura):
   python skills/meta-judge/scripts/judge.py --live --date-preset last_7d
 """
 
@@ -36,6 +36,7 @@ from typing import Any
 REPO_ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_MEMORY_FILE = REPO_ROOT / "memory" / "judge-learnings.jsonl"
 REPORTES_DIR = REPO_ROOT / "reportes"
+GRAPH_API_VERSION = os.getenv("META_GRAPH_API_VERSION", "v27.0")
 
 
 def safe_div(num: float, den: float) -> float | None:
@@ -112,99 +113,91 @@ def _extract_meta_creative_copy(creative: dict[str, Any] | None) -> dict[str, st
     }
 
 
-def fetch_meta_insights(account_id: str, access_token: str, date_preset: str) -> dict[str, Any]:
-    normalized_id = account_id if account_id.startswith("act_") else f"act_{account_id}"
-    fields = ",".join(
-        [
-            "ad_id",
-            "ad_name",
-            "campaign_name",
-            "spend",
-            "impressions",
-            "clicks",
-            "actions",
-            "action_values",
-            "video_thruplay_watched_actions",
-        ]
-    )
-    params = urllib.parse.urlencode(
-        {
-            "level": "ad",
-            "date_preset": date_preset,
-            "fields": fields,
-            "limit": "200",
-            "access_token": access_token,
-        }
-    )
-    url = f"https://graph.facebook.com/v21.0/{normalized_id}/insights?{params}"
-    req = urllib.request.Request(url, headers={"User-Agent": "lab-meta-ads-judge/2.0"})
-    try:
-        with urllib.request.urlopen(req, timeout=30) as resp:
-            payload = json.loads(resp.read().decode("utf-8"))
-    except urllib.error.HTTPError as exc:
-        body = exc.read().decode("utf-8", errors="replace")
-        raise RuntimeError(f"Meta Graph API HTTP {exc.code}: {body[:500]}") from exc
-    except urllib.error.URLError as exc:
-        raise RuntimeError(f"Error de red consultando Meta Graph API: {exc}") from exc
+def _load_meta_insights():
+    """Cliente Graph de solo lectura compartido con la maquina (opportunity-machine/scripts/meta_insights.py)."""
+    scripts = str(REPO_ROOT / "skills" / "opportunity-machine" / "scripts")
+    if scripts not in sys.path:
+        sys.path.append(scripts)  # al final: no tapa modulos propios del juez
+    import meta_insights
+    return meta_insights
 
-    # Hydrate real ad creative copy (body/title/object_story_spec/asset_feed_spec) so --claims-file runs in production
-    creative_copy_map: dict[str, dict[str, str]] = {}
-    live_copy_warning = ""
+
+def _preset_range(date_preset: str, today: dt.date) -> tuple[str, str]:
+    """date_preset -> (desde, hasta) en la zona de la cuenta. El dia en curso es parcial y se excluye, salvo `today`."""
+    yesterday = today - dt.timedelta(days=1)
+    if date_preset == "today":
+        return today.isoformat(), today.isoformat()
+    if date_preset == "yesterday":
+        return yesterday.isoformat(), yesterday.isoformat()
+    m = re.fullmatch(r"last_(\d+)d", date_preset or "")
+    if not m or int(m.group(1)) < 1:
+        raise RuntimeError(f"date_preset no soportado en --live: {date_preset!r} (usar today, yesterday o last_Nd)")
+    return (yesterday - dt.timedelta(days=int(m.group(1)) - 1)).isoformat(), yesterday.isoformat()
+
+
+def fetch_meta_insights(account_id: str, access_token: str, date_preset: str) -> dict[str, Any]:
+    """Lee Meta en vivo (solo GET) mediante meta_insights y lo adapta al formato `ads` del juez."""
+    mi = _load_meta_insights()
     try:
-        copy_params = urllib.parse.urlencode(
-            {
-                "fields": "id,creative{body,title,object_story_spec,asset_feed_spec}",
-                "limit": "200",
-                "access_token": access_token,
-            }
-        )
-        copy_url = f"https://graph.facebook.com/v21.0/{normalized_id}/ads?{copy_params}"
-        copy_req = urllib.request.Request(copy_url, headers={"User-Agent": "lab-meta-ads-judge/2.0"})
-        with urllib.request.urlopen(copy_req, timeout=20) as cresp:
-            cdata = json.loads(cresp.read().decode("utf-8"))
-            for item in cdata.get("data", []):
+        from info_config import load_info_config
+        info_cfg = load_info_config()
+    except Exception:  # noqa: BLE001 - sin configuracion se usan los valores por defecto del cliente
+        info_cfg = {}
+    normalized_id = mi.normalize_account_id(account_id)
+    try:
+        try:
+            account = mi.fetch_account(normalized_id, access_token, info_cfg)
+        except mi.GraphError as exc:  # sin permiso sobre la cuenta: se sigue con los insights, que traen la moneda
+            print(f"[WARN] No se pudo leer la cuenta: {exc.message}", file=sys.stderr)
+            account = {}
+        since, until = _preset_range(date_preset, mi.account_today(account.get("timezone_name")))
+        rows = mi.fetch_insights(normalized_id, access_token, since, until, info_cfg,
+                                 extra_fields=("campaign_name", "clicks", "account_currency"))
+        copy_map: dict[str, dict[str, str]] = {}
+        live_copy_warning = ""
+        try:
+            params = {"fields": "id,creative{body,title,object_story_spec,asset_feed_spec}",
+                      "limit": int(mi._val(info_cfg, "audit.page_limit", 200))}
+            for item in mi._get_all(f"{normalized_id}/ads", params, access_token, info_cfg, None, None):
                 cid = str(item.get("id", ""))
                 if cid:
-                    creative_copy_map[cid] = _extract_meta_creative_copy(item.get("creative"))
-    except Exception as exc:
-        live_copy_warning = f"No se pudo hidratar el copy de creativos desde Meta Graph API ({exc}). El linter --claims-file podría estar incompleto."
-        print(f"[WARN] {live_copy_warning}", file=sys.stderr)
+                    copy_map[cid] = _extract_meta_creative_copy(item.get("creative"))
+        except mi.GraphError as exc:
+            live_copy_warning = f"No se pudo hidratar el copy de creativos desde Meta Graph API ({exc.message}). El linter --claims-file podría estar incompleto."
+            print(f"[WARN] {live_copy_warning}", file=sys.stderr)
+    except mi.GraphError as exc:
+        raise RuntimeError(f"Meta Graph API: {exc.message}") from None
 
     purchase_types = {"purchase", "omni_purchase", "offsite_conversion.fb_pixel_purchase"}
     video_3s_types = {"video_view"}
     thruplay_types = {"video_view", "thruplay"}
 
-    ads: list[dict[str, Any]] = []
-    for row in payload.get("data", []):
+    by_ad: dict[str, dict[str, Any]] = {}
+    account_currency = str(account.get("currency") or "").upper()
+    for row in rows:  # una fila por anuncio y dia: se suman los dias
+        if not account_currency and row.get("account_currency"):
+            account_currency = str(row["account_currency"]).upper()
         ad_id = str(row.get("ad_id", ""))
-        actions = row.get("actions") or []
-        action_values = row.get("action_values") or []
-        thruplay_actions = row.get("video_thruplay_watched_actions") or []
-        cr_copy = creative_copy_map.get(ad_id, {})
-        ads.append(
-            {
-                "ad_id": ad_id,
-                "ad_name": str(row.get("ad_name", "Sin nombre")),
-                "campaign_name": str(row.get("campaign_name", "")),
-                "angle": cr_copy.get("title", ""),
-                "hook_0_3s": cr_copy.get("body", "")[:160],
-                "body": cr_copy.get("body", ""),
-                "spend": float(row.get("spend", 0) or 0),
-                "impressions": int(float(row.get("impressions", 0) or 0)),
-                "clicks": int(float(row.get("clicks", 0) or 0)),
-                "video_3s_plays": int(extract_action_value(actions, video_3s_types)),
-                "thruplays": int(extract_action_value(thruplay_actions, thruplay_types)),
-                "purchases": int(extract_action_value(actions, purchase_types)),
-                "revenue": float(extract_action_value(action_values, purchase_types)),
-            }
-        )
+        cr_copy = copy_map.get(ad_id, {})
+        ad = by_ad.setdefault(ad_id, {
+            "ad_id": ad_id, "ad_name": str(row.get("ad_name", "Sin nombre")),
+            "campaign_name": str(row.get("campaign_name", "")),
+            "angle": cr_copy.get("title", ""), "hook_0_3s": cr_copy.get("body", "")[:160], "body": cr_copy.get("body", ""),
+            "spend": 0.0, "impressions": 0, "clicks": 0, "video_3s_plays": 0, "thruplays": 0, "purchases": 0, "revenue": 0.0})
+        ad["spend"] += float(row.get("spend", 0) or 0)
+        ad["impressions"] += int(float(row.get("impressions", 0) or 0))
+        ad["clicks"] += int(float(row.get("clicks", 0) or 0))
+        ad["video_3s_plays"] += int(extract_action_value(row.get("actions") or [], video_3s_types))
+        ad["thruplays"] += int(extract_action_value(row.get("video_thruplay_watched_actions") or [], thruplay_types))
+        ad["purchases"] += int(extract_action_value(row.get("actions") or [], purchase_types))
+        ad["revenue"] += float(extract_action_value(row.get("action_values") or [], purchase_types))
 
     return {
-        "account_name": f"Meta Ads Account {normalized_id}",
-        "currency": "USD",
+        "account_name": str(account.get("name") or f"Meta Ads Account {normalized_id}"),
+        "currency": account_currency or "USD",
         "date_range": date_preset,
         "live_copy_warning": live_copy_warning,
-        "ads": ads,
+        "ads": list(by_ad.values()),
     }
 
 
@@ -373,6 +366,7 @@ def evaluate_ad(
     else:
         claims_audit_status = "checked"
 
+    cur = cfg_currency(cfg)
     p_bad = bayes["prob_exceeds_max_cpa"]
     p_scale = bayes["prob_scalable_cpa"]
     exp_loss = bayes["expected_loss_usd"]
@@ -386,28 +380,28 @@ def evaluate_ad(
     elif (purchases == 0 and spend < cfg.min_spend_eval) or (clicks < cfg.min_clicks_eval and spend < cfg.max_spend_no_sale):
         verdict = "MUESTRA_INSUFICIENTE" if clicks < cfg.min_clicks_eval and spend >= cfg.min_spend_eval else "ESPERAR_DATOS"
         priority = "BAJA"
-        reason = f"Muestra chica (gasto ${spend:.2f}, {clicks}/{cfg.min_clicks_eval} clics). P(CPA>${eff_max_cpa:.0f})={fmt_pct(p_bad)}."
+        reason = f"Muestra chica (gasto {fmt_money(spend, cur)}, {clicks}/{cfg.min_clicks_eval} clics). P(CPA>{fmt_money(eff_max_cpa, cur)})={fmt_pct(p_bad)}."
         action = f"Bloquear decisión hasta alcanzar n_min={cfg.min_clicks_eval} clics o tope de gasto."
     elif (purchases == 0 and spend >= cfg.max_spend_no_sale) or (p_bad is not None and p_bad >= 80.0 and (purchases == 0 or (cpa is not None and cpa > eff_max_cpa))):
         verdict = "APAGAR"
         priority = "ALTA"
-        reason = f"Riesgo Bayesiano alto: P(CPA>${eff_max_cpa:.0f})={fmt_pct(p_bad)}, pérdida esp. {fmt_money(exp_loss)} (oferta {offer_label}). {matrix_note}"
+        reason = f"Riesgo Bayesiano alto: P(CPA>{fmt_money(eff_max_cpa, cur)})={fmt_pct(p_bad)}, pérdida esp. {fmt_money(exp_loss, cur)} (oferta {offer_label}). {matrix_note}"
         action = "Pausar anuncio hoy y registrar fallo en memoria."
     elif purchases >= cfg.scale_min_purchases and cpa is not None and cpa <= scale_max_cpa and (p_scale is None or p_scale >= 65.0):
         verdict = "ESCALAR"
         priority = "ALTA"
-        reason = f"{purchases} compras a CPA ${cpa:.2f} (tope oferta ${eff_max_cpa:.0f}), P(escalable)={fmt_pct(p_scale)}, ROAS {roas:.2f}x."
+        reason = f"{purchases} compras a CPA {fmt_money(cpa, cur)} (tope oferta {fmt_money(eff_max_cpa, cur)}), P(escalable)={fmt_pct(p_scale)}, ROAS {roas:.2f}x."
         action = "Subir presupuesto +20% y producir 3 variaciones del gancho."
     elif purchases > 0 and cpa is not None and cpa > eff_max_cpa * 1.5:
         verdict = "REDUCIR"
         priority = "MEDIA"
-        reason = f"CPA observado (${cpa:.2f}) excede >1.5x el tope de oferta (${eff_max_cpa:.0f}) con {purchases} compra(s); P(CPA>tope)={fmt_pct(p_bad)}."
+        reason = f"CPA observado ({fmt_money(cpa, cur)}) excede >1.5x el tope de oferta ({fmt_money(eff_max_cpa, cur)}) con {purchases} compra(s); P(CPA>tope)={fmt_pct(p_bad)}."
         action = "Recortar presupuesto 50% mientras se junta muestra y auditar landing/ángulo."
     elif purchases == 0 and cfg.min_spend_eval <= spend < cfg.max_spend_no_sale:
         if quadrant == "BAJO_HOOK_ALTO_HOLD":
             verdict = "ITERAR_HOOK"
             priority = "MEDIA"
-            reason = f"Sin ventas aún (${spend:.2f}), Hold alto ({hold_rate:.1f}%), P(CPA>tope)={fmt_pct(p_bad)}."
+            reason = f"Sin ventas aún ({fmt_money(spend, cur)}), Hold alto ({hold_rate:.1f}%), P(CPA>tope)={fmt_pct(p_bad)}."
             action = "Grabar 3 nuevos hooks de 0-3s manteniendo exactamente el mismo cuerpo."
         elif quadrant == "ALTO_HOOK_BAJO_HOLD":
             verdict = "ITERAR_CUERPO"
@@ -422,12 +416,12 @@ def evaluate_ad(
         else:
             verdict = "APAGAR"
             priority = "ALTA"
-            reason = f"Sin compras (${spend:.2f}) y métricas creativas débiles ({quadrant})."
+            reason = f"Sin compras ({fmt_money(spend, cur)}) y métricas creativas débiles ({quadrant})."
             action = "Pausar antes de quemar presupuesto completo."
     else:
         verdict = "MANTENER"
         priority = "BAJA"
-        reason = f"Zona intermedia ({purchases} compras, CPA {fmt_money(cpa)}, P(CPA>${eff_max_cpa:.0f})={fmt_pct(p_bad)})."
+        reason = f"Zona intermedia ({purchases} compras, CPA {fmt_money(cpa, cur)}, P(CPA>{fmt_money(eff_max_cpa, cur)})={fmt_pct(p_bad)})."
         action = "Mantener activo 24-48h más para estrechar intervalo Bayesiano."
 
     return {
@@ -483,31 +477,46 @@ def load_memory(memory_path: Path, limit: int = 12) -> list[dict[str, Any]]:
 
 
 def append_memory(memory_path: Path, run_date: str, evaluated: list[dict[str, Any]]) -> int:
+    """Escribe veredictos decisivos; una corrida repetida reemplaza la entrada del mismo (date, ad_id)."""
     memory_path.parent.mkdir(parents=True, exist_ok=True)
-    written = 0
     decisive = {"APAGAR", "ESCALAR", "REDUCIR", "ITERAR_HOOK", "ITERAR_CUERPO", "REVISAR_LANDING"}
-    with memory_path.open("a", encoding="utf-8") as fh:
-        for row in evaluated:
-            if row["verdict"] not in decisive:
-                continue
-            record = {
-                "date": run_date,
-                "ad_id": row["ad_id"],
-                "ad_name": row["ad_name"],
-                "verdict": row["verdict"],
-                "quadrant": row["quadrant"],
-                "spend": round(row["spend"], 2),
-                "purchases": row["purchases"],
-                "cpa": round(row["cpa"], 2) if row["cpa"] is not None else None,
-                "hook_rate": round(row["hook_rate"], 1) if row["hook_rate"] is not None else None,
-                "hold_rate": round(row["hold_rate"], 1) if row["hold_rate"] is not None else None,
-                "angle": row["angle"],
-                "hook_0_3s": row["hook_0_3s"],
-                "lesson": row["reason"],
-            }
-            fh.write(json.dumps(record, ensure_ascii=False) + "\n")
-            written += 1
-    return written
+    new_records: dict[tuple[str, str], dict[str, Any]] = {}
+    for row in evaluated:
+        if row["verdict"] not in decisive:
+            continue
+        new_records[(run_date, row["ad_id"])] = {
+            "date": run_date,
+            "ad_id": row["ad_id"],
+            "ad_name": row["ad_name"],
+            "verdict": row["verdict"],
+            "quadrant": row["quadrant"],
+            "spend": round(row["spend"], 2),
+            "purchases": row["purchases"],
+            "cpa": round(row["cpa"], 2) if row["cpa"] is not None else None,
+            "hook_rate": round(row["hook_rate"], 1) if row["hook_rate"] is not None else None,
+            "hold_rate": round(row["hold_rate"], 1) if row["hold_rate"] is not None else None,
+            "angle": row["angle"],
+            "hook_0_3s": row["hook_0_3s"],
+            "lesson": row["reason"],
+        }
+    kept: list[str] = []
+    if memory_path.exists():
+        with memory_path.open("r", encoding="utf-8") as fh:
+            for line in fh:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    old = json.loads(line)
+                    key = (str(old.get("date", "")), str(old.get("ad_id", "")))
+                except (json.JSONDecodeError, AttributeError):
+                    kept.append(line)
+                    continue
+                if key not in new_records:
+                    kept.append(line)
+    kept.extend(json.dumps(r, ensure_ascii=False) for r in new_records.values())
+    memory_path.write_text("".join(k + "\n" for k in kept), encoding="utf-8")
+    return len(new_records)
 
 
 def verdict_badge_class(verdict: str) -> str:
@@ -524,8 +533,18 @@ def fmt_pct(val: float | None) -> str:
     return f"{val:.1f}%" if val is not None else "—"
 
 
-def fmt_money(val: float | None) -> str:
-    return f"${val:,.2f}" if val is not None else "—"
+def fmt_money(val: float | None, currency: str = "USD") -> str:
+    """USD conserva el simbolo `$`; otras monedas se muestran con su codigo (ej. `ARS 1,000.00`)."""
+    if val is None:
+        return "—"
+    if (currency or "USD").upper() == "USD":
+        return f"${val:,.2f}"
+    return f"{currency.upper()} {val:,.2f}"
+
+
+def cfg_currency(cfg: argparse.Namespace, meta: dict[str, Any] | None = None) -> str:
+    cur = getattr(cfg, "currency", None) or (meta or {}).get("currency") or "USD"
+    return str(cur).upper()
 
 
 def render_html_report(
@@ -535,6 +554,7 @@ def render_html_report(
     cfg: argparse.Namespace,
     run_date: str,
 ) -> str:
+    cur = cfg_currency(cfg, meta)
     total_spend = sum(r["spend"] for r in evaluated)
     total_purchases = sum(r["purchases"] for r in evaluated)
     total_revenue = sum(r["revenue"] for r in evaluated)
@@ -573,11 +593,11 @@ def render_html_report(
     for r in evaluated:
         badge = verdict_badge_class(r["verdict"])
         ci_txt = (
-            f"IC90: {fmt_money(r['cpa_ci_low'])}–{fmt_money(r['cpa_ci_high'])}"
+            f"IC90: {fmt_money(r['cpa_ci_low'], cur)}–{fmt_money(r['cpa_ci_high'], cur)}"
             if r["cpa_ci_low"] is not None
             else "IC90: —"
         )
-        loss_txt = f"Pérd. esp.: {fmt_money(r['expected_loss_usd'])}"
+        loss_txt = f"Pérd. esp.: {fmt_money(r['expected_loss_usd'], cur)}"
         no_copy_badge = (
             ' <span class="tag tag-warn">SIN COPY CLAIMS</span>'
             if r.get("claims_audit_status") == "no_copy"
@@ -588,11 +608,11 @@ def render_html_report(
             <tr>
               <td>
                 <strong>{html.escape(r['ad_name'])}</strong>{no_copy_badge}<br>
-                <span class="muted">{html.escape(r['campaign_name'])} · ID {html.escape(r['ad_id'])} · Tope {fmt_money(r['offer_max_cpa'])}</span>
+                <span class="muted">{html.escape(r['campaign_name'])} · ID {html.escape(r['ad_id'])} · Tope {fmt_money(r['offer_max_cpa'], cur)}</span>
               </td>
-              <td class="num">{fmt_money(r['spend'])}</td>
+              <td class="num">{fmt_money(r['spend'], cur)}</td>
               <td class="num">{r['purchases']}</td>
-              <td class="num">{fmt_money(r['cpa'])}<br><span class="muted">P&gt;tope: {fmt_pct(r['prob_exceeds_max_cpa'])}</span><br><span class="muted">{ci_txt} · {loss_txt}</span></td>
+              <td class="num">{fmt_money(r['cpa'], cur)}<br><span class="muted">P&gt;tope: {fmt_pct(r['prob_exceeds_max_cpa'])}</span><br><span class="muted">{ci_txt} · {loss_txt}</span></td>
               <td class="num">{fmt_pct(r['hook_rate'])} / {fmt_pct(r['hold_rate'])}</td>
               <td><span class="tag {badge}">{html.escape(r['verdict'])}</span></td>
               <td>{html.escape(r['action'])}<br><span class="muted">{html.escape(r['reason'])}</span></td>
@@ -687,8 +707,9 @@ def render_html_report(
     <h1>Parte Diario de Auditoría — {html.escape(run_date)}</h1>
     <p class="dek">
       Cuenta: <strong>{html.escape(meta.get('account_name', 'Sin especificar'))}</strong> ·
+      Moneda: <strong>{html.escape(cur)}</strong> ·
       Ventana: <strong>{html.escape(meta.get('date_range', 'N/A'))}</strong> ·
-      Reglas activas: Apagar si gasto &ge; {fmt_money(cfg.max_spend_no_sale)} sin ventas o CPA &gt; {fmt_money(cfg.max_cpa)};
+      Reglas activas: Apagar si gasto &ge; {fmt_money(cfg.max_spend_no_sale, cur)} sin ventas o CPA &gt; {fmt_money(cfg.max_cpa, cur)};
       Hook &ge; {cfg.hook_threshold:.0f}% / Hold &ge; {cfg.hold_threshold:.0f}%.
     </p>
     {warning_banner_html}
@@ -696,12 +717,12 @@ def render_html_report(
     <div class="kpi-band">
       <div class="kpi-item">
         <div class="kpi-label">Gasto Total</div>
-        <div class="kpi-num">{fmt_money(total_spend)}</div>
+        <div class="kpi-num">{fmt_money(total_spend, cur)}</div>
         <div class="kpi-note">{len(evaluated)} anuncios auditados</div>
       </div>
       <div class="kpi-item">
         <div class="kpi-label">Compras / CPA Blended</div>
-        <div class="kpi-num teal">{total_purchases} · {fmt_money(blended_cpa)}</div>
+        <div class="kpi-num teal">{total_purchases} · {fmt_money(blended_cpa, cur)}</div>
         <div class="kpi-note">ROAS blended: {(f"{blended_roas:.2f}x" if blended_roas is not None else "—")}</div>
       </div>
       <div class="kpi-item">
@@ -804,12 +825,14 @@ def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description="Build 06 — El Juez v2 (Meta Ads Daily Auditor)")
     src = p.add_mutually_exclusive_group(required=True)
     src.add_argument("--input", type=Path, help="Archivo JSON local con métricas de anuncios")
-    src.add_argument("--live", action="store_true", help="Consultar Meta Marketing API v21.0")
+    src.add_argument("--live", action="store_true", help="Consultar Meta Marketing API (version en META_GRAPH_API_VERSION)")
     p.add_argument("--date-preset", default="last_7d", help="Ventana temporal en modo --live")
     p.add_argument("--max-spend-no-sale", type=float, default=120.0)
     p.add_argument("--max-cpa", type=float, default=120.0)
     p.add_argument("--scale-max-cpa", type=float, default=None)
-    p.add_argument("--scale-min-purchases", type=int, default=2)
+    p.add_argument("--scale-min-purchases", type=int, default=10, help="Compras minimas para ESCALAR")
+    p.add_argument("--currency", default=None, help="Codigo de moneda (por defecto, el del JSON de entrada o de la cuenta)")
+    p.add_argument("--target-cpa", type=float, default=None, help="CPA objetivo en la moneda de la cuenta: fija max_cpa=X y max_spend_no_sale=3X")
     p.add_argument("--min-spend-eval", type=float, default=30.0)
     p.add_argument("--min-clicks-eval", type=int, default=50, help="n_min de clics antes de emitir veredicto definitivo")
     p.add_argument("--offers-json", type=Path, default=None, help="JSON opcional con guardrails (ltv_usd, margin_pct, max_cpa_usd) por offer_id")
@@ -867,7 +890,7 @@ def push_to_command_center(base_url: str, run_date: str, evaluated: list[dict[st
     return synced
 
 
-def run_cli_morning_brief(evaluated: list[dict[str, Any]]) -> None:
+def run_cli_morning_brief(evaluated: list[dict[str, Any]], currency: str = "USD") -> None:
     claude_exe = shutil.which("claude")
     agy_exe = shutil.which("agy")
     if not claude_exe and not agy_exe:
@@ -876,7 +899,7 @@ def run_cli_morning_brief(evaluated: list[dict[str, Any]]) -> None:
     chosen = "claude" if claude_exe else "agy"
     exe = claude_exe or agy_exe
     lines = [
-        f"- {r['ad_name']}: gasto=${r['spend']:.2f}, compras={r['purchases']}, cpa={fmt_money(r['cpa'])}, hook={fmt_pct(r['hook_rate'])}, hold={fmt_pct(r['hold_rate'])}, veredicto={r['verdict']}"
+        f"- {r['ad_name']}: gasto={fmt_money(r['spend'], currency)}, compras={r['purchases']}, cpa={fmt_money(r['cpa'], currency)}, hook={fmt_pct(r['hook_rate'])}, hold={fmt_pct(r['hold_rate'])}, veredicto={r['verdict']}"
         for r in evaluated
     ]
     prompt = (
@@ -914,6 +937,22 @@ def main() -> int:
             return 2
         data = json.loads(cfg.input.read_text(encoding="utf-8"))
 
+    currency = str(cfg.currency or data.get("currency") or "USD").upper()
+    cfg.currency = currency
+    if cfg.target_cpa is not None:
+        if cfg.target_cpa <= 0:
+            print("[ERROR] --target-cpa debe ser mayor que 0.", file=sys.stderr)
+            return 2
+        cfg.max_cpa = cfg.target_cpa
+        cfg.max_spend_no_sale = 3 * cfg.target_cpa
+    elif currency != "USD":
+        print(
+            f"[ERROR] La cuenta factura en {currency} y los umbrales por defecto estan en USD: "
+            f"definir --target-cpa en {currency} (CPA objetivo por compra).",
+            file=sys.stderr,
+        )
+        return 2
+
     offers_map: dict[str, dict[str, Any]] = {}
     if cfg.offers_json and cfg.offers_json.exists():
         raw_offers = json.loads(cfg.offers_json.read_text(encoding="utf-8"))
@@ -944,16 +983,16 @@ def main() -> int:
     )
 
     print(f"\n=== EL JUEZ v2 — Parte Diario ({run_date}) ===")
-    print(f"Cuenta: {data.get('account_name', 'N/A')} | Anuncios: {len(evaluated)}")
+    print(f"Cuenta: {data.get('account_name', 'N/A')} | Moneda: {currency} | Anuncios: {len(evaluated)}")
     print("-" * 116)
-    print(f"{'ANUNCIO':34} {'GASTO':>8} {'COMP':>4} {'CPA':>8} {'P>TOPE':>7} {'HOOK':>6} {'HOLD':>6}  {'VEREDICTO':20}")
+    print(f"{'ANUNCIO':34} {'GASTO':>12} {'COMP':>4} {'CPA':>12} {'P>TOPE':>7} {'HOOK':>6} {'HOLD':>6}  {'VEREDICTO':20}")
     print("-" * 116)
     for r in evaluated:
         print(
             f"{r['ad_name'][:34]:34} "
-            f"{fmt_money(r['spend']):>8} "
+            f"{fmt_money(r['spend'], currency):>12} "
             f"{r['purchases']:>4} "
-            f"{fmt_money(r['cpa']):>8} "
+            f"{fmt_money(r['cpa'], currency):>12} "
             f"{fmt_pct(r['prob_exceeds_max_cpa']):>7} "
             f"{fmt_pct(r['hook_rate']):>6} "
             f"{fmt_pct(r['hold_rate']):>6}  "
@@ -974,7 +1013,7 @@ def main() -> int:
         synced = push_to_command_center(cfg.push_command_center, run_date, evaluated)
         print(f"[OK] Command Center sincronizado: {synced}/{len(evaluated)} anuncios -> {cfg.push_command_center}")
     if cfg.ai_brief:
-        run_cli_morning_brief(evaluated)
+        run_cli_morning_brief(evaluated, currency)
     return 0
 
 

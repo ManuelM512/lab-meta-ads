@@ -5,6 +5,7 @@ Este archivo replica las reglas operativas del proyecto para compatibilidad con 
 ## Onboarding rápido para agentes IA
 1. **Leer primero `llms.txt`:** contiene el mapa completo de los 8 Builds, rutas exactas, esquemas SQLite, contratos REST y comandos de test en <120 líneas.
 2. **Priorizar CLIs locales sobre API keys (`Subscription-First`):** antes de pedir `ANTHROPIC_API_KEY` o `GEMINI_API_KEY`, verificar si `claude` o `agy` están en el `PATH` (ver implementación en `templates/operator-command-center/ai_runtime.py` y `skills/ad-spy/scripts/teardown_video.py`).
+3. **Configuración del perfil infoproducto:** los valores van en `skills/opportunity-machine/scripts/infoproduct.config.json`, cada uno con `source` y `confidence`; no escribir umbrales como constantes en el código (leerlos con `info_config.val`).
 
 ## Reglas obligatorias de entregables y diseño
 1. **No entregar solo `.md` al usuario:** Los archivos `.md` en `notas/` y `transcripts/` existen exclusivamente como **base de conocimiento interna para los agentes**.

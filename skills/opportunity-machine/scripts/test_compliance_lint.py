@@ -121,7 +121,8 @@ def main() -> None:
             rk2 = L.lint_kit({"offer": offer_k, "concepts": [{"concept_id": "K1", "hooks": [urg]}]})
             assert not rk2["ok"] and rk2["blocked_paths"] == ["concepts[0]:K1.hooks[0]"], (u, rk2)
             assert rk2["items"][-1]["violations"][0]["rule_id"] == "urgency_false_in_kit"
-        real = {"name": "Panel de reservas", "urgency": {"type": "cohorte", "real_basis": "cupo operativo de 5 onboardings por mes"}}
+        real = {"name": "Panel de reservas", "urgency": {"type": "capacity", "real_basis": "cupo operativo de 5 onboardings por mes",
+                                                     "source": "operator"}}
         rk3 = L.lint_kit({"offer": real, "concepts": [{"concept_id": "K1", "hooks": [urg]}]})
         assert rk3["ok"] and rk3["counts"]["warnings"] >= 1, rk3
         rk4 = L.lint_kit({"offer": {"name": "Panel", "urgency": {"type": "none", "real_basis": ""}},
@@ -133,6 +134,81 @@ def main() -> None:
         assert ("proof_unsourced", "warn") in rules("Nuestros clientes dicen que es lo mejor")
         assert clean("Más de 500 estudios ya confían en nosotros (fuente: datos internos, n=512)")
         assert clean("Demostracion en pantalla; sin testimonios ni cifras")
+
+
+        # --- revision v2: la urgencia solo la declara el operador (source == "operator"); justificar dentro del copy no vale
+        for t in ["Quedan solo 3 lugares porque cerramos la cohorte", "Últimos cupos: cierra el 15 de enero de 2027",
+                  "Solo quedan 5 plazas porque damos soporte 1 a 1", "Ultimas plazas: la cohorte cierra el 15 de enero"]:
+            assert blocks(t, "urgency_false_in_kit", urgency_basis=False), t
+            assert L.lint_text(t)["ok"] and L.lint_text(t, urgency_basis=True)["ok"]  # suelto / con base: no bloquea
+        assert clean("Últimas plazas: la cohorte cierra el 15 de enero", urgency_basis=True)  # operador + fecha: limpio
+        assert ("urgency_unbased", "warn") in rules("Últimas plazas, date prisa", urgency_basis=True)  # operador sin fecha/motivo
+        # urgencia en el kit: type/real_basis sin source=operator (p. ej. escrita por el modelo o kit viejo) cuenta como falsa
+        for src in (None, "", "model", "none"):
+            u = {"type": "capacity", "real_basis": "cupo real de 10 personas"}
+            if src is not None:
+                u["source"] = src
+            assert L.kit_urgency_basis({"offer": {"name": "P", "urgency": u}}) is False, u
+            kq = L.lint_kit({"offer": {"name": "Panel", "urgency": u}, "concepts": [{"concept_id": "K1", "hooks": ["Quedan solo 3 lugares, aprovechá hoy"]}]})
+            assert not kq["ok"] and kq["blocked_paths"] == ["concepts[0]:K1.hooks[0]"], (src, kq)
+        op = {"type": "capacity", "real_basis": "cupo real de 10 personas", "source": "operator"}
+        assert L.kit_urgency_basis({"offer": {"name": "P", "urgency": op}}) is True
+        assert L.kit_urgency_basis({"offer": {"name": "P", "urgency": {**op, "real_basis": ""}}}) is False
+        kq = L.lint_kit({"offer": {"name": "Panel", "urgency": op}, "concepts": [{"concept_id": "K1", "hooks": ["Quedan solo 3 lugares, aprovechá hoy"]}]})
+        assert kq["ok"] and kq["counts"]["warnings"] == 1, kq  # warn: sin fecha ni motivo en el texto
+        # falsos positivos de urgencia: entrega de preventa, reembolso, plazos de soporte
+        for t in ["Preventa: entrega el 15 de febrero de 2027; reembolso completo si no se entrega", "Reembolso completo dentro de 30 días",
+                  "Garantía de devolución durante 30 días", "Entrega a partir del 1 de marzo de 2027", "Soporte en los primeros 30 días incluido"]:
+            assert L.lint_text(t, urgency_basis=False, proof_strict=True)["violations"] == [], (t, L.lint_text(t, urgency_basis=False))
+
+        # --- revision v2: prueba social y cifras de resultado
+        proof_cases = ["El 87% de los estudios mejora su agenda.", "Nuestro cliente Juan Pérez pasó de 10 a 30 reservas por semana.",
+                       "9 de cada 10 clientes nos recomiendan", "«Me cambió el negocio» — Laura G.",
+                       "Según nuestros datos, más de 200 estudios ya confían en nosotros.", "Casos de éxito reales de estudios",
+                       "Reseñas de 5 estrellas", "87% of our customers love it", "9 out of 10 owners agree",
+                       "A customer of ours went from 10 to 30 bookings", "\"Cambió mi negocio\", dice Laura G.",
+                       "Un cliente logró ordenar su agenda", "Mil clientes ya lo usan: más de 1000 clientes", "Calificaciones de 4.9 de nuestros alumnos"]
+        for t in proof_cases:
+            assert blocks(t, "proof_unverified_in_kit", proof_strict=True), (t, L.lint_text(t, proof_strict=True))
+            assert L.lint_text(t)["ok"], t  # suelto: solo warn (proof_unsourced) o nada
+        assert ("proof_unsourced", "warn") in rules("El 87% de los estudios mejora su agenda.")
+        assert clean("El 87% de los estudios mejora su agenda (fuente: encuesta interna n=120).")  # suelto: la fuente exime
+        assert blocks("Según nuestros datos, más de 200 estudios ya confían en nosotros.", "proof_unverified_in_kit", proof_strict=True)  # kit: no
+        for t, rid in [(t, "proof_unverified_in_kit") for t in proof_cases[:6]]:
+            kp = L.lint_kit({"offer": {"name": "Panel"}, "texts": [t]})
+            assert not kp["ok"] and kp["blocked_paths"] == ["texts[0]"], (t, kp)
+            assert any(v["rule_id"] == rid for v in kp["items"][-1]["violations"])
+        # falsos positivos que NO deben bloquear
+        for t in ["Precio fundador: pagás 30% menos en la preventa.", "Preventa con 30% de descuento hasta la entrega", "Pay 30% less in the presale",
+                  "Sin testimonios inventados", "Sin reseñas ni casos de éxito inventados", "Más de 200 integraciones disponibles",
+                  "Pierdo tres horas por semana cuadrando reservas por mensaje", "Cada semana se pierden las reservas en WhatsApp",
+                  "Para estudios de 10 a 30 alumnos", "Reserva en 30 segundos, sin app", "Demostración en pantalla del panel",
+                  "Mensajes sin responder y bonos que se olvidan", "El cliente reserva con un enlace y paga online"]:
+            r = L.lint_text(t, proof_strict=True, urgency_basis=False)
+            assert r["ok"] and not r["violations"], (t, r["violations"])
+        # approved_claims: solo la aparicion literal aprobada queda exenta (comparacion normalizada), no una variante
+        ap = [{"text": "Más de 200 estudios ya confían en nosotros", "source": "CRM del operador, 2026-12"}]
+        ra = L.lint_text("Más de 200 estudios ya confían en nosotros.", proof_strict=True, approved_claims=ap)
+        assert ra["ok"] and not ra["violations"] and ra["approved_used"] == [ap[0]["text"]], ra
+        assert L.lint_text("MAS DE 200  estudios ya confian en nosotros", proof_strict=True, approved_claims=[ap[0]["text"]])["ok"]
+        for variant in ["Más de 300 estudios ya confían en nosotros", "Más de 200 estudios usan nuestro panel", "200 estudios ya confían en nosotros"]:
+            rv = L.lint_text(variant, proof_strict=True, approved_claims=ap)
+            assert not rv["ok"] and rv["approved_used"] == [], (variant, rv)
+        kap = L.lint_kit({"offer": {"name": "Panel"}, "texts": ["Más de 200 estudios ya confían en nosotros.", "El 87% de los estudios mejora"]},
+                         approved_claims=ap)
+        assert kap["blocked_paths"] == ["texts[1]"] and kap["approved_used"] == [ap[0]["text"]], kap
+        # load_approved_claims: source obligatorio
+        good = TMP / "approved_ok.json"
+        good.write_text(json.dumps(ap), encoding="utf-8")
+        assert L.load_approved_claims(good) == ap
+        for bad in ([{"text": "algo"}], [{"text": "algo", "source": "  "}], [{"source": "x"}], [], {"x": 1}):
+            bf = TMP / "approved_bad.json"
+            bf.write_text(json.dumps(bad), encoding="utf-8")
+            try:
+                L.load_approved_claims(bf)
+                raise AssertionError(bad)
+            except ValueError as exc:
+                assert "approved-claims" in str(exc)
 
         # --- preventa
         assert {"presale_no_date", "presale_no_refund"} <= {v["rule_id"] for v in L.lint_text("Preventa del panel", is_presale=True)["violations"]}

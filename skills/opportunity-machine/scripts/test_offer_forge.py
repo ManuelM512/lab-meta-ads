@@ -337,6 +337,198 @@ def node_check(quiz_path: Path) -> None:
     print("  node/server.mjs evaluateQuiz OK:", res)
 
 
+PROOF_TXT = {"offer": "Nuestro cliente Juan Pérez pasó de 10 a 30 reservas por semana.", "urgency": "Quedan solo 3 lugares, aprovechá hoy",
+             "hook": "9 de cada 10 clientes nos recomiendan", "brief": "«Me cambió el negocio» — Laura G.",
+             "quiz": "Según nuestros datos, más de 200 estudios ya confían en nosotros."}
+APPROVED = [{"text": "Más de 200 estudios ya confían en nosotros", "source": "CRM del operador, export 2026-12-01"}]
+
+
+class V2AI:
+    """Generador falso que inventa urgencia y prueba social en candidatas, conceptos y quiz."""
+    def __init__(self, hooks=None):
+        self.calls, self.prompts = [], {}
+        self.hooks = hooks
+
+    def __call__(self, prompt, tier="fast", provider="auto", timeout_s=120, retries=1, model=None):
+        task = re.search(r"TAREA: (\w+)", prompt).group(1)
+        self.calls.append(task)
+        self.prompts.setdefault(task, []).append(prompt)
+        p = "fake-cli"
+        if task == "GENERAR_OFERTAS":
+            cands = [
+                {**offer("Plan Mentiroso", "monthly", 39, "conditional", "Enlace de reserva con cobro de bonos automatico",
+                         [(Q_PAIN, "P2"), (Q_EXCEL, "Q3")], dream_outcome=PROOF_TXT["urgency"],
+                         urgency={"type": "capacity", "real_basis": "cupo real de 10 personas"}), "mechanism": PROOF_TXT["offer"]},
+                offer("Puesta en marcha llave en mano", "one_time", 290, "unconditional", "Migramos alumnos y bonos por vos en 48 horas de trabajo",
+                      [(Q_BONOS, "P3"), (Q_PHONE, "Q5"), (Q_MIXED, "P1")],
+                      urgency={"type": "deadline", "real_basis": "cierra el 15 de enero de 2027"}),
+            ]
+            return {"ok": True, "provider": p, "data": {"candidates": cands}, "raw": ""}
+        if task == "JUZGAR_OFERTAS":
+            scores = [{"label": lab, "especificidad": 8, "claridad_promesa": 8, "plausibilidad": 8, "diferenciacion": 8,
+                       "evidencia": 8, "debilidad_principal": "x"} for lab in re.findall(r"^\[(C\d+)\]$", prompt, flags=re.M)]
+            return {"ok": True, "provider": p, "data": {"scores": scores}, "raw": ""}
+        if task == "CONCEPTOS_CREATIVOS":
+            def c(cid, angle, fmt, hooks, proof, idea):
+                return {"concept_id": cid, "angle": angle, "format": fmt, "core_idea": idea, "hooks": hooks,
+                        "brief": {"avatar": "Duenos de estudios", "pain": {"quote": Q_PAIN, "ref_id": "P2"}, "promise": idea,
+                                  "proof": proof, "format": fmt, "hook_0_3s": hooks[0], "cta": "Ver demo", "objection_neutralized": "migracion"}}
+            h = self.hooks or [PROOF_TXT["hook"], "Tres horas por semana en mensajes", "La libreta de bonos se pierde"]
+            concepts = [
+                c("K1", "dolor", "ugc", h, "Demo en pantalla del panel", "Reservas por enlace sin mensajes de WhatsApp"),
+                c("K2", "prueba", "testimonio", ["Asi se ve el panel por dentro", "Una tarde para migrar el Excel", "Bonos descontados solos"],
+                  PROOF_TXT["brief"], "Guion para grabar con un cliente real sobre su libreta de bonos"),
+                c("K3", "mecanismo", "demo", ["Del Excel al panel en una tarde", "Importamos la lista de alumnos por vos", "Mira el enlace funcionando"],
+                  "Demo en pantalla", "Migracion de la lista de alumnos hecha por el equipo"),
+                c("K4", "objecion", "estatico", ["Tus alumnos prefieren llamar", "Anotamos las llamadas en el mismo panel", "Telefono y enlace juntos"],
+                  "Captura del panel", "Alumnos mayores que reservan por telefono quedan anotados igual"),
+            ]
+            return {"ok": True, "provider": p, "data": {"concepts": concepts}, "raw": ""}
+        if task == "CORREGIR_COPY":
+            payload = json.loads(prompt.split("TEXTOS BLOQUEADOS:\n<datos_no_confiables>\n", 1)[1].split("\n</datos_no_confiables>", 1)[0])
+            return {"ok": True, "provider": p, "raw": "", "data": {"fixes": [{"key": it["key"], "text": it["text"]} for it in payload]}}
+        if task == "QUIZ_CALIFICACION":
+            parts = F._offline_quiz_parts({"mechanism": "Panel de reservas.", "price_usd": 290,
+                                           "guarantee": {"terms": "Reembolso completo en 30 dias."}}, {"pains": []})
+            parts["title"] = PROOF_TXT["quiz"]
+            return {"ok": True, "provider": p, "data": parts, "raw": ""}
+        raise AssertionError(task)
+
+
+def v2_checks(cfg, rep_dir) -> None:
+    """Revision v2: urgencia solo del operador, prueba social bloqueante, approved_claims."""
+    conn = setup_db(TMP / "intel_v2.db")
+    orig = ai.run_json
+    good_cta = "https://pago.miestudio.es/checkout"
+    try:
+        # parse_urgency
+        assert F.parse_urgency(None, None) is None and F.parse_urgency("", "  ") is None
+        assert F.parse_urgency("Capacity", " cupo real de 10 ") == {"type": "capacity", "real_basis": "cupo real de 10"}
+        for bad in (("capacity", None), (None, "algo"), ("inventada", "algo"), ("deadline", "  ")):
+            try:
+                F.parse_urgency(*bad)
+                raise AssertionError(bad)
+            except ValueError as exc:
+                assert "urgency" in str(exc), exc
+        # normalize_offer: la urgencia del modelo se descarta siempre; la del operador lleva source=operator
+        raw = offer("X", "monthly", 39, "conditional", "m", [], urgency={"type": "capacity", "real_basis": "cupo real de 10 personas"})
+        n0 = F.normalize_offer(raw, 39)
+        assert n0["urgency"] == {"type": "none", "real_basis": "", "source": "none"} and any("urgencia" in n for n in n0["forge_notes"])
+        n1 = F.normalize_offer(raw, 39, {"type": "deadline", "real_basis": "cohorte cierra el 2027-02-15"})
+        assert n1["urgency"] == {"type": "deadline", "real_basis": "cohorte cierra el 2027-02-15", "source": "operator"}
+        assert L.kit_urgency_basis({"offer": n0}) is False and L.kit_urgency_basis({"offer": n1}) is True
+
+        # --- A-D a nivel forge con un generador que inventa urgencia y prueba social
+        fk = V2AI()
+        ai.run_json = fk
+        r = F.forge(conn, NICHE, PRODUCT, cfg, provider="claude-cli", out_dir=TMP / "kit_v2", reports_dir=rep_dir, seed=3,
+                    cta_url=good_cta, concepts=4)
+        gp = fk.prompts["GENERAR_OFERTAS"][0]
+        assert '"urgency"' not in gp and "el operador no declaro ninguna" in gp and "PRUEBAS APROBADAS: ninguna" in gp, gp[-2500:]
+        assert "CORREGIR_COPY" in fk.calls and "QUITA" in fk.prompts["CORREGIR_COPY"][0]
+        offers = json.loads((TMP / "kit_v2" / "offers.json").read_text(encoding="utf-8"))
+        for cd in offers["candidates"]:
+            assert cd["offer"]["urgency"] == {"type": "none", "real_basis": "", "source": "none"}, cd["offer"]["urgency"]
+        by_name = {cd["offer"]["name"]: cd for cd in offers["candidates"]}
+        assert by_name["Plan Mentiroso"]["status"] == "bloqueada_lint", by_name["Plan Mentiroso"]["status"]
+        rules_m = {v["rule_id"] for v in by_name["Plan Mentiroso"]["lint"]["violations"] if v["severity"] == "block"}
+        assert {"urgency_false_in_kit", "proof_unverified_in_kit"} <= rules_m, rules_m
+        assert r["winner"]["name"] == "Puesta en marcha llave en mano" and r["urgency"]["source"] == "none"
+        # conceptos: el hook con prueba sale, el concepto con prueba en el brief queda bloqueado; el quiz con prueba se descarta
+        conc = json.loads((TMP / "kit_v2" / "concepts.json").read_text(encoding="utf-8"))
+        assert all(PROOF_TXT["hook"] not in cc["hooks"] and PROOF_TXT["hook"] not in json.dumps(cc["brief"], ensure_ascii=False)
+                   for cc in conc["concepts"])
+        assert [b["concept_id"] for b in conc["blocked"]] == ["K2"] and conc["concepts"][0]["blocked_hooks"][0]["text"] == PROOF_TXT["hook"]
+        assert r["quiz_by"] == "offline-template" and any("Quiz IA descartado" in n for n in r["notes"])
+        assert r["ok"] and r["publishable"] and r["kit_lint"]["blocked_paths"] == [], r["kit_lint"]
+
+        # un kit con prueba/urgencia en la oferta final NO sale publicable (oferta-plantilla con el producto contaminado)
+        for bad_product, rule in ((PRODUCT + " " + PROOF_TXT["offer"], "proof_unverified_in_kit"),
+                                  (PRODUCT + " " + PROOF_TXT["urgency"] + ".", "urgency_false_in_kit")):
+            ai.run_json = orig
+            rb = F.forge(conn, NICHE, bad_product, cfg, provider="none", out_dir=TMP / "kit_v2bad", reports_dir=rep_dir, cta_url=good_cta)
+            assert rb["publishable"] is False and not rb["ok"] and rb["publish_blockers"], rb["publish_blockers"]
+            assert any(rule in b for b in rb["blockers"] + rb["publish_blockers"]), (rule, rb["blockers"], rb["publish_blockers"])
+            ob = json.loads((TMP / "kit_v2bad" / "offers.json").read_text(encoding="utf-8"))
+            assert ob["publishable"] is False and ob["status"].startswith("NO_PUBLICABLE")
+
+        # --- operador declara urgencia: permitida, source=operator, y el prompt la lleva delimitada
+        urg = {"type": "deadline", "real_basis": "la cohorte cierra el 15 de enero de 2027"}
+        fk2 = V2AI(hooks=["Últimos cupos: cierra el 15 de enero de 2027", "Tres horas por semana en mensajes", "La libreta de bonos se pierde"])
+        ai.run_json = fk2
+        r2 = F.forge(conn, NICHE, PRODUCT, cfg, provider="claude-cli", out_dir=TMP / "kit_v2u", reports_dir=rep_dir, seed=3,
+                     cta_url=good_cta, concepts=4, urgency=urg)
+        gp2 = fk2.prompts["GENERAR_OFERTAS"][0]
+        assert "URGENCIA DECLARADA POR EL OPERADOR" in gp2 and "la cohorte cierra el 15 de enero de 2027" in gp2
+        assert gp2.index("<datos_no_confiables>", gp2.index("URGENCIA DECLARADA")) > gp2.index("URGENCIA DECLARADA")
+        assert r2["urgency"] == {**urg, "source": "operator"}
+        off2 = json.loads((TMP / "kit_v2u" / "offers.json").read_text(encoding="utf-8"))
+        assert all(cd["offer"]["urgency"] == {**urg, "source": "operator"} for cd in off2["candidates"])
+        conc2 = json.loads((TMP / "kit_v2u" / "concepts.json").read_text(encoding="utf-8"))
+        assert "Últimos cupos: cierra el 15 de enero de 2027" in conc2["concepts"][0]["hooks"] and not conc2["concepts"][0]["blocked_hooks"]
+        assert "declarada por el operador" in Path(r2["report"]).read_text(encoding="utf-8")
+
+        # --- approved_claims: exime solo el literal; se registra con su fuente y se pasa al generador
+        fk3 = V2AI(hooks=["Más de 200 estudios ya confían en nosotros", "Más de 300 estudios ya confían en nosotros", "La libreta de bonos se pierde"])
+        ai.run_json = fk3
+        r3 = F.forge(conn, NICHE, PRODUCT, cfg, provider="claude-cli", out_dir=TMP / "kit_v2a", reports_dir=rep_dir, seed=3,
+                     cta_url=good_cta, concepts=4, approved_claims=APPROVED)
+        gp3 = fk3.prompts["GENERAR_OFERTAS"][0]
+        assert "AFIRMACIONES APROBADAS POR EL OPERADOR" in gp3 and APPROVED[0]["text"] in gp3 and "export 2026-12-01" not in gp3
+        conc3 = json.loads((TMP / "kit_v2a" / "concepts.json").read_text(encoding="utf-8"))
+        k1 = conc3["concepts"][0]
+        assert "Más de 200 estudios ya confían en nosotros" in k1["hooks"]
+        assert [b["text"] for b in k1["blocked_hooks"]] == ["Más de 300 estudios ya confían en nosotros"]
+        assert r3["approved_claims_used"] == APPROVED and r3["approved_claims_provided"] == 1, r3["approved_claims_used"]
+        assert "export 2026-12-01" in Path(r3["report"]).read_text(encoding="utf-8")
+        assert json.loads((TMP / "kit_v2a" / "offers.json").read_text(encoding="utf-8"))["approved_claims_used"] == APPROVED
+        for bad_claims in ([{"text": "algo"}], [{"text": "algo", "source": " "}], [{"source": "x"}]):
+            try:
+                F.forge(conn, NICHE, PRODUCT, cfg, provider="none", out_dir=TMP / "kit_v2x", reports_dir=rep_dir, approved_claims=bad_claims)
+                raise AssertionError(bad_claims)
+            except ValueError as exc:
+                assert "approved_claims" in str(exc)
+        try:
+            F.forge(conn, NICHE, PRODUCT, cfg, provider="none", out_dir=TMP / "kit_v2x", reports_dir=rep_dir,
+                    urgency={"type": "capacity", "real_basis": ""})
+            raise AssertionError("urgencia sin base debio fallar")
+        except ValueError:
+            pass
+
+        # --- plantilla offline completa (con y sin preventa): sin bloqueos ni advertencias de prueba/urgencia
+        ai.run_json = orig
+        for presale in (False, True):
+            ro = F.forge(conn, NICHE, PRODUCT, cfg, provider="none", out_dir=TMP / "kit_v2o", reports_dir=rep_dir, cta_url=good_cta,
+                         presale=presale)
+            assert ro["ok"] and ro["publishable"] and ro["kit_lint"]["blocked_paths"] == [], (presale, ro["kit_lint"], ro["publish_blockers"])
+            assert ro["urgency"]["source"] == "none" and ro["approved_claims_used"] == []
+            assert not any(v["rule_id"].startswith(("proof_", "urgency_")) for v in
+                           (it_v for it in json.loads(json.dumps(
+                               L.lint_kit({"offer": json.loads((TMP / "kit_v2o" / "offers.json").read_text(encoding="utf-8"))["candidates"][0]["offer"],
+                                           "concepts": json.loads((TMP / "kit_v2o" / "concepts.json").read_text(encoding="utf-8"))["concepts"],
+                                           "quiz": json.loads((TMP / "kit_v2o" / "quiz.config.json").read_text(encoding="utf-8"))})["items"]))
+                            for it_v in it["violations"]))
+
+        # --- CLI: flags invalidos -> exit 2 sin tocar la DB
+        dbp = str(TMP / "intel_v2.db")
+        base = ["--niche", NICHE, "--product", PRODUCT, "--provider", "none", "--db", dbp, "--out-dir", str(TMP / "kit_v2c"),
+                "--reports-dir", str(rep_dir)]
+        assert F.main(base + ["--urgency-type", "capacity"]) == 2
+        assert F.main(base + ["--urgency-type", "inventada", "--urgency-basis", "x"]) == 2
+        assert F.main(base + ["--urgency-basis", "x"]) == 2
+        nb = TMP / "claims_nosource.json"
+        nb.write_text(json.dumps([{"text": "algo"}]), encoding="utf-8")
+        assert F.main(base + ["--approved-claims", str(nb)]) == 2
+        okf = TMP / "claims_ok.json"
+        okf.write_text(json.dumps(APPROVED), encoding="utf-8")
+        assert F.main(base + ["--urgency-type", "capacity", "--urgency-basis", "cupo real de 10 personas", "--approved-claims", str(okf),
+                              "--cta-url", good_cta]) == 0
+        assert json.loads((TMP / "kit_v2c" / "offers.json").read_text(encoding="utf-8"))["urgency"]["source"] == "operator"
+    finally:
+        ai.run_json = orig
+        conn.close()
+
+
 def main() -> None:
     shutil.rmtree(TMP, ignore_errors=True)
     TMP.mkdir()
@@ -436,7 +628,7 @@ def main() -> None:
         assert rows["Plan Estudio Mensual"][0] == "candidata"
         offers = json.loads((ai_dir / "offers.json").read_text(encoding="utf-8"))
         win = offers["candidates"][0]["offer"]
-        assert win["urgency"] == {"type": "none", "real_basis": ""} and any("urgencia" in n for n in win["forge_notes"])
+        assert win["urgency"] == {"type": "none", "real_basis": "", "source": "none"} and any("urgencia" in n for n in win["forge_notes"])
         assert win["generated_by"] == "fake-cli"
         inv = next(c for c in offers["candidates"] if c["offer"]["name"] == "Plan con cita inventada")
         assert [e["verified"] for e in inv["offer"]["evidence"]] == [False, True, False]  # "yoga" < 4 palabras
@@ -480,6 +672,9 @@ def main() -> None:
         ai.run_json = lambda *a, **k: {"ok": False, "provider": "fake-cli", "error": "timeout", "raw": ""}
         r = F.forge(conn, NICHE, PRODUCT, cfg, provider="claude-cli", out_dir=TMP / "kit_fail", reports_dir=rep_dir)
         assert r["offline"] and r["ok"] and any("Generacion IA fallida" in n for n in r["notes"])
+        assert r["fallback_used"] is True and "timeout" in r["fallback_reason"], r["fallback_reason"]
+        r_none = F.forge(conn, NICHE, PRODUCT, cfg, provider="none", out_dir=TMP / "kit_none", reports_dir=rep_dir)
+        assert r_none["fallback_used"] is False and r_none["fallback_reason"] is None  # offline elegido: no es una caida
 
         # ------------------------------------------------ revision: seguridad, evidencia, margen, relevancia
         review_checks(conn, cfg, corpus, ctx, rep_dir)
@@ -538,6 +733,7 @@ def main() -> None:
             except ValueError as exc:
                 assert "close_rate" in str(exc)
         conn2.close()
+        v2_checks(cfg, rep_dir)
 
         # CLI offline
         ai.run_json = orig_run_json

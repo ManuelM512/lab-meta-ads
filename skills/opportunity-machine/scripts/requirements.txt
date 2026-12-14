@@ -1,3 +1,5 @@
 httpx
 # Opcional: render de landings con JavaScript (funnel_spy --render playwright)
 # playwright
+# Opcional: planillas .xlsx con formulas en product_export (sin openpyxl se entrega solo CSV y queda declarado como pendiente)
+# openpyxl

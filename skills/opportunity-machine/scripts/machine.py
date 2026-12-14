@@ -8,7 +8,8 @@ Comandos:
         [--queries "q1" "q2" ...] [--subreddits r1 r2 ...] [--youtube "q" ...]
         [--ads-json P ...] [--radar-json P ...] [--objections-json P ...] [--teardowns-json P ...]
         [--product "que vendes y cuna"] [--price-hint N] [--ltv N] [--margin 0.7] [--close-rate 0.2] [--presale]
-        [--cta-url URL] [--ignore-verdict] [--fetch-eu-reach [--eu-reach-limit N]]
+        [--cta-url URL] [--urgency-type deadline|capacity|price_increase --urgency-basis "..."]
+        [--approved-claims claims.json] [--ignore-verdict] [--fetch-eu-reach [--eu-reach-limit N]]
         [--max-ads N] [--max-landings N] [--provider auto|none] [--stages a,b | --from-stage X]
         [--resume] [--force] [--db P] [--reports-dir D] [--data-dir D] [--config P]
         [--funnel-delay S] [--funnel-render auto|httpx|playwright]
@@ -55,6 +56,8 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import common  # noqa: E402
 import funnel_spy  # noqa: E402
+import info_config  # noqa: E402
+import info_stages  # noqa: E402
 import intel_db  # noqa: E402
 import niche_score  # noqa: E402
 import offer_forge  # noqa: E402
@@ -63,6 +66,7 @@ import validation_scorecard  # noqa: E402
 from common import REPO_ROOT, now_iso, slugify  # noqa: E402
 
 STAGES = ["pain", "spy", "ingest", "relevance", "funnel", "score", "memo", "forge", "plan"]
+PROFILES = ("b2b", "infoproducto")
 SPY_SCRIPT = REPO_ROOT / "skills" / "ad-spy" / "scripts" / "spy_meta.py"
 RADAR_SCRIPT = REPO_ROOT / "skills" / "pain-hunter" / "scripts" / "radar.py"
 # Donde escriben esos scripts (no aceptan --out-dir): ver DEFAULT_DATA_DIR en cada uno.
@@ -131,12 +135,26 @@ class Ctx:
                  reports_dir: Path, state: dict[str, Any]) -> None:
         self.args, self.cfg, self.conn, self.slug = args, cfg, conn, slug
         self.ddir, self.reports_dir, self.state = ddir, reports_dir, state
+        self.info_cfg: dict[str, Any] = {}  # solo con --profile infoproducto (infoproduct.config.json)
 
     def stage_data(self, name: str) -> dict[str, Any]:
         return (self.state["stages"].get(name) or {}).get("data") or {}
 
     def provider(self) -> str:
         return self.args.provider
+
+
+def _profile_stages(profile: str | None) -> list[str]:
+    return list(info_stages.INFO_STAGES) if profile == "infoproducto" else list(STAGES)
+
+
+def stage_info_module(c: Ctx, name: str) -> dict[str, Any]:
+    """Despacho de una etapa nueva del perfil infoproducto a ``run_stage(ctx)`` de su modulo (import perezoso)."""
+    mod = info_stages.resolve(name)
+    if mod is None:
+        return {"status": "skipped", "summary": f"módulo {info_stages.STAGE_MODULES[name]} no disponible"}
+    res = mod.run_stage(c) or {}
+    return {"status": res.get("status", "ok"), "summary": res.get("summary", ""), "data": res.get("data") or {}}
 
 
 def _paths(values: list[str] | None) -> list[Path]:
@@ -360,7 +378,8 @@ def stage_forge(c: Ctx) -> dict[str, Any]:
         return {"status": "skipped", "summary": "sin --product: no se generan ofertas." + hint, "data": {"suggested_wedge": wedge}}
     r = offer_forge.forge(c.conn, c.slug, c.args.product, c.cfg, price_hint=c.args.price_hint, ltv=c.args.ltv,
                           margin=c.args.margin, close_rate=c.args.close_rate, provider=c.provider(), presale=c.args.presale,
-                          cta_url=getattr(c.args, "cta_url", None), out_dir=c.ddir / "kit", reports_dir=c.reports_dir)
+                          cta_url=getattr(c.args, "cta_url", None), out_dir=c.ddir / "kit", reports_dir=c.reports_dir,
+                          urgency=getattr(c.args, "urgency", None), approved_claims=getattr(c.args, "approved_claims_list", None))
     w = r.get("winner") or {}
     if not r.get("ok"):
         why = "; ".join(str(n) for n in (r.get("notes") or [])[:3]) or "ganadora sin evidencia verificable o kit con problemas"
@@ -370,14 +389,16 @@ def stage_forge(c: Ctx) -> dict[str, Any]:
                          "report": r.get("report"), "offline": r.get("offline"), "status_counts": r.get("status_counts"),
                          "notes": (r.get("notes") or [])[:5], "reason": why}}
     pub = r.get("publishable", True)
-    return {"status": "ok", "summary": (f"oferta ganadora '{w['name']}' (db_id {w['db_id']}), {r['concepts']} conceptos, "
+    fb = r.get("fallback_reason") if r.get("fallback_used") else None
+    return {"status": "partial" if r.get("fallback_used") else "ok",
+            "summary": ((f"CAIDA A PLANTILLA OFFLINE: {fb or 'fallo de la IA'} | " if r.get("fallback_used") else "") + f"oferta ganadora '{w['name']}' (db_id {w['db_id']}), {r['concepts']} conceptos, "
                                         f"kit {'valido' if r['ok'] else 'CON PROBLEMAS'}, {'sin IA' if r['offline'] else r['provider']}"
                                         + ("" if pub else "; kit NO publicable: " + "; ".join(r.get("publish_blockers") or ["sin detalle"]))
                                         + (f" | {warn}" if warn else "")),
             "data": {"winner_db_id": w["db_id"], "winner": w["name"], "kit_ok": r["ok"], "kit_dir": r["kit_dir"],
                      "report": r["report"], "offline": r["offline"], "status_counts": r["status_counts"],
                      "publishable": pub, "publish_blockers": r.get("publish_blockers") or [], "verdict_warning": warn,
-                     "notes": r["notes"][:5]}}
+                     "fallback_used": bool(r.get("fallback_used")), "fallback_reason": fb, "notes": r["notes"][:5]}}
 
 
 def stage_plan(c: Ctx) -> dict[str, Any]:
@@ -386,7 +407,7 @@ def stage_plan(c: Ctx) -> dict[str, Any]:
         return skipped
     warn = _verdict_warning(v)
     forge = (c.state["stages"].get("forge") or {})
-    if forge.get("status") != "ok":
+    if forge.get("status") != "ok" and not (forge.get("status") == "partial" and (forge.get("data") or {}).get("fallback_used")):
         why = forge.get("summary") or forge.get("error") or "etapa forge no ejecutada"
         return {"status": "skipped", "summary": f"sin oferta ganadora validada ({forge.get('status', 'sin ejecutar')}): {why}"[:400]}
     row = c.conn.execute("SELECT id FROM offer_candidates WHERE niche_slug=? AND status='ganadora' AND evidence_ok=1 "
@@ -454,7 +475,7 @@ def next_actions(conn: Any, slug: str, state: dict[str, Any]) -> list[str]:
     st = state.get("stages", {})
     counts = intel_db.niche_summary(conn, slug)["counts"]
     acts: list[str] = []
-    for name in STAGES:
+    for name in _profile_stages(state.get("profile")):
         rec = st.get(name) or {}
         if rec.get("status") == "error":
             acts.append(f"La etapa {name} fallo ({rec.get('error', '')[:160]}): corregir y re-correr con --resume --from-stage {name}.")
@@ -531,6 +552,8 @@ def write_index(conn: Any, slug: str, state: dict[str, Any], reports_dir: Path, 
                               {"label": "Score", "value": f"{row['total']:.1f}/100", "note": "heuristica v0 sin calibrar"},
                               {"label": "Anuncios", "value": intel_db.niche_summary(conn, slug)["counts"]["ads"]}])
         s1 += common.note_box(extra.get("verdict_reason", "") + (" Datos insuficientes." if extra.get("insufficient_data") else ""), "", "Motivo.")
+    elif state.get("profile") == "infoproducto":
+        s1 = common.note_box("Perfil infoproducto: el score B2B no aplica; el ranking sale de la etapa transfer.", "")
     else:
         s1 = common.note_box("Todavia no hay score: la etapa score no corrio.", "warn")
     for stage_name in ("forge", "plan"):
@@ -538,7 +561,7 @@ def write_index(conn: Any, slug: str, state: dict[str, Any], reports_dir: Path, 
         if vw:
             s1 += common.note_box(str(vw), "warn", f"Advertencia ({stage_name})")
     rows = []
-    for name_ in STAGES:
+    for name_ in _profile_stages(state.get("profile")):
         rec = state.get("stages", {}).get(name_)
         if rec is None:
             rows.append([name_, "sin ejecutar", "-", ""])
@@ -576,17 +599,18 @@ def write_index(conn: Any, slug: str, state: dict[str, Any], reports_dir: Path, 
 # --------------------------------------------------------------------------- comandos
 
 def _select_stages(args: argparse.Namespace) -> list[str]:
+    stages = _profile_stages(getattr(args, "profile", None))
     if args.stages:
         names = [s.strip() for s in args.stages.split(",") if s.strip()]
-        bad = [s for s in names if s not in STAGES]
+        bad = [s for s in names if s not in stages]
         if bad:
-            raise SystemExit(f"[ERROR] etapas desconocidas: {', '.join(bad)} (validas: {', '.join(STAGES)})")
-        return [s for s in STAGES if s in names]
+            raise SystemExit(f"[ERROR] etapas desconocidas: {', '.join(bad)} (validas: {', '.join(stages)})")
+        return [s for s in stages if s in names]
     if args.from_stage:
-        if args.from_stage not in STAGES:
-            raise SystemExit(f"[ERROR] --from-stage desconocida: {args.from_stage} (validas: {', '.join(STAGES)})")
-        return STAGES[STAGES.index(args.from_stage):]
-    return list(STAGES)
+        if args.from_stage not in stages:
+            raise SystemExit(f"[ERROR] --from-stage desconocida: {args.from_stage} (validas: {', '.join(stages)})")
+        return stages[stages.index(args.from_stage):]
+    return stages
 
 
 def _dirs(args: argparse.Namespace, slug: str) -> tuple[Path, Path]:
@@ -601,6 +625,22 @@ def cmd_run(args: argparse.Namespace, hooks: Hooks) -> int:
     ddir, rdir = _dirs(args, slug)
     ddir.mkdir(parents=True, exist_ok=True)
     selected = _select_stages(args)
+    info_cfg: dict[str, Any] = {}
+    if args.profile == "infoproducto":
+        try:
+            info_cfg = info_config.load_info_config(args.info_config)
+        except (OSError, ValueError) as exc:
+            raise SystemExit(f"[ERROR] --info-config invalido: {exc}")
+    try:
+        args.urgency = offer_forge.parse_urgency(getattr(args, "urgency_type", None), getattr(args, "urgency_basis", None))
+    except ValueError as exc:
+        raise SystemExit(f"[ERROR] {exc}")
+    args.approved_claims_list = None
+    if getattr(args, "approved_claims", None):
+        try:
+            args.approved_claims_list = offer_forge.lint.load_approved_claims(args.approved_claims)
+        except ValueError as exc:
+            raise SystemExit(f"[ERROR] {exc}")
     try:
         args.margin, margin_warn = common.norm_margin(args.margin)
     except ValueError as exc:
@@ -619,10 +659,21 @@ def cmd_run(args: argparse.Namespace, hooks: Hooks) -> int:
     state["niche"] = args.niche
     state["slug"] = slug
     state["provider"] = args.provider
+    info_mode = args.profile == "infoproducto"
+    if info_mode:
+        state["profile"] = "infoproducto"
+    else:
+        state.pop("profile", None)
     conn = intel_db.connect(args.db)
     ctx = Ctx(args, cfg, conn, slug, ddir, rdir, state)
     errors = 0
+    halted_by: str | None = None  # etapa nueva del perfil que devolvio blocked: las siguientes no corren
     try:
+        if info_mode:
+            ctx.info_cfg = info_cfg
+            intel_db.upsert_niche(conn, slug, args.niche, args.country.upper() if args.country else None, args.language)
+            conn.execute("UPDATE niches SET business_profile='infoproducto' WHERE slug=?", (slug,))
+            conn.commit()
         for name in selected:
             prev = state["stages"].get(name)
             if args.resume and not args.force and prev and prev.get("status") == "ok":
@@ -631,10 +682,18 @@ def cmd_run(args: argparse.Namespace, hooks: Hooks) -> int:
             t0 = time.monotonic()
             rec: dict[str, Any] = {"started_at": now_iso()}
             try:
-                hook = hooks.get(f"before:{name}")
-                if hook:
-                    hook(conn, slug, cfg)
-                res = STAGE_FUNCS[name](ctx)
+                if halted_by:
+                    res = {"status": "skipped", "summary": f"detenida: la etapa {halted_by} quedo blocked"}
+                else:
+                    hook = hooks.get(f"before:{name}")
+                    if hook:
+                        hook(conn, slug, cfg)
+                    if info_mode and name in info_stages.STAGE_MODULES:
+                        res = stage_info_module(ctx, name)
+                        if res.get("status") == "blocked":
+                            halted_by = name
+                    else:
+                        res = STAGE_FUNCS[name](ctx)
                 rec.update({"status": res.get("status", "ok"), "summary": res.get("summary", ""), "data": res.get("data") or {}})
             except Exception as exc:  # noqa: BLE001  (una etapa fallida no aborta las demas)
                 rec.update({"status": "error", "error": f"{type(exc).__name__}: {exc}"[:600],
@@ -678,7 +737,7 @@ def cmd_status(args: argparse.Namespace, hooks: Hooks) -> int:
         ddir, _ = _dirs(args, slug)
         state = _load_state(ddir, slug)
         print(f"Nicho: {slug}")
-        for name in STAGES:
+        for name in _profile_stages(state.get("profile")):
             rec = state["stages"].get(name)
             print(f"  {name:<10} {rec['status'] if rec else 'sin ejecutar':<12} {_fmt_dur(rec.get('duration_s')) if rec else '':>9}  "
                   f"{(rec.get('summary') or rec.get('error') or '') if rec else ''}")
@@ -750,6 +809,9 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--margin", type=float, help="fraccion 0-1 (1-100 se normaliza con aviso)")
     r.add_argument("--close-rate", type=float, help="fraccion 0-1 (1-100 se normaliza con aviso)")
     r.add_argument("--cta-url", help="URL real de checkout del quiz (sin ella el kit sale NO publicable)")
+    r.add_argument("--urgency-type", help="urgencia REAL declarada por el operador: deadline|capacity|price_increase (con --urgency-basis)")
+    r.add_argument("--urgency-basis", help="base verificable de la urgencia; el modelo nunca declara urgencia")
+    r.add_argument("--approved-claims", help="JSON [{text, source}] de pruebas/afirmaciones aprobadas por el operador (source obligatorio)")
     r.add_argument("--ignore-verdict", action="store_true", help="correr forge/plan aunque el veredicto sea DESCARTAR")
     r.add_argument("--presale", action="store_true")
     r.add_argument("--fetch-eu-reach", action="store_true", help="spy: pasa --fetch-eu-reach a spy_meta.py (reach UE; opt-in, mas lento)")
@@ -759,7 +821,16 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--provider", default="auto", help="auto | none | claude-cli | agy-cli | ...")
     g = r.add_mutually_exclusive_group()
     g.add_argument("--stages", help="lista separada por comas (pain,spy,ingest,relevance,funnel,score,memo,forge,plan), ej. score,memo")
-    g.add_argument("--from-stage", choices=STAGES)
+    g.add_argument("--from-stage", help="etapa desde la que correr (validas segun --profile)")
+    r.add_argument("--profile", choices=list(PROFILES), default="b2b", help="b2b (default) | infoproducto (etapas de info_stages.py)")
+    r.add_argument("--info-config", help="infoproduct.config.json alternativo (solo --profile infoproducto)")
+    r.add_argument("--dest-country", nargs="+", help="infoproducto: pais(es) destino del traslado")
+    r.add_argument("--dest-queries", nargs="+", help="infoproducto: consultas de Meta Ad Library en el destino")
+    r.add_argument("--dest-ads-json", nargs="+", help="infoproducto: ads.json del destino (sin red)")
+    r.add_argument("--target-industry", help="infoproducto: industria destino del traslado")
+    r.add_argument("--sales-inbox", help="infoproducto: carpeta/archivo con conversaciones de venta")
+    r.add_argument("--insights-json", nargs="+", help="infoproducto: insights de Meta exportados para la auditoria")
+    r.add_argument("--live-meta", action="store_true", help="infoproducto: permitir leer Meta en vivo (opt-in)")
     r.add_argument("--resume", action="store_true", help="salta etapas ya ok")
     r.add_argument("--force", action="store_true", help="re-ejecuta etapas ya ok")
     r.add_argument("--funnel-delay", type=float, default=2.0, help="pausa por dominio en funnel_spy (s)")

@@ -41,8 +41,15 @@ cd skills/meta-judge/scripts; python test_judge.py
 # 2. Corrida offline con compliance y brief CLI local (claude/agy sin API key)
 python skills/meta-judge/scripts/judge.py --input skills/meta-judge/scripts/sample_ads.json --claims-file skills/meta-judge/scripts/sample_claims.json --dry-run --ai-brief
 
-# 3. Auditoría en vivo contra Meta Marketing API v21.0 (solo lectura) + sync a Build 07
+# 3. Auditoría en vivo contra Meta Marketing API (version en `META_GRAPH_API_VERSION`, default `v27.0`; solo lectura) + sync a Build 07
 $env:META_ACCESS_TOKEN = "EAAB..."
 $env:META_AD_ACCOUNT_ID = "act_1234567890"
 python skills/meta-judge/scripts/judge.py --live --date-preset last_7d --claims-file skills/meta-judge/scripts/sample_claims.json --push-command-center http://127.0.0.1:8070
 ```
+
+## Moneda, objetivo y memoria
+- `--currency CODE`: por defecto toma la del JSON de entrada (o `account_currency` en `--live`); los montos se muestran con su código (USD conserva `$`).
+- `--target-cpa X`: fija `max_cpa = X` y `max_spend_no_sale = 3X`, en la moneda de la cuenta. Si la moneda no es USD y falta, el script termina con exit 2.
+- `--scale-min-purchases N` (default 10): compras mínimas para `ESCALAR`.
+- La memoria reemplaza la entrada del mismo `(date, ad_id)` en vez de duplicarla.
+- Los guardrails de `--offers-json` (`ltv_usd`, `max_cpa_usd`) se interpretan en la moneda de la cuenta.

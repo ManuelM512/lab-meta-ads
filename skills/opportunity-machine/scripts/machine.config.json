@@ -27,6 +27,8 @@
   "scaling_min_active_ads": 3,
   "headroom_min_advertisers": 4,
   "pain_saturation_n": 10,
+  "pain_min_words": 6,
+  "pain_gate_min": 3,
   "price_cv_full": 0.5,
   "sample_full_ads": 20,
 
@@ -80,6 +82,8 @@
   "prior_beta": 1.0,
   "pass_prob": 0.8,
   "fail_prob": 0.1,
+  "cpa_pass_prob": 0.8,
+  "cpa_fail_prob": 0.1,
   "kill_factor": 0.5,
   "kill_factor_deposit": 0.25,
   "min_impressions_decide": 5000,

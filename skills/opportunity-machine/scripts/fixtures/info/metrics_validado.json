@@ -1,0 +1,11 @@
+{
+  "_synthetic": true,
+  "_note": "40 ventas a CPA 7,5 (gasto 300), 8 dias, sin quiz; para machine.py evaluate --metrics-json",
+  "spend": 300.0, "impressions": 24000, "link_clicks": 640, "landing_page_views": 480, "initiate_checkouts": 120,
+  "meta_purchases": 41, "orders": 40, "orders_placed": 40, "refunds": 0, "refund_rate": 0.0, "bump_orders": 8,
+  "gross": 2256.0, "net": 2000.0, "days": 8,
+  "per_ad": {
+    "A1": {"asset_code": "A1", "spend": 150.0, "purchases_real": 20, "meta_purchases": 21},
+    "A2": {"asset_code": "A2", "spend": 150.0, "purchases_real": 20, "meta_purchases": 20}
+  }
+}

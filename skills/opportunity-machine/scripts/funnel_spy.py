@@ -396,7 +396,7 @@ def _window(text: str, start: int, end: int, before: int = 20, after: int = 30) 
 
 
 _PRICE_CTX_RE = re.compile(
-    r"\bprecios?\b|\bplan(?:es)?\b|\bdesde\b|\btarifas?\b|\bpricing\b|starting at|\bfrom\b|\boferta\b|pago [uú]nico|"
+    r"\bprecios?\b|\bplan(?:es)?\b|\bdesde\b|\btarifas?\b|\bpricing\b|starting at|\bfrom\b|\boferta\b|pago [uú]nico|one[- ]time|"
     r"por usuario|/\s?user|per user|mensual|anual|per month|per year|/\s?(?:mes|a[nñ]o|month|year)|al mes|por mes|"
     r"al a[nñ]o|por a[nñ]o", re.I)
 
@@ -1525,7 +1525,7 @@ def write_funnel_report(conn: sqlite3.Connection, niche_slug: str, summary: dict
          {"num": "02", "title": "Ofertas observadas por competidor", "html": t_offers},
          {"num": "03", "title": "Cambios detectados", "html": t_changes},
          {"num": "04", "title": "Saltadas y errores", "html": t_skip}],
-        nav=[("Indice", "index.html")])
+        nav=[("Índice", "index.html")])
     return common.write_report(f"funnel-{niche_slug}", html, reports_dir)
 
 

@@ -1,0 +1,96 @@
+{
+  "meta": {
+    "label": "Fixture info MX bodas",
+    "query": "plantilla organizador de boda",
+    "country": "MX",
+    "language": "es",
+    "min_days": 0,
+    "scraped_at": "2026-12-01T00:00:00+00:00",
+    "total_captured": 3,
+    "total_kept": 3,
+    "note": "DATOS SINTETICOS DE PRUEBA"
+  },
+  "ads": [
+    {
+      "ad_archive_id": "990200000001",
+      "permalink": "https://www.facebook.com/ads/library/?id=990200000001",
+      "page_name": "Papeleria Ficticia Boda",
+      "page_id": "9200000001",
+      "is_active": true,
+      "start_date": "2026-10-27",
+      "days_active": 35,
+      "signal": "SCALE (30-89d)",
+      "variations_count": 2,
+      "format": "image",
+      "platforms": [
+        "FACEBOOK",
+        "INSTAGRAM"
+      ],
+      "title": "Plantilla de boda gratis",
+      "body": "Descarga la plantilla de planeacion de tu boda y ahorra horas.",
+      "cta_text": "Enviar mensaje",
+      "link_url": "https://papeleria-ficticia.example/plantilla",
+      "caption": "papeleria-ficticia.example",
+      "fingerprint": "bce55d306cca393c",
+      "copy_fingerprint": "675808dffc19186f",
+      "copy_variant_count": 2,
+      "duplicate_count": 2,
+      "eu_total_reach": null,
+      "data_quality": "ok"
+    },
+    {
+      "ad_archive_id": "990200000002",
+      "permalink": "https://www.facebook.com/ads/library/?id=990200000002",
+      "page_name": "Organiza Tu Dia",
+      "page_id": "9200000002",
+      "is_active": true,
+      "start_date": "2026-09-22",
+      "days_active": 70,
+      "signal": "SCALE (30-89d)",
+      "variations_count": 3,
+      "format": "video",
+      "platforms": [
+        "FACEBOOK",
+        "INSTAGRAM"
+      ],
+      "title": "Tu boda, paso a paso",
+      "body": "El organizador de boda que te dice que hacer cada semana.",
+      "cta_text": "Enviar mensaje",
+      "link_url": "https://organiza-dia.example/boda",
+      "caption": "organiza-dia.example",
+      "fingerprint": "170026d5c1c21ace",
+      "copy_fingerprint": "f450faab6b398385",
+      "copy_variant_count": 3,
+      "duplicate_count": 3,
+      "eu_total_reach": null,
+      "data_quality": "ok"
+    },
+    {
+      "ad_archive_id": "990200000003",
+      "permalink": "https://www.facebook.com/ads/library/?id=990200000003",
+      "page_name": "Fiesta Rapida",
+      "page_id": "9200000003",
+      "is_active": true,
+      "start_date": "2026-11-26",
+      "days_active": 5,
+      "signal": "TEST (<30d)",
+      "variations_count": 1,
+      "format": "image",
+      "platforms": [
+        "FACEBOOK",
+        "INSTAGRAM"
+      ],
+      "title": "Invitaciones en 24 horas",
+      "body": "Oferta de lanzamiento: invitaciones listas en 24 horas.",
+      "cta_text": "Enviar mensaje",
+      "link_url": "https://fiesta-rapida.example/",
+      "caption": "fiesta-rapida.example",
+      "fingerprint": "90a194fee4b72443",
+      "copy_fingerprint": "592ef21bc5e415a3",
+      "copy_variant_count": 1,
+      "duplicate_count": 1,
+      "eu_total_reach": null,
+      "data_quality": "ok"
+    }
+  ]
+}

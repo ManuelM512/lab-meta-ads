@@ -145,9 +145,49 @@ def main() -> None:
         conn.commit()
         lg2 = ns.score_niche(conn, "lang-gap", cfg, save=False)
         raw = lg2["components"]["offer_gap"]["raw"]
-        assert set(raw) == {"price_dispersion", "no_guarantee", "no_price", "language_gap"}, raw
+        assert set(raw) == {"price_dispersion", "no_guarantee", "language_gap"}, raw  # no_price ya no puntua
         assert abs(lg2["components"]["offer_gap"]["points"] - 15 * sum(raw.values()) / len(raw)) < 0.01
-        assert lg2["components"]["confidence"]["raw"]["landing_coverage"] == 1.0
+        assert raw["no_guarantee"] == 0.5  # la oferta (None, "") es extraccion fallida: se ignora
+        assert abs(lg2["components"]["confidence"]["raw"]["landing_coverage"] - 2 / 3) < 1e-3  # solo 2 de 3 con extraccion efectiva
+
+        # --- M0-P3: extraccion fallida no suma (8 landings identicas, con vs sin precio/garantia)
+        def _mk8(sl, price, guar):
+            db.upsert_niche(conn, sl, language="es")
+            a8 = [{"ad_archive_id": f"{sl}{i}", "page_name": f"P{i}", "page_id": str(i), "is_active": True, "days_active": 90,
+                   "title": "x", "body": "Reserva tus clases con una agenda para tu estudio", "link_url": f"https://{sl}{i}.example/p",
+                   "data_quality": "ok"} for i in range(8)]
+            pp = TMP / f"{sl}.json"
+            pp.write_text(json.dumps({"ads": a8}), encoding="utf-8")
+            db.ingest_ads_json(conn, sl, pp)
+            for i, (lid,) in enumerate(conn.execute("SELECT id FROM landings WHERE niche_slug=? ORDER BY id", (sl,)).fetchall()):
+                conn.execute("INSERT INTO observed_offers(landing_id, price_amount, guarantee_type) VALUES(?,?,?)",
+                             (lid, price + i if price else None, guar))
+            conn.commit()
+            return ns.score_niche(conn, sl, cfg, save=False)
+        with_x = _mk8("ext-si", 50, "30d")
+        sin_x = _mk8("ext-no", None, "")
+        assert sin_x["total"] <= with_x["total"], (sin_x["total"], with_x["total"])
+        assert sin_x["components"]["confidence"]["raw"]["landing_coverage"] == 0.0
+        assert "no_guarantee" not in sin_x["components"]["offer_gap"]["raw"] and "no_price" not in sin_x["components"]["offer_gap"]["raw"]
+
+        # --- M0-P3: dolor = evidencias distintas y con >= 6 palabras; gate pide 3
+        db.upsert_niche(conn, "dolor-x", language="es")
+        def _pains(quotes):
+            conn.execute("DELETE FROM pains WHERE niche_slug='dolor-x'")
+            for i, q in enumerate(quotes):
+                conn.execute("INSERT INTO pains(niche_slug, quote) VALUES(?,?)", ("dolor-x", q))
+            conn.commit()
+            return ns.score_niche(conn, "dolor-x", cfg, save=False)
+        same = "Pierdo horas cada semana respondiendo reservas por WhatsApp"
+        r10 = _pains([same if i % 2 else same.upper() + "  " for i in range(10)])
+        assert r10["components"]["pain"]["raw"]["pains"] == 1 and r10["gates"]["pain_evidence"]["status"] == "no_cumplido"
+        r0 = _pains(["Muy caro", "no funciona"])
+        assert r0["components"]["pain"]["no_data"] and r0["gates"]["pain_evidence"]["status"] == "sin_datos"
+        r2 = _pains([same, "Los alumnos cancelan a ultima hora y nadie reemplaza el cupo"])
+        assert r2["gates"]["pain_evidence"]["status"] == "no_cumplido" and r2["gates"]["pain_evidence"]["actual"] == 2
+        r3 = _pains([same, "Los alumnos cancelan a ultima hora y nadie reemplaza el cupo", "El software actual es demasiado caro para estudios pequenos"])
+        assert r3["gates"]["pain_evidence"]["status"] == "cumplido" and r3["gates"]["pain_evidence"]["actual"] == 3
+        assert ns.score_niche(conn, "dolor-x", dict(cfg, pain_gate_min=2), save=False)["gates"]["pain_evidence"]["status"] == "cumplido"
 
         # --- relevancia: 3 relevantes + 10 irrelevantes persistentes
         db.upsert_niche(conn, "rel-nicho", language="es")

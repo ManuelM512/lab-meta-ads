@@ -171,6 +171,7 @@ def init_schema(conn: sqlite3.Connection) -> None:
     for ddl in INDEXES:
         conn.execute(ddl)
     conn.commit()
+    from info_schema import init_info_schema; init_info_schema(conn)  # noqa: E402,E702 (import perezoso, evita ciclo)
 
 
 def connect(db_path: str | Path | None = None) -> sqlite3.Connection:

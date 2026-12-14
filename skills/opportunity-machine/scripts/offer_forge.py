@@ -506,14 +506,34 @@ COPY_RULES = """REGLAS DE COPY (un linter automatico bloquea lo que las viole):
 - Sin resultados con plazo ("duplica tus ventas en una semana", "llena tu agenda en 30 dias") ni promesas de ingresos.
 - Sin absolutos: "garantizado", "100%", "sin riesgo", "risk-free", "resultados asegurados". La reversion de riesgo se
   escribe como termino de reembolso concreto ("reembolso completo dentro de 30 dias si ...").
-- Sin testimonios, nombres de clientes, cifras de resultados, porcentajes, rankings ni prueba social que no esten en el
-  contexto. No existe ningun cliente ni caso de exito: no los inventes.
-- Sin escasez ni urgencia falsas: solo con una base real declarada (fecha concreta o motivo operativo).
+- Sin prueba social ni cifras de resultado de ningun tipo: ni testimonios, ni citas con nombre, ni casos de exito, ni resenas o
+  calificaciones, ni "el 87% de los clientes", "9 de cada 10", "paso de 10 a 30", "mas de 200 clientes" o rankings. El producto
+  todavia no existe: no hay clientes ni resultados. No los inventes ni los atribuyas a una "fuente" (tampoco "segun nuestros
+  datos"). Unica excepcion: una afirmacion de la lista APROBADAS POR EL OPERADOR, copiada literal, si el prompt la trae.
+- Sin escasez ni urgencia ("ultimos cupos", "quedan 3 lugares", "cierra el ...", "por tiempo limitado") en ningun texto, salvo
+  la que el operador declare como dato en el prompt. No justifiques una urgencia con una fecha o un motivo escritos por vos.
 - No copies frases de anuncios ni hooks de competidores (se detectan 8+ palabras seguidas en comun) ni nombres de sus marcas."""
 
 
+def _operator_block(urgency: dict[str, Any] | None, approved: list[dict[str, str]] | None) -> str:
+    """Datos que SOLO el operador puede declarar (urgencia real, afirmaciones aprobadas), delimitados."""
+    parts = []
+    if urgency:
+        parts.append("URGENCIA DECLARADA POR EL OPERADOR (unica urgencia permitida):\n" +
+                     _wrap(json.dumps({"type": urgency["type"], "real_basis": urgency["real_basis"]}, ensure_ascii=False)))
+    else:
+        parts.append("URGENCIA: el operador no declaro ninguna. No escribas urgencia ni escasez (cupos, fechas limite, "
+                     "ultimos lugares) en ningun campo.")
+    if approved:
+        parts.append("AFIRMACIONES APROBADAS POR EL OPERADOR (unicas pruebas utilizables; copialas LITERAL, sin variar):\n" +
+                     _wrap("\n".join(f"- {_fld(a['text'], 300)}" for a in approved)))
+    else:
+        parts.append("PRUEBAS APROBADAS: ninguna. No uses testimonios, casos, cifras ni porcentajes de resultado.")
+    return "\n".join(parts)
+
+
 def _gen_prompt(product: str, ctx: dict[str, Any], n: int, price_hint: float | None, presale: bool, lang_hint: str,
-                min_words: int = 4) -> str:
+                min_words: int = 4, urgency: dict[str, Any] | None = None, approved: list[dict[str, str]] | None = None) -> str:
     price_txt = (f"{price_hint:g} USD (orientativo: podes desviarte si el mecanismo lo justifica)" if price_hint
                  else "sin indicar: decidilo a partir de las ofertas observadas")
     presale_txt = ("\nMODALIDAD: PREVENTA. Cada candidata debe incluir delivery_date (fecha concreta AAAA-MM-DD) y en "
@@ -531,7 +551,6 @@ def _gen_prompt(product: str, ctx: dict[str, Any], n: int, price_hint: float | N
         "ladder": [{"role": "tripwire|core|order_bump|oto", "name": "...", "price_usd": 0}],
         "guarantee": {"type": "unconditional|conditional|outcome|none", "days": 0, "terms": "termino de reembolso concreto (publico)"},
         "bonuses": [{"name": "...", "description": "que objecion neutraliza"}],
-        "urgency": {"type": "none|deadline|capacity|price_increase", "real_basis": "base real verificable o vacio"},
         "differentiation": {"vs_ref_id": "O1", "why": "contra que oferta observada compite y por que es distinta"},
         "evidence": [{"quote": "COPIA LITERAL de un fragmento entre comillas del contexto", "ref_id": "P1", "why": "que demuestra"}],
     }
@@ -563,12 +582,15 @@ REGLAS DURAS (se verifican por codigo; la candidata que falle se descarta):
    reversion de riesgo, y lo declara en "structure". Prohibido entregar la misma oferta con otro nombre o redaccion.
 3. DIFERENCIACION: "differentiation" nombra la oferta o anuncio observado (ref_id O* o A*) contra el que compite y explica
    que cambia para este avatar. No es diferenciacion bajar el precio sin cambiar nada mas.
-4. URGENCIA: type "none" salvo que exista una base real verificable que escribis en real_basis (cupo operativo real, cierre
-   de cohorte con fecha, aumento de precio programado). Nunca inventes escasez.
+4. URGENCIA Y PRUEBA: no escribas urgencia, escasez ni prueba social en ningun campo (no hay campo de urgencia: el operador la
+   declara aparte y lo que escribas se descarta). Ver DATOS DEL OPERADOR abajo.
 5. GARANTIA: si hay garantia, terms describe el reembolso concreto (plazo y condicion). Tipo "outcome" solo si el resultado
    es medible y controlable por vos.
 6. RESTRICCIONES APRENDIDAS (L*): son obligatorias; no repitas lo marcado como ya probado o a evitar.
 7. Escalera (ladder): opcional, 0 a 3 escalones con rol tripwire|core|order_bump|oto; el core coincide con price_usd.
+
+DATOS DEL OPERADOR:
+{_operator_block(urgency, approved)}
 
 {COPY_RULES}
 
@@ -617,9 +639,10 @@ FORMATO: solo JSON valido:
 """
 
 
-def _concepts_prompt(offer: dict[str, Any], ctx: dict[str, Any], k: int, lang_hint: str) -> str:
+def _concepts_prompt(offer: dict[str, Any], ctx: dict[str, Any], k: int, lang_hint: str,
+                     urgency: dict[str, Any] | None = None, approved: list[dict[str, str]] | None = None) -> str:
     public = {key: offer.get(key) for key in ("name", "avatar", "dream_outcome", "mechanism", "price_usd", "billing",
-                                              "guarantee", "bonuses", "urgency", "value_equation")}
+                                              "guarantee", "bonuses", "value_equation")}
     voice = "\n".join(f"[{rid}] {_qt(r['text'], 240)}" + (f" (objecion: {_fld(r.get('label'), 80)})" if r.get("label") else "")
                       for rid, r in ctx["refs"].items() if r.get("section") in ("pain", "objection") and r.get("text"))
     comp = "\n".join(f"- {_qt(r['text'], 160)}" for r in ctx["refs"].values()
@@ -648,6 +671,8 @@ COPY DE COMPETIDORES (no copiar ni parafrasear de cerca):
 {_wrap(comp or '(sin datos)')}
 
 IDIOMA: {lang_hint}. Hooks de 15 palabras o menos; hook_0_3s legible en 3 segundos.
+DATOS DEL OPERADOR:
+{_operator_block(urgency, approved)}
 {COPY_RULES}
 
 FORMATO: solo JSON valido:
@@ -663,6 +688,9 @@ def _fix_prompt(blocked: list[dict[str, Any]], lang_hint: str) -> str:
 Un linter de cumplimiento para Meta Ads bloqueo estos textos publicitarios. Reescribi SOLO los textos listados para que no
 violen las reglas indicadas, conservando la idea, el largo aproximado y el idioma ({lang_hint}). No agregues cifras,
 testimonios, plazos, absolutos ni atributos personales. No uses frases de competidores.
+Si la violacion es proof_unverified_in_kit o proof_unsourced: QUITA la prueba social o la cifra del texto (no la reemplaces por
+una fuente, un nombre ni otra cifra). Si es urgency_false_in_kit: QUITA la urgencia/escasez (no agregues una fecha ni un
+motivo para justificarla). Reescribi con el mecanismo o el beneficio concreto del producto.
 
 {COPY_RULES}
 
@@ -706,8 +734,26 @@ FORMATO: solo JSON valido:
 # ----------------------------------------------------------------------------- 2. normalizacion de ofertas
 
 
-def normalize_offer(raw: Any, price_default: float) -> dict[str, Any]:
-    """Coerciona tipos y aplica reglas de forma: urgencia sin base -> none (anotado en forge_notes)."""
+URGENCY_TYPES = ("deadline", "capacity", "price_increase")
+NO_URGENCY = {"type": "none", "real_basis": "", "source": "none"}
+
+
+def parse_urgency(utype: Any, basis: Any) -> dict[str, str] | None:
+    """Urgencia declarada por el operador (``--urgency-type`` + ``--urgency-basis``): ambos o ninguno. ValueError si el
+    tipo es invalido, la base esta vacia o falta uno de los dos."""
+    t, b = _s(utype).lower(), _s(basis)
+    if not t and not b:
+        return None
+    if not t or not b:
+        raise ValueError("--urgency-type y --urgency-basis van juntos (ambos o ninguno)")
+    if t not in URGENCY_TYPES:
+        raise ValueError(f"--urgency-type invalido '{t}': usar {', '.join(URGENCY_TYPES)}")
+    return {"type": t, "real_basis": b}
+
+
+def normalize_offer(raw: Any, price_default: float, urgency: dict[str, str] | None = None) -> dict[str, Any]:
+    """Coerciona tipos y aplica reglas de forma. La urgencia que devuelva el modelo se DESCARTA siempre: solo el operador
+    puede declararla (``urgency`` = ``{"type", "real_basis"}``), y entonces se marca ``source: "operator"``."""
     o, markup = deep_clean(dict(raw) if isinstance(raw, dict) else {}, skip=("evidence",))
     notes: list[str] = []
     if markup:
@@ -741,11 +787,11 @@ def normalize_offer(raw: Any, price_default: float) -> dict[str, Any]:
             bonuses.append({"name": _s(b.get("name")), "description": _s(b.get("description"))})
     o["bonuses"] = bonuses
     u = o.get("urgency") if isinstance(o.get("urgency"), dict) else {"type": _s(o.get("urgency")) or "none"}
-    ut, basis = (_s(u.get("type")).lower() or "none"), _s(u.get("real_basis"))
-    if ut != "none" and not basis:
-        notes.append(f"urgencia '{ut}' sin base real declarada: se reemplazo por none")
-        ut = "none"
-    o["urgency"] = {"type": ut, "real_basis": basis if ut != "none" else ""}
+    if (_s(u.get("type")).lower() or "none") != "none" or _s(u.get("real_basis")):
+        notes.append("urgencia propuesta por el modelo descartada: solo el operador puede declarar urgencia "
+                     "(--urgency-type/--urgency-basis)")
+    o["urgency"] = ({"type": urgency["type"], "real_basis": urgency["real_basis"], "source": "operator"}
+                    if urgency else dict(NO_URGENCY))
     d = o.get("differentiation")
     o["differentiation"] = d if isinstance(d, dict) else {"vs_ref_id": "", "why": _s(d)}
     st = o.get("structure") if isinstance(o.get("structure"), dict) else {}
@@ -903,7 +949,7 @@ def offline_offer(ctx: dict[str, Any], product: str, cfg: dict[str, Any], price_
         "bonuses": ([{"name": _short(_s(second.get("suggested_angle")).rstrip("."), 80),
                       "description": f"Neutraliza la objecion: {second['label']}"}]
                     if second and _s(second.get("suggested_angle")) else []),
-        "urgency": {"type": "none", "real_basis": ""},
+        "urgency": dict(NO_URGENCY),
         "differentiation": {"vs_ref_id": (ctx.get("observed_offers") or [{}])[0].get("ref_id", ""),
                             "why": "Suma reversion de riesgo con reembolso condicional y responde de forma explicita la "
                                    f"objecion mas frecuente ({(top_obj or {}).get('label', 'sin datos')})."},
@@ -1052,7 +1098,8 @@ def _set_key(c: dict[str, Any], key: str, text: str) -> None:
 
 def lint_and_fix_concepts(concepts: list[dict[str, Any]], grams: set, brands: list[str], extra: Any,
                           provider: str, use_ai: bool, cfg: dict[str, Any], lang_hint: str,
-                          urgency_basis: bool | None = None) -> dict[str, Any]:
+                          urgency_basis: bool | None = None,
+                          approved_claims: list[dict[str, str]] | None = None) -> dict[str, Any]:
     """Lint de hooks y campos publicos del brief. Un reintento de correccion con IA para lo bloqueado.
     Lo que siga bloqueado: hook -> ``blocked_hooks`` (fuera de ``hooks``); campo del brief -> concepto
     ``status="bloqueado"``. Devuelve metadatos del reintento."""
@@ -1061,7 +1108,7 @@ def lint_and_fix_concepts(concepts: list[dict[str, Any]], grams: set, brands: li
         for c in concepts:
             for key, text in _concept_keys(c):
                 r = lint.lint_text(text, brand_names=brands, extra_patterns=extra, _comp_grams=grams,
-                                   urgency_basis=urgency_basis)
+                                   urgency_basis=urgency_basis, proof_strict=True, approved_claims=approved_claims)
                 c.setdefault("lint", {})[key] = r["violations"]
                 if not r["ok"]:
                     bad[key] = r["violations"]
@@ -1450,7 +1497,10 @@ def render_kit_report(result: dict[str, Any], cands: list[dict[str, Any]], winne
             ["Precio", f"{o['price_usd']:g} USD / {o['billing']}"], ["Escalera", ladder],
             ["Garantia", f"{o['guarantee']['type']} · {o['guarantee']['days']} dias · {o['guarantee']['terms']}"],
             ["Bonus", "; ".join(b["name"] for b in o["bonuses"]) or "-"],
-            ["Urgencia", f"{o['urgency']['type']} {o['urgency']['real_basis']}".strip()],
+            ["Urgencia", (f"{o['urgency']['type']}: {o['urgency']['real_basis']} (declarada por el operador)"
+                          if o["urgency"].get("source") == "operator" else "ninguna (solo el operador puede declararla)")],
+            ["Pruebas aprobadas usadas", "; ".join(f"\"{a['text']}\" (fuente: {a['source']})" for a in result.get("approved_claims_used") or [])
+             or ("ninguna" if not result.get("approved_claims_provided") else "ninguna de las aprobadas aparece en el kit")],
             ["Diferenciacion", f"{o['differentiation'].get('vs_ref_id', '')} {o['differentiation'].get('why', '')}".strip()],
             ["Ecuacion de valor", " | ".join(f"{k}: {v}" for k, v in o["value_equation"].items() if v) or "-"],
             ["Generado por", o.get("generated_by", "")],
@@ -1505,7 +1555,7 @@ def render_kit_report(result: dict[str, Any], cands: list[dict[str, Any]], winne
                   '<p class="muted">Sin learnings previos para este nicho.</p>')})
     return render_page(f"Kit de campana: {slug}", "BUILD 08 · OFFER FORGE",
                        f"Producto: {result['product']}", secs,
-                       nav=[("Indice", "index.html")])
+                       nav=[("Índice", "index.html")])
 
 
 # ----------------------------------------------------------------------------- orquestacion
@@ -1560,9 +1610,21 @@ def forge(conn: Any, niche_slug: str, product: str, cfg: dict[str, Any], *, pric
           ltv: float | None = None, margin: float | None = None, close_rate: float | None = None, n: int = 6,
           concepts: int = 5, provider: str = "auto", presale: bool = False, cta_url: str | None = None,
           push_url: str | None = None, out_dir: str | Path | None = None, reports_dir: str | Path | None = None,
-          seed: int | None = None, lang_hint: str | None = None, extra_patterns: Any = None) -> dict[str, Any]:
-    """Pipeline completo. Escribe offer_candidates y hooks (source='generated'); no crea experiments."""
+          seed: int | None = None, lang_hint: str | None = None, extra_patterns: Any = None,
+          urgency: dict[str, Any] | None = None, approved_claims: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    """Pipeline completo. Escribe offer_candidates y hooks (source='generated'); no crea experiments.
+
+    ``urgency`` = ``{"type": deadline|capacity|price_increase, "real_basis": "..."}`` solo lo declara el operador; la que
+    devuelva el modelo se descarta. ``approved_claims`` = ``[{"text", "source"}]``: unicas pruebas sociales admitidas."""
     rng = random.Random(seed)
+    urgency = parse_urgency((urgency or {}).get("type"), (urgency or {}).get("real_basis")) if urgency else None
+    approved: list[dict[str, str]] = []
+    for a in approved_claims or []:
+        txt = lint.claim_text(a)
+        src = _s(a.get("source")) if isinstance(a, dict) else ""
+        if not txt or not src:
+            raise ValueError("approved_claims: cada afirmacion necesita 'text' y 'source' no vacios")
+        approved.append({"text": txt, "source": src})
     run_id = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%S")
     margin, margin_warn = norm_margin(margin)  # ValueError si esta fuera de (0, 100]
     close_rate, close_warn = norm_fraction(close_rate, "close_rate")  # idem; 20 -> 0.2 con aviso
@@ -1591,8 +1653,9 @@ def forge(conn: Any, niche_slug: str, product: str, cfg: dict[str, Any], *, pric
 
     # 2. generacion
     raw_cands: list[dict[str, Any]] = []
+    fallback_reason: str | None = None  # caida a plantilla tras fallo de IA (no aplica a --provider none)
     if use_ai:
-        res = ai.run_json(_gen_prompt(product, ctx, max(1, int(n)), price_hint, presale, lang_hint, min_words), tier="smart",
+        res = ai.run_json(_gen_prompt(product, ctx, max(1, int(n)), price_hint, presale, lang_hint, min_words, urgency, approved), tier="smart",
                           provider=provider, timeout_s=int(cfg.get("ai_timeout_s", 240)))
         data = res.get("data") if res.get("ok") else None
         lst = data.get("candidates") if isinstance(data, dict) else (data if isinstance(data, list) else None)
@@ -1600,15 +1663,16 @@ def forge(conn: Any, niche_slug: str, product: str, cfg: dict[str, Any], *, pric
             gen_provider = res.get("provider", "ai")
             raw_cands = [x for x in lst if isinstance(x, dict)]
         else:
-            notes.append(f"Generacion IA fallida ({res.get('error') or 'sin candidatas'}): se usa la oferta-plantilla offline.")
+            fallback_reason = f"Generacion IA fallida ({res.get('error') or 'sin candidatas'}): se usa la oferta-plantilla offline."
+            notes.append(fallback_reason)
             use_ai = False
     cands: list[dict[str, Any]] = []
     for rc in raw_cands:
-        o = normalize_offer(rc, price_default)
+        o = normalize_offer(rc, price_default, urgency)
         o["generated_by"] = gen_provider
         cands.append({"offer": o})
     if not cands:
-        o = normalize_offer(offline_offer(ctx, product, cfg, price_hint, presale), price_default)
+        o = normalize_offer(offline_offer(ctx, product, cfg, price_hint, presale), price_default, urgency)
         o["generated_by"] = "offline-template"
         cands.append({"offer": o})
 
@@ -1634,7 +1698,8 @@ def forge(conn: Any, niche_slug: str, product: str, cfg: dict[str, Any], *, pric
         viol = []
         for path, t in texts:
             for v in lint.lint_text(t, brand_names=brands, extra_patterns=extra_patterns, _comp_grams=grams,
-                                    urgency_basis=lint.kit_urgency_basis({"offer": c["offer"]}))["violations"]:
+                                    urgency_basis=lint.kit_urgency_basis({"offer": c["offer"]}), proof_strict=True,
+                                    approved_claims=approved)["violations"]:
                 viol.append({**v, "path": path})
         if presale:
             blob = "\n".join(t for _, t in texts) + " " + _s(c["offer"].get("delivery_date"))
@@ -1650,7 +1715,7 @@ def forge(conn: Any, niche_slug: str, product: str, cfg: dict[str, Any], *, pric
     winner = eligible[0] if eligible else None
     if winner is None and gen_provider != "offline-template":
         notes.append("Ninguna candidata IA paso evidencia + linter: la ganadora es la oferta-plantilla offline.")
-        o = normalize_offer(offline_offer(ctx, product, cfg, price_hint, presale), price_default)
+        o = normalize_offer(offline_offer(ctx, product, cfg, price_hint, presale), price_default, urgency)
         items, nv = verify_evidence(o["evidence"], corpus, ctx["refs"], min_words)
         o["evidence"] = items
         o["evidence_basis"] = evidence_basis(items, corpus)
@@ -1659,7 +1724,8 @@ def forge(conn: Any, niche_slug: str, product: str, cfg: dict[str, Any], *, pric
         fb["judge_score"] = _score_total(fb["judge"]["scores"], {k: 1.0 for k in RUBRIC})
         lr = [{**v, "path": p} for p, t in lint.offer_public_texts(o) for v in
               lint.lint_text(t, brand_names=brands, extra_patterns=extra_patterns, _comp_grams=grams,
-                             urgency_basis=lint.kit_urgency_basis({"offer": o}))["violations"]]
+                             urgency_basis=lint.kit_urgency_basis({"offer": o}), proof_strict=True,
+                             approved_claims=approved)["violations"]]
         fb["lint"] = {"ok": not any(v["severity"] == "block" for v in lr), "violations": lr}
         cands.append(fb)
         winner = fb
@@ -1705,7 +1771,7 @@ def forge(conn: Any, niche_slug: str, product: str, cfg: dict[str, Any], *, pric
     c_provider = "offline-template"
     raw_concepts: list[dict[str, Any]] = []
     if use_ai:
-        res = ai.run_json(_concepts_prompt(w, ctx, k, lang_hint), tier="smart", provider=provider,
+        res = ai.run_json(_concepts_prompt(w, ctx, k, lang_hint, urgency, approved), tier="smart", provider=provider,
                           timeout_s=int(cfg.get("ai_timeout_s", 240)))
         data = res.get("data") if res.get("ok") else None
         lst = data.get("concepts") if isinstance(data, dict) else (data if isinstance(data, list) else None)
@@ -1739,7 +1805,7 @@ def forge(conn: Any, niche_slug: str, product: str, cfg: dict[str, Any], *, pric
         _verify_concept_pain(c, corpus, ctx, min_words)
     fix_meta = lint_and_fix_concepts(kept, grams, brands, extra_patterns, provider,
                                      use_ai and c_provider != "offline-template", cfg, lang_hint,
-                                     urgency_basis=lint.kit_urgency_basis({"offer": w}))
+                                     urgency_basis=lint.kit_urgency_basis({"offer": w}), approved_claims=approved)
     publishable = [c for c in kept if c["status"] != "bloqueado"]
     blocked = [c for c in kept if c["status"] == "bloqueado"]
     n_hooks = 0
@@ -1772,7 +1838,8 @@ def forge(conn: Any, niche_slug: str, product: str, cfg: dict[str, Any], *, pric
         if res.get("ok") and isinstance(res.get("data"), dict):
             q = assemble_quiz(res["data"], w, niche_slug, cfg, est_ltv, cr, cta)
             errs = validate_quiz_config(q, allow_http=allow_http)
-            ql = lint.lint_kit({"quiz": q}, brand_names=brands, extra_patterns=extra_patterns, competitor_texts=comp_texts)
+            ql = lint.lint_kit({"quiz": q, "offer": {"urgency": w["urgency"]}}, brand_names=brands, extra_patterns=extra_patterns,
+                               competitor_texts=comp_texts, approved_claims=approved)
             if not errs and ql["ok"]:
                 quiz, quiz_by = q, res.get("provider", "ai")
             else:
@@ -1783,11 +1850,16 @@ def forge(conn: Any, niche_slug: str, product: str, cfg: dict[str, Any], *, pric
 
     # 8. kit
     kit = {"offer": w, "concepts": publishable, "quiz": quiz, "presale": presale, "delivery_date": w.get("delivery_date", "")}
-    kit_lint = lint.lint_kit(kit, comp_texts, brands, extra_patterns, is_presale=presale)
+    kit_lint = lint.lint_kit(kit, comp_texts, brands, extra_patterns, is_presale=presale, approved_claims=approved)
     publish_blockers = list(blockers)
     urg = sorted({it["path"] for it in kit_lint["items"] for v in it["violations"] if v["rule_id"] == "urgency_false_in_kit"})
     if urg:
-        publish_blockers.append("urgencia/escasez sin base real declarada en la oferta (urgency_false_in_kit): " + ", ".join(urg[:5]))
+        publish_blockers.append("urgencia/escasez sin base real declarada por el operador (urgency_false_in_kit): " + ", ".join(urg[:5]))
+    prf = sorted({it["path"] for it in kit_lint["items"] for v in it["violations"] if v["rule_id"] == "proof_unverified_in_kit"})
+    if prf:
+        publish_blockers.append("prueba social o cifras de resultado sin respaldo (proof_unverified_in_kit): " + ", ".join(prf[:5]))
+    src_of = {lint.fold(a["text"]): a["source"] for a in approved}
+    approved_used = [{"text": t, "source": src_of.get(lint.fold(t), "")} for t in kit_lint.get("approved_used") or []]
     if cta_placeholder:
         publish_blockers.append(f"ctaUrl es un marcador ({cta}): definir --cta-url con la URL real de checkout")
     publishable_final = not publish_blockers
@@ -1801,6 +1873,7 @@ def forge(conn: Any, niche_slug: str, product: str, cfg: dict[str, Any], *, pric
         {"niche": niche_slug, "product": product, "run_id": run_id, "generated_at": gen_at, "provider": gen_provider,
          "judge": judge_meta, "winner_rank": 1, "min_verified_quotes": min_q,
          "publishable": publishable_final, "publish_blockers": publish_blockers,
+         "urgency": w["urgency"], "approved_claims_used": approved_used,
          "status": ("PUBLICABLE" if publishable_final else "NO_PUBLICABLE: ganadora_sin_evidencia" if not publishable_kit
                     else "NO_PUBLICABLE: " + "; ".join(publish_blockers)),
          "evidence_basis": winner.get("evidence_basis"), "candidates": cand_dump, "notes": notes},
@@ -1828,9 +1901,11 @@ def forge(conn: Any, niche_slug: str, product: str, cfg: dict[str, Any], *, pric
     result = {
         "ok": publishable_kit and kit_lint["ok"] and not quiz_errors,
         "publishable": publishable_final, "blockers": blockers, "publish_blockers": publish_blockers,
-        "cta_placeholder": cta_placeholder, "evidence_basis": winner.get("evidence_basis"),
+        "cta_placeholder": cta_placeholder, "urgency": w["urgency"], "approved_claims_used": approved_used,
+        "approved_claims_provided": len(approved), "evidence_basis": winner.get("evidence_basis"),
         "run_id": run_id, "niche": niche_slug, "product": product, "provider": gen_provider,
         "offline": gen_provider == "offline-template", "judge": judge_meta,
+        "fallback_used": fallback_reason is not None, "fallback_reason": fallback_reason,
         "winner": {"db_id": winner.get("db_id"), "name": w["name"], "judge_score": winner.get("judge_score"),
                    "evidence_ok": winner.get("evidence_ok"), "n_verified": winner["n_verified"],
                    "evidence_basis": winner.get("evidence_basis"), "status": winner["status"],
@@ -1869,6 +1944,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--cta-url")
     ap.add_argument("--push-command-center", metavar="URL")
     ap.add_argument("--claims-file", help="patrones extra (formato --claims-file del Juez)")
+    ap.add_argument("--urgency-type", help="urgencia REAL declarada por el operador: deadline|capacity|price_increase (con --urgency-basis)")
+    ap.add_argument("--urgency-basis", help="base verificable de la urgencia (ej. 'cohorte cierra el 2027-02-15')")
+    ap.add_argument("--approved-claims", help="JSON [{text, source}] de afirmaciones/pruebas aprobadas por el operador")
     ap.add_argument("--seed", type=int)
     ap.add_argument("--config")
     ap.add_argument("--db")
@@ -1877,12 +1955,18 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
     cfg = load_config(a.config)
     extra = lint.load_claims_file(a.claims_file) if a.claims_file else None
+    try:
+        urgency = parse_urgency(a.urgency_type, a.urgency_basis)
+        approved = lint.load_approved_claims(a.approved_claims) if a.approved_claims else None
+    except ValueError as exc:
+        print(f"[ERROR] {exc}", file=sys.stderr)
+        return 2
     conn = intel_db.connect(a.db)
     try:
         res = forge(conn, a.niche, a.product, cfg, price_hint=a.price_hint, ltv=a.ltv, margin=a.margin,
                     close_rate=a.close_rate, n=a.n, concepts=a.concepts, provider=a.provider, presale=a.presale,
                     cta_url=a.cta_url, push_url=a.push_command_center, seed=a.seed, extra_patterns=extra,
-                    out_dir=a.out_dir, reports_dir=a.reports_dir)
+                    urgency=urgency, approved_claims=approved, out_dir=a.out_dir, reports_dir=a.reports_dir)
     except ValueError as exc:
         print(f"[ERROR] {exc}", file=sys.stderr)
         return 2

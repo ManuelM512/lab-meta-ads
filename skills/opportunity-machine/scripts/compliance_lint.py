@@ -2,10 +2,12 @@
 """Linter bloqueante de copy publicitario (ES y EN) de Build 08.
 
 API publica estable:
-    lint_text(text, competitor_texts=None, brand_names=None, extra_patterns=None, is_presale=False, urgency_basis=None)
-        -> {"ok": bool, "violations": [{"rule_id", "severity": "block"|"warn", "match", "reason"}]}
-    lint_kit(kit, competitor_texts=None, brand_names=None, extra_patterns=None, is_presale=None)
-        -> {"ok", "items": [{"path", "text", "ok", "violations"}], "blocked_paths", "presale", "counts"}
+    lint_text(text, competitor_texts=None, brand_names=None, extra_patterns=None, is_presale=False, urgency_basis=None,
+              proof_strict=False, approved_claims=None)
+        -> {"ok": bool, "violations": [{"rule_id", "severity": "block"|"warn", "match", "reason"}], "approved_used": [...]}
+    lint_kit(kit, competitor_texts=None, brand_names=None, extra_patterns=None, is_presale=None, approved_claims=None)
+        -> {"ok", "items": [{"path", "text", "ok", "violations"}], "blocked_paths", "presale", "counts", "approved_used"}
+    load_approved_claims(path) -> [ {text, source} ]   afirmaciones aprobadas por el operador (source obligatorio)
     publishable_texts(kit) -> [(path, text)]     textos que salen al publico (ofertas, hooks, briefs, quiz)
     competitor_context(conn, niche_slug) -> (competitor_texts, brand_names)   desde intel.db
     load_claims_file(path) -> [ {id, pattern, reason} ]   formato --claims-file del Juez
@@ -20,12 +22,18 @@ Reglas (rule_id):
     outcome_multiplier   block  "duplica/triplica tus ventas" sin plazo (promesa de resultado sin respaldo)
     urgency_unbased      warn   escasez/urgencia sin base declarada (fecha concreta o "porque ..."). Aislado
                                 (``lint_text`` sin ``urgency_basis``) no puede saber si la escasez es real: warn.
-    urgency_false_in_kit block  en ``lint_kit``: la oferta declara ``urgency.type`` vacio/none (o sin ``real_basis``)
-                                y aun asi un texto publicable usa urgencia/escasez. ``urgency_unbased`` se eleva a
-                                esta regla ("la oferta no declara base real de urgencia"). Si la oferta declara base
-                                real, queda ``urgency_unbased`` en warn. Parametro: ``urgency_basis`` (True/False/None;
-                                False = la oferta no declara base real; None/True = no elevar).
-    proof_unsourced      warn   testimonio o cifra de resultado sin fuente
+    urgency_false_in_kit block  en ``lint_kit``: la oferta NO tiene urgencia declarada por el operador
+                                (``urgency.source == "operator"`` con type y real_basis) y aun asi un texto publicable
+                                usa urgencia/escasez. TODA coincidencia de urgencia bloquea, aunque el texto traiga una
+                                fecha o un "porque" (la justificacion dentro del copy no cuenta). Con urgencia del
+                                operador, queda ``urgency_unbased`` en warn si el texto no menciona fecha ni motivo.
+                                Parametro: ``urgency_basis`` (True/False/None; False = elevar; None/True = no elevar).
+    proof_unsourced      warn   testimonio, cifra de resultado o prueba social sin fuente (``lint_text`` suelto; "segun",
+                                "fuente:" etc. eximen)
+    proof_unverified_in_kit block  con ``proof_strict=True`` (lo usan ``lint_kit`` y offer_forge): toda prueba social
+                                (testimonios, casos, resenas, calificaciones, "el 87% de los clientes", "9 de cada 10",
+                                "paso de 10 a 30 reservas", citas atribuidas, "mas de 200 clientes") o cifra de resultado.
+                                La fuente de palabra NO exime. Unica salida: ``approved_claims`` (aparicion literal)
     presale_no_date      block  (is_presale) preventa sin fecha de entrega
     presale_no_refund    block  (is_presale) preventa sin mencion de reembolso
     html_markup          block  etiquetas HTML, "javascript:", manejadores on*= o entidades (&..;) en copy publicable
@@ -233,7 +241,8 @@ _URGENCY_RE = re.compile(
     r"\bpor tiempo limitado\b|\b(?:plazas|cupos|unidades|lugares) limitad[oa]s\b|\bantes de que se (?:acabe|agote)n?\b|"
     r"\bse agotan?\b|\bdate prisa\b|\bdaos prisa\b|\bapurate\b|\bahora o nunca\b|\bno te quedes (?:fuera|afuera|sin)\b|"
     r"\blast chance\b|\bonly \d+ (?:left|spots|seats)\b|\blimited (?:time|spots|seats|availability)\b|\bends (?:today|tonight|soon)\b|"
-    r"\bhurry\b|\bact now\b|\bwhile (?:supplies|spots) last\b|\bselling out\b"
+    r"\bhurry\b|\bact now\b|\bwhile (?:supplies|spots) last\b|\bselling out\b|"
+    r"\bquedan (?:pocos|pocas|unos pocos|unas pocas)\b|\bcierra (?:hoy|manana|pronto)\b|\bpocos (?:cupos|lugares|plazas)\b"
 )
 _MONTHS = (r"enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre|"
            r"january|february|march|april|may|june|july|august|september|october|november|december")
@@ -245,17 +254,57 @@ _URGENCY_BASIS_RE = re.compile(
     r"\bporque\b|\bya que\b|\bdebido a\b|\bbecause\b|\bsince we\b|\bcohorte\b|\bcohort\b|\bcupo de \d+\b|"
     r"\bcapacidad (?:de|para) \d+\b|\bsube (?:el precio|a)\b|\bprice (?:goes up|increases)\b"
 )
-_PROOF_RE = re.compile(
-    r"\b(?:mas de|\+|over|more than|miles de|cientos de|thousands of|hundreds of)\s*[\d.,]*\s*k?\s*"
-    r"(?:clientes|usuarios|estudios|empresas|negocios|profesionales|alumnos|personas|customers|users|businesses|"
-    r"companies|clients|students|people)\b|"
+_NEG = r"(?<!sin )(?<!ni )(?<!no )(?<!without )(?<!no fake )(?<!ningun )(?<!ninguna )(?<!ningunos )(?<!ningunas )"
+_PROOF_SUBJ = (r"(?:clientes|clientas|usuarios|usuarias|estudios|empresas|negocios|profesionales|alumnos|alumnas|personas|pacientes|"
+               r"duenos|casos|comercios|equipos|talleres|restaurantes|clinicas|gimnasios|"
+               r"customers|users|businesses|companies|clients|students|people|owners|studios|teams|cases|patients)")
+_PROOF_SUBJ_OLD = (r"(?:clientes|usuarios|estudios|empresas|negocios|profesionales|alumnos|personas|customers|users|businesses|"
+                   r"companies|clients|students|people)")
+_PROOF_NUM_ES = r"(?:\d+|un|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez)"
+_PROOF_PATTERNS = [
+    # "mas de 200 estudios", "+500 clientes", "miles de usuarios"
+    r"\b(?:mas de|\+|over|more than|miles de|cientos de|thousands of|hundreds of)\s*[\d.,]*\s*k?\s*" + _PROOF_SUBJ_OLD + r"\b",
     r"\b[\d.,]+\s*k?\+?\s*(?:clientes|usuarios|estudios|empresas|negocios|customers|users|businesses|companies)\s+"
-    r"(?:ya\s+)?(?:confian|usan|eligen|trust|use|choose|love)\b|"
-    r"(?<![\d.,])\d{1,2}(?:[.,]\d+)?\s?%\s*(?:mas|menos|de aumento|de mejora|more|less|increase|better|fewer|de ahorro)\b|"
-    r"\b(?:aumentaron|incrementaron|duplicaron|triplicaron|ahorraron|increased|doubled|tripled|saved)\b[^.!?\n]{0,40}\d|"
-    r"(?<!sin )(?<!ni )(?<!no )(?<!without )(?<!no fake )\btestimonio\w*\b|(?<!sin )(?<!ni )(?<!without )(?<!no )\btestimonial\w*\b|\b(?:nuestros |mis )?clientes (?:dicen|opinan|cuentan)\b|\bcustomers (?:say|love)\b|"
-    r"\b\d(?:[.,]\d)?\s?(?:/\s?5|estrellas|stars)\b|\b(?:el|la) (?:n[uo]mero 1|#1)\b|#1\b|\bthe (?:#1|number one)\b"
-)
+    r"(?:ya\s+)?(?:confian|usan|eligen|trust|use|choose|love)\b",
+    # porcentaje de mejora ("40% mas", "30% menos", "20% de ahorro"); el contexto de precio se filtra aparte
+    r"(?<![\d.,])\d{1,3}(?:[.,]\d+)?\s?%\s*(?:mas|menos|de aumento|de mejora|more|less|increase|better|fewer|de ahorro)\b",
+    # porcentaje aplicado a un sujeto de clientes: "el 87% de los estudios", "87% of our customers"
+    r"(?<![\d.,])\d{1,3}(?:[.,]\d+)?\s?%\s*(?:de|of)\s+(?:(?:los|las|nuestros|nuestras|mis|our|the|all)\s+)?(?:\w+\s+){0,2}?"
+    + _PROOF_SUBJ + r"\b",
+    # "9 de cada 10 clientes", "9 out of 10", "9 in 10 customers"
+    r"\b" + _PROOF_NUM_ES + r"\s+de cada\s+(?:\d+|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez)\b",
+    r"\b\d+\s+out of\s+(?:every\s+)?(?:\d+|ten|five|three|four|two)\b",
+    r"\b\d+\s+in\s+(?:every\s+)?(?:\d+|ten|five|three|four|two)\s+" + _PROOF_SUBJ + r"\b",
+    # resultados contados
+    r"\b(?:aumentaron|incrementaron|duplicaron|triplicaron|ahorraron|increased|doubled|tripled|saved)\b[^.!?\n]{0,40}\d",
+    # "pasaron de 10 a 30 reservas", "went from 10 to 30 bookings"
+    r"\bpas(?:o|aron|amos)\s+de\s+\d[\d.,]*\s*(?:\w+\s+){0,2}?a\s+\d[\d.,]*",
+    r"\bwent from\s+\d[\d.,]*\s*(?:\w+\s+){0,2}?to\s+\d[\d.,]*",
+    # caso con nombre: "nuestro cliente Juan Perez logro ...", "a customer of ours doubled ..."
+    r"\b(?:nuestr[oa]s?|un|una|mi|mis)\s+(?:cliente|clienta|alumno|alumna|usuario|usuaria|paciente|socio|socia)s?\s+"
+    r"(?:\w+\s+){0,3}?(?:paso|pasaron|logro|lograron|consiguio|consiguieron|aumento|aumentaron|redujo|redujeron|ahorro|ahorraron|"
+    r"duplico|duplicaron|triplico|triplicaron|facturo|facturaron|gano|ganaron|vendio|vendieron|crecio|crecieron|llego|llegaron)\b",
+    r"\b(?:our|a|one of our|my)\s+(?:client|customer|user|student|patient)\s+(?:\w+\s+){0,3}?"
+    r"(?:went from|increased|doubled|tripled|saved|achieved|got|reached|grew|booked|made|earned|cut|reduced)\b",
+    # testimonios y sinonimos
+    _NEG + r"\btestimonio\w*\b", _NEG + r"\btestimonial\w*\b",
+    r"\b(?:nuestros |mis )?clientes (?:dicen|opinan|cuentan)\b", r"\bcustomers (?:say|love)\b",
+    _NEG + r"\bcasos? de exito\b", _NEG + r"\bsuccess stor(?:y|ies)\b", _NEG + r"\bcase stud(?:y|ies)\b",
+    _NEG + r"\bresenas\b", _NEG + r"\b(?:customer |client |user )?reviews\b", _NEG + r"\bcalificaciones\b",
+    _NEG + r"\bratings\b", r"\b(?:5|five|4[.,]\d)[- ]stars?\b",
+    r"\b\d(?:[.,]\d)?\s?(?:/\s?5|estrellas|stars)\b", r"\b(?:el|la) (?:n[uo]mero 1|#1)\b", r"#1\b", r"\bthe (?:#1|number one)\b",
+    # cita entre comillas con atribucion a una persona (fold convierte « » y comillas curvas en ")
+    r"\"[^\"\n]{4,240}\"[\s,]*[-—–~]+\s*\w+",
+    r"\"[^\"\n]{4,240}\"[\s,]*(?:dice|dijo|comenta|comento|cuenta|conto|says|said|writes|wrote)\s+\w+",
+    r"\b(?:dice|dijo|comenta|cuenta|says|said|writes)\s+\w+(?:\s+\w+){0,2}\s*:\s*\"[^\"\n]{4,240}\"",
+]
+_PROOF_RES = [re.compile(p) for p in _PROOF_PATTERNS]
+# El "N% mas/menos" o "N% de ahorro" en contexto de precio/descuento/preventa es una oferta de precio, no prueba.
+_PRICE_CTX_RE = re.compile(
+    r"\b(?:pagas?|pagar|pagan|pagaras|pago|pagos|precio|precios|descuento|descuentos|dto|off|preventa|presale|pre-venta|"
+    r"fundador|fundadores|lanzamiento|pay|pays|paying|price|prices|discount|cheaper|early[- ]bird|founders?|"
+    r"ahorras|ahorra tu|ahorrar|costo|cuesta|cuotas?|suscripcion|mensualidad)\b")
+_PRICE_PCT_RE = re.compile(r"\d\s?%\s*(?:mas|menos|de ahorro|more|less)\b")
 _SOURCE_RE = re.compile(
     r"\bfuente\s*:|\bsource\s*:|\bsegun\b|\baccording to\b|\b(?:datos|estudio|encuesta|informe) (?:de|del|interno)\b|"
     r"\bn\s?=\s?\d+|\[\d+\]|\bverificad[oa] por\b|\bverified by\b|\bauditad[oa]\b"
@@ -342,6 +391,49 @@ def load_claims_file(path: str | Path) -> list[dict[str, Any]]:
     return normalize_extra_patterns(json.loads(Path(path).read_text(encoding="utf-8-sig")))
 
 
+def claim_text(c: Any) -> str:
+    """Texto de una afirmacion aprobada (str o dict con "text")."""
+    v = c.get("text") if isinstance(c, dict) else c
+    return str(v).strip() if isinstance(v, str) else ""
+
+
+def _approved_spans(ft: str, approved_claims: Iterable[Any] | None) -> list[tuple[int, int, str]]:
+    """Rangos (inicio, fin, texto) de ``ft`` ocupados por apariciones literales (comparacion con ``fold``) de
+    afirmaciones aprobadas por el operador."""
+    spans: list[tuple[int, int, str]] = []
+    for c in approved_claims or []:
+        raw = claim_text(c)
+        fc = fold(raw)
+        if not fc:
+            continue
+        i = ft.find(fc)
+        while i != -1:
+            spans.append((i, i + len(fc), raw))
+            i = ft.find(fc, i + 1)
+    return spans
+
+
+def load_approved_claims(path: str | Path) -> list[dict[str, str]]:
+    """JSON: lista de ``{"text": "...", "source": "..."}``. ``source`` es obligatorio y no vacio. ValueError si no."""
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError) as exc:
+        raise ValueError(f"--approved-claims: no se pudo leer {path}: {exc}")
+    if isinstance(data, dict):
+        data = data.get("approved_claims", data.get("claims"))
+    if not isinstance(data, list) or not data:
+        raise ValueError("--approved-claims: se espera una lista JSON no vacia de {text, source}")
+    out: list[dict[str, str]] = []
+    for i, it in enumerate(data):
+        if not isinstance(it, dict) or not claim_text(it):
+            raise ValueError(f"--approved-claims: el item {i} no tiene 'text'")
+        src = str(it.get("source") or "").strip()
+        if not src:
+            raise ValueError(f"--approved-claims: el item {i} ('{claim_text(it)[:40]}') no tiene 'source' (obligatorio y no vacio)")
+        out.append({"text": claim_text(it), "source": src})
+    return out
+
+
 def lint_text(
     text: Any,
     competitor_texts: Iterable[str] | None = None,
@@ -350,6 +442,8 @@ def lint_text(
     is_presale: bool = False,
     _comp_grams: set[tuple[str, ...]] | None = None,
     urgency_basis: bool | None = None,
+    proof_strict: bool = False,
+    approved_claims: Iterable[Any] | None = None,
 ) -> dict[str, Any]:
     """Aplica todas las reglas a ``text``. ``ok`` es False si hay al menos una violacion ``block``.
 
@@ -399,18 +493,40 @@ def lint_text(
                  f"Absoluto prohibido ({label}). Para reversion de riesgo usar un termino concreto: "
                  "'reembolso completo dentro de 30 dias si ...'.")
 
-    if _URGENCY_RE.search(ft) and not (_DATE_RE.search(ft) or _URGENCY_BASIS_RE.search(ft)):
-        for m in _URGENCY_RE.finditer(ft):
-            if urgency_basis is False:
+    urg_matches = list(_URGENCY_RE.finditer(ft))
+    if urg_matches:
+        if urgency_basis is False:
+            # La oferta no declara urgencia (solo el operador puede declararla): una fecha o un "porque" dentro del
+            # propio copy NO la justifica.
+            for m in urg_matches:
                 _add(out, "urgency_false_in_kit", "block", m.group(0),
-                     "La oferta no declara base real de urgencia: quitar la escasez/urgencia del copy o declarar "
-                     "urgency.type y real_basis verificables en la oferta.")
-            else:
+                     "La oferta no declara base real de urgencia (solo el operador puede declararla con --urgency-type/"
+                     "--urgency-basis): quitar la escasez/urgencia del copy. No sirve agregar una fecha o un motivo en el texto.")
+        elif not (_DATE_RE.search(ft) or _URGENCY_BASIS_RE.search(ft)):
+            for m in urg_matches:
                 _add(out, "urgency_unbased", "warn", m.group(0),
                      "Escasez/urgencia sin base declarada: indicar fecha concreta o el motivo real (cupo operativo, cierre de cohorte).")
 
-    if not _SOURCE_RE.search(ft):
-        for m in _PROOF_RE.finditer(ft):
+    approved_spans = _approved_spans(ft, approved_claims)
+    used: set[str] = set()
+    proof_hits: list["re.Match[str]"] = []
+    for rx in _PROOF_RES:
+        for m in rx.finditer(ft):
+            if _PRICE_PCT_RE.search(m.group(0)) and _PRICE_CTX_RE.search(ft[max(0, m.start() - 45): m.end() + 25]):
+                continue  # "pagas 30% menos en la preventa": descuento de precio, no prueba
+            hit = next((a for a in approved_spans if a[0] <= m.start() and m.end() <= a[1]), None)
+            if hit:
+                used.add(hit[2])
+                continue
+            proof_hits.append(m)
+    if proof_strict:
+        for m in proof_hits:
+            _add(out, "proof_unverified_in_kit", "block", m.group(0),
+                 "Prueba social o cifra de resultado en un kit de preventa: el producto aun no tiene clientes, casos ni "
+                 "resultados medidos. Quitarla (no agregar fuente ni cifra inventada); solo se admite una afirmacion "
+                 "aprobada por el operador con --approved-claims.")
+    elif proof_hits and not _SOURCE_RE.search(ft):
+        for m in proof_hits:
             _add(out, "proof_unsourced", "warn", m.group(0),
                  "Testimonio o cifra de resultado sin fuente: citar origen verificable o quitarlo. No inventar prueba social.")
 
@@ -447,7 +563,7 @@ def lint_text(
             sev = p.get("severity") if p.get("severity") in ("block", "warn") else "block"
             _add(out, str(p.get("id") or "RULE"), sev, m.group(0), str(p.get("reason") or "Patron prohibido"))
 
-    return {"ok": not any(v["severity"] == "block" for v in out), "violations": out}
+    return {"ok": not any(v["severity"] == "block" for v in out), "violations": out, "approved_used": sorted(used)}
 
 
 def competitor_ngrams(competitor_texts: Iterable[str]) -> set[tuple[str, ...]]:
@@ -536,8 +652,8 @@ def publishable_texts(kit: dict[str, Any]) -> list[tuple[str, str]]:
 
 
 def kit_urgency_basis(kit: dict[str, Any]) -> bool | None:
-    """True si la oferta del kit declara una base real de urgencia; False si no la declara (type vacio/none o sin
-    real_basis); None si el kit no trae oferta (no se puede saber)."""
+    """True si el OPERADOR declaro una base real de urgencia (``urgency.source == "operator"`` con type y real_basis);
+    False si no (type vacio/none, sin real_basis o sin source=operator); None si el kit no trae oferta."""
     offer = kit.get("offer") if isinstance(kit, dict) else None
     if not isinstance(offer, dict):
         return None
@@ -545,7 +661,8 @@ def kit_urgency_basis(kit: dict[str, Any]) -> bool | None:
     if not isinstance(u, dict):
         return False
     typ = _s(u.get("type")).lower()
-    return bool(typ and typ != "none" and _s(u.get("real_basis")))
+    # Solo cuenta la urgencia declarada por el operador: lo que escribe el modelo (o un kit viejo sin "source") no.
+    return bool(_s(u.get("source")).lower() == "operator" and typ and typ != "none" and _s(u.get("real_basis")))
 
 
 def lint_kit(
@@ -554,15 +671,20 @@ def lint_kit(
     brand_names: Iterable[str] | None = None,
     extra_patterns: Any = None,
     is_presale: bool | None = None,
+    approved_claims: Iterable[Any] | None = None,
 ) -> dict[str, Any]:
-    """Linta cada texto publicable por separado. La regla de preventa se evalua UNA vez sobre el conjunto
+    """Linta cada texto publicable por separado (con ``proof_strict``: prueba social = block). La regla de preventa se evalua UNA vez sobre el conjunto
     (fecha y reembolso pueden estar en la garantia, el quiz o el brief, no en cada hook)."""
     grams = competitor_ngrams(competitor_texts or [])
     brands = list(brand_names or [])
     basis = kit_urgency_basis(kit)
     items = []
+    approved = list(approved_claims or [])
+    used: set[str] = set()
     for path, text in publishable_texts(kit):
-        r = lint_text(text, brand_names=brands, extra_patterns=extra_patterns, _comp_grams=grams, urgency_basis=basis)
+        r = lint_text(text, brand_names=brands, extra_patterns=extra_patterns, _comp_grams=grams, urgency_basis=basis,
+                      proof_strict=True, approved_claims=approved)
+        used.update(r["approved_used"])
         items.append({"path": path, "text": text, "ok": r["ok"], "violations": r["violations"]})
     presale = bool(kit.get("presale")) if is_presale is None else bool(is_presale)
     presale_res = None
@@ -576,7 +698,8 @@ def lint_kit(
     counts = {"texts": len(items), "blocked": len(blocked),
               "warnings": sum(1 for it in items for v in it["violations"] if v["severity"] == "warn")}
     ok = not blocked and (presale_res is None or presale_res["ok"])
-    return {"ok": ok, "items": items, "blocked_paths": blocked, "presale": presale_res, "counts": counts}
+    return {"ok": ok, "items": items, "blocked_paths": blocked, "presale": presale_res, "counts": counts,
+            "approved_used": sorted(used)}
 
 
 # --------------------------------------------------------------------------- intel.db
@@ -615,7 +738,16 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--presale", action="store_true")
     ap.add_argument("--claims-file", help="JSON {forbidden_patterns:[{id, pattern, reason}]} (formato del Juez)")
     ap.add_argument("--json", action="store_true", help="salida JSON")
+    ap.add_argument("--approved-claims", help="JSON [{text, source}] de afirmaciones aprobadas por el operador")
+    ap.add_argument("--proof-strict", action="store_true", help="prueba social = block (siempre activo con un kit .json)")
     a = ap.parse_args(argv)
+    approved = None
+    if a.approved_claims:
+        try:
+            approved = load_approved_claims(a.approved_claims)
+        except ValueError as exc:
+            print(f"[ERROR] {exc}", file=sys.stderr)
+            return 2
 
     comp_texts: list[str] = []
     brands: list[str] = []
@@ -641,7 +773,7 @@ def main(argv: list[str] | None = None) -> int:
             except ValueError:
                 kit = None
         if isinstance(kit, dict):
-            res = lint_kit(kit, comp_texts, brands, extra, is_presale=a.presale or None)
+            res = lint_kit(kit, comp_texts, brands, extra, is_presale=a.presale or None, approved_claims=approved)
             if a.json:
                 print(json.dumps(res, ensure_ascii=False, indent=2))
             else:
@@ -656,7 +788,7 @@ def main(argv: list[str] | None = None) -> int:
         text = content
     else:
         text = a.text
-    res = lint_text(text, comp_texts, brands, extra, is_presale=a.presale)
+    res = lint_text(text, comp_texts, brands, extra, is_presale=a.presale, proof_strict=a.proof_strict, approved_claims=approved)
     if a.json:
         print(json.dumps(res, ensure_ascii=False, indent=2))
     else:

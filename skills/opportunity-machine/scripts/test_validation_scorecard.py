@@ -227,6 +227,60 @@ def main() -> None:
         gk = {x["gate"]: x for x in rk["gates"]}
         assert gk["G1b"]["status"] == "SIN_EVIDENCIA" and any("G1b" in w for w in rk["warnings"])
 
+        # --- M0-P4 defecto 11: 0 depositos sobre 2.000 visitas con USD 250 ya no es SEGUIR_MIDIENDO
+        z = {"spend_usd": 250, "impressions": 100000, "clicks": 2500, "landing_views": 2000, "deposits": 0}
+        rz = vs.evaluate(conn, fresh(conn), z, CFG)
+        gz = {x["gate"]: x for x in rz["gates"]}
+        assert gz["G2b"]["status"] == "FALLA" and rz["decision"] == "ITERAR_FUNNEL", rz
+        assert rz["decision"] != "SEGUIR_MIDIENDO"
+
+        # --- defecto 12: 3 preventas con USD 90 y embudo bueno ya no es CONSTRUIR (CPA puntual 30 <= 33, posterior < 0.8)
+        three = {"spend_usd": 90, "impressions": 20000, "clicks": 400, "landing_views": 380, "quiz_starts": 200,
+                 "quiz_completions": 90, "deposits": 40, "presales": 3, "ltv_usd": 165, "margin_pct": 0.6, "interviews": 6}
+        r3b = vs.evaluate(conn, fresh(conn), three, CFG)
+        g3 = {x["gate"]: x for x in r3b["gates"]}["G3a"]
+        assert r3b["decision"] != "CONSTRUIR" and g3["status"] != "PASA", r3b
+        assert g3["p_ge_threshold"] is not None and g3["p_ge_threshold"] < 0.8 and g3["observed"] <= g3["threshold"], g3
+
+        # --- checkout directo: G2a NO_APLICA y los requisitos no piden quiz
+        ecd = fresh(conn, funnel_type="checkout_directo")
+        rcd = vs.evaluate(conn, ecd, {"spend_usd": 20, "clicks": 60, "quiz_starts": 100, "quiz_completions": 1}, CFG)
+        assert {x["gate"]: x for x in rcd["gates"]}["G2a"]["status"] == "NO_APLICA" and rcd["funnel_type"] == "checkout_directo", rcd
+        assert not any("quiz" in x.lower() for x in vs.plan_requirements(CFG, funnel_type="checkout_directo"))
+        assert any("quiz" in x.lower() for x in vs.plan_requirements(CFG))
+
+        # --- perfil infoproducto: evaluate delega en info_scorecard.evaluate_info con el experiment_id correcto
+        import info_scorecard
+        einf = fresh(conn, profile="infoproducto")
+        calls = []
+        real_eval_info = info_scorecard.evaluate_info
+        info_scorecard.evaluate_info = lambda c, eid, m, cfg_, force=False: calls.append((eid, m, force)) or {"delegado": eid}
+        try:
+            out = vs.evaluate(conn, einf, {"spend_usd": 10}, CFG)
+        finally:
+            info_scorecard.evaluate_info = real_eval_info
+        assert out == {"delegado": einf} and calls == [(einf, {"spend_usd": 10}, False)], (out, calls)
+        # y un experimento b2b NO delega
+        info_scorecard.evaluate_info = lambda *a, **k: (_ for _ in ()).throw(AssertionError("no debia delegar"))
+        try:
+            vs.evaluate(conn, fresh(conn), {"spend_usd": 10}, CFG)
+        finally:
+            info_scorecard.evaluate_info = real_eval_info
+
+        # --- modulo ausente (simulado de verdad: oculto en sys.modules) -> ValueError claro de validation_scorecard
+        saved_mod = sys.modules.get("info_scorecard")
+        sys.modules["info_scorecard"] = None
+        try:
+            vs.evaluate(conn, einf, {"spend_usd": 10}, CFG)
+            raise AssertionError("debio fallar con el modulo ausente")
+        except ValueError as exc:
+            assert "no esta disponible" in str(exc), exc
+        finally:
+            if saved_mod is None:
+                sys.modules.pop("info_scorecard", None)
+            else:
+                sys.modules["info_scorecard"] = saved_mod
+
         # CLI
         dbp = TMP / "cli.db"
         assert vs.main(["plan", "--niche", NICHE, "--db", str(dbp)]) == 0

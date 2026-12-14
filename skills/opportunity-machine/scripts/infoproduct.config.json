@@ -1,0 +1,1434 @@
+{
+  "profile": {
+    "billing": {
+      "value": "one_time",
+      "source": "notas/planes-bucle/M0-cimientos.md (M0-P2)",
+      "confidence": "dueño"
+    },
+    "funnel_type": {
+      "value": "checkout_directo",
+      "source": "notas/planes-bucle/M0-cimientos.md (M0-P2)",
+      "confidence": "dueño"
+    }
+  },
+  "economics": {
+    "bump_take_rate": {
+      "value": 0.2,
+      "source": "notas/planes-bucle/M0-cimientos.md (M0-P2); vendors, notas/investigacion-bucle/04-oferta-y-creativos.md",
+      "confidence": "B"
+    },
+    "upsell_take_rate": {
+      "value": 0.0,
+      "source": "notas/planes-bucle/M0-cimientos.md (M0-P2)",
+      "confidence": "dueño"
+    },
+    "refund_rate_assumed": {
+      "value": 0.08,
+      "source": "notas/planes-bucle/M0-cimientos.md (M0-P2)",
+      "confidence": "dueño"
+    },
+    "tax_rate": {
+      "value": 0.0,
+      "source": "notas/planes-bucle/M0-cimientos.md (M0-P2)",
+      "confidence": "dueño"
+    },
+    "target_cpa_factor": {
+      "value": 0.8,
+      "source": "notas/planes-bucle/M0-cimientos.md (M0-P2)",
+      "confidence": "opinion"
+    }
+  },
+  "fx": {
+    "rates": {}
+  },
+  "detect": {
+    "checkout_domains": {
+      "value": [
+        {
+          "pattern": "pay.hotmart.com",
+          "platform": "hotmart",
+          "confidence": "B"
+        },
+        {
+          "pattern": "digistore24.com",
+          "platform": "digistore24",
+          "confidence": "B"
+        },
+        {
+          "pattern": "go.hotmart.com",
+          "platform": "hotmart",
+          "confidence": "C"
+        },
+        {
+          "pattern": "hotm.art",
+          "platform": "hotmart",
+          "confidence": "C"
+        },
+        {
+          "pattern": "gumroad.com/l/",
+          "platform": "gumroad",
+          "confidence": "C"
+        },
+        {
+          "pattern": ".gumroad.com",
+          "platform": "gumroad",
+          "confidence": "C"
+        },
+        {
+          "pattern": "pay.kiwify.com.br",
+          "platform": "kiwify",
+          "confidence": "C"
+        },
+        {
+          "pattern": "kiwify.app",
+          "platform": "kiwify",
+          "confidence": "C"
+        },
+        {
+          "pattern": "sun.eduzz.com",
+          "platform": "eduzz",
+          "confidence": "C"
+        },
+        {
+          "pattern": "checkout.perfectpay.com.br",
+          "platform": "perfectpay",
+          "confidence": "C"
+        },
+        {
+          "pattern": "pay.cakto.com.br",
+          "platform": "cakto",
+          "confidence": "C"
+        },
+        {
+          "pattern": "payment.ticto.app",
+          "platform": "ticto",
+          "confidence": "C"
+        },
+        {
+          "pattern": "pay.hubla.com.br",
+          "platform": "hubla",
+          "confidence": "C"
+        },
+        {
+          "pattern": "checkout.braip.com",
+          "platform": "braip",
+          "confidence": "C"
+        },
+        {
+          "pattern": "hop.clickbank.net",
+          "platform": "clickbank",
+          "confidence": "C"
+        },
+        {
+          "pattern": ".pay.clickbank.net",
+          "platform": "clickbank",
+          "confidence": "C"
+        },
+        {
+          "pattern": "stan.store",
+          "platform": "stan",
+          "confidence": "C"
+        },
+        {
+          "pattern": "whop.com",
+          "platform": "whop",
+          "confidence": "C"
+        },
+        {
+          "pattern": "payhip.com/b/",
+          "platform": "payhip",
+          "confidence": "C"
+        },
+        {
+          "pattern": "thrivecart.com",
+          "platform": "thrivecart",
+          "confidence": "C"
+        },
+        {
+          "pattern": "samcart.com",
+          "platform": "samcart",
+          "confidence": "C"
+        },
+        {
+          "pattern": "sell.teachable.com",
+          "platform": "teachable",
+          "confidence": "C"
+        },
+        {
+          "pattern": "systeme.io",
+          "platform": "systeme",
+          "confidence": "C"
+        }
+      ],
+      "source": "notas/planes-bucle/M1-detectar.md; notas/investigacion-bucle/01-detectar-productos.md (conocimiento previo; BuiltWith/ayuda Digistore24 para las B)",
+      "confidence": "C"
+    },
+    "format_keywords": {
+      "value": {
+        "plantilla": [
+          "template",
+          "plantilla",
+          "planilha",
+          "spreadsheet",
+          "planner"
+        ],
+        "guia": [
+          "guide",
+          "guía",
+          "guia",
+          "ebook",
+          "e-book"
+        ],
+        "curso": [
+          "course",
+          "curso",
+          "masterclass"
+        ],
+        "checklist": [
+          "checklist"
+        ],
+        "pack": [
+          "bundle",
+          "pack",
+          "kit"
+        ]
+      },
+      "source": "notas/planes-bucle/M1-detectar.md (de oficio)",
+      "confidence": "opinion"
+    },
+    "low_ticket_max_usd": {
+      "value": 47,
+      "source": "notas/planes-bucle/M1-detectar.md; notas/investigacion-bucle/04-oferta-y-creativos.md",
+      "confidence": "B"
+    },
+    "candidate_min_days": {
+      "value": 30,
+      "source": "notas/planes-bucle/M1-detectar.md (Adligator)",
+      "confidence": "C"
+    },
+    "candidate_min_copies": {
+      "value": 3,
+      "source": "notas/planes-bucle/M1-detectar.md (Adligator)",
+      "confidence": "C"
+    },
+    "persistent_days": {
+      "value": 60,
+      "source": "notas/planes-bucle/M1-detectar.md (AdMapix)",
+      "confidence": "C"
+    },
+    "min_confidence": {
+      "value": 0.5,
+      "source": "notas/planes-bucle/M1-detectar.md",
+      "confidence": "opinion"
+    },
+    "syllabus_headers": {
+      "value": [
+        "what's inside",
+        "what you get",
+        "módulos",
+        "lo que incluye",
+        "contenido",
+        "o que você vai receber"
+      ],
+      "source": "notas/planes-bucle/M1-detectar.md",
+      "confidence": "opinion"
+    },
+    "syllabus_max_items": {
+      "value": 15,
+      "source": "notas/planes-bucle/M1-detectar.md",
+      "confidence": "opinion"
+    },
+    "html_fingerprints": {
+      "value": [
+        {
+          "pattern": "hotmart",
+          "platform": "hotmart"
+        },
+        {
+          "pattern": "kiwify",
+          "platform": "kiwify"
+        },
+        {
+          "pattern": "gumroad.com/js",
+          "platform": "gumroad"
+        },
+        {
+          "pattern": "digistore24",
+          "platform": "digistore24"
+        },
+        {
+          "pattern": "clickbank",
+          "platform": "clickbank"
+        }
+      ],
+      "source": "notas/planes-bucle/M1-detectar.md (P2); notas/investigacion-bucle/01-detectar-productos.md",
+      "confidence": "C"
+    },
+    "ai_max_chars": {
+      "value": 8000,
+      "source": "notas/planes-bucle/M1-detectar.md: tope de caracteres de texto de tercero que se envía a la IA",
+      "confidence": "opinion"
+    }
+  },
+  "estimate": {
+    "eu_frequency_range": {
+      "value": [
+        1.2,
+        2.5
+      ],
+      "source": "notas/planes-bucle/M2-estimar.md: no hay fuente con error medido",
+      "confidence": "opinion"
+    },
+    "eu_cpm_eur_range": {
+      "value": [
+        4,
+        10
+      ],
+      "source": "notas/planes-bucle/M2-estimar.md: Lebesgue da España en 6,65 USD; las fuentes se contradicen",
+      "confidence": "C"
+    },
+    "trend_min_gap_days": {
+      "value": 3,
+      "source": "notas/planes-bucle/M2-estimar.md",
+      "confidence": "opinion"
+    },
+    "trend_up_ratio": {
+      "value": 1.2,
+      "source": "notas/planes-bucle/M2-estimar.md",
+      "confidence": "opinion"
+    },
+    "trend_down_ratio": {
+      "value": 0.8,
+      "source": "notas/planes-bucle/M2-estimar.md",
+      "confidence": "opinion"
+    },
+    "hotmart_temperature_band": {
+      "value": [
+        30,
+        70
+      ],
+      "source": "notas/planes-bucle/M2-estimar.md: blog de Hotmart, regla práctica",
+      "confidence": "C"
+    },
+    "clickbank_gravity_band": {
+      "value": [
+        50,
+        200
+      ],
+      "source": "notas/planes-bucle/M2-estimar.md: blog de ClickBank",
+      "confidence": "C"
+    },
+    "confidence_scale": {
+      "value": {
+        "A": 0.9,
+        "B": 0.7,
+        "C": 0.5,
+        "opinion": 0.3
+      },
+      "source": "notas/planes-bucle/M9-tablero.md: peso de cada nivel de confianza al combinar estimaciones; valor de partida editable",
+      "confidence": "opinion"
+    }
+  },
+  "transfer": {
+    "target_markets": {
+      "MX": {
+        "language": {
+          "value": "es",
+          "source": "notas/planes-bucle/M3-trasladar.md",
+          "confidence": "opinion"
+        },
+        "currency": {
+          "value": "MXN",
+          "source": "notas/planes-bucle/M3-trasladar.md",
+          "confidence": "opinion"
+        },
+        "voseo": {
+          "value": false,
+          "source": "notas/planes-bucle/M3-trasladar.md: Translated.com",
+          "confidence": "C"
+        },
+        "cpm_usd": {
+          "value": 3.92,
+          "source": "notas/planes-bucle/M3-trasladar.md: CPM de Lebesgue, julio de 2026",
+          "confidence": "C"
+        },
+        "paper": {
+          "value": "Letter",
+          "source": "notas/planes-bucle/M4-crear-producto.md paper_by_country; notas/investigacion-bucle/03-crear-guias-plantillas.md",
+          "confidence": "C"
+        },
+        "payment_notes": {
+          "value": "OXXO, SPEI, meses sin intereses",
+          "source": "notas/planes-bucle/M3-trasladar.md: Adyen y PCMI",
+          "confidence": "B"
+        }
+      },
+      "CO": {
+        "language": {
+          "value": "es",
+          "source": "notas/planes-bucle/M3-trasladar.md",
+          "confidence": "opinion"
+        },
+        "currency": {
+          "value": "COP",
+          "source": "notas/planes-bucle/M3-trasladar.md",
+          "confidence": "opinion"
+        },
+        "voseo": {
+          "value": false,
+          "source": "notas/planes-bucle/M3-trasladar.md: Translated.com",
+          "confidence": "C"
+        },
+        "cpm_usd": {
+          "value": 2.0,
+          "source": "notas/planes-bucle/M3-trasladar.md: CPM de Lebesgue, julio de 2026",
+          "confidence": "C"
+        },
+        "paper": {
+          "value": "A4",
+          "source": "notas/planes-bucle/M4-crear-producto.md paper_by_country; notas/investigacion-bucle/03-crear-guias-plantillas.md",
+          "confidence": "C"
+        },
+        "payment_notes": {
+          "value": "PSE, Nequi",
+          "source": "notas/planes-bucle/M3-trasladar.md: Adyen y PCMI",
+          "confidence": "B"
+        }
+      },
+      "AR": {
+        "language": {
+          "value": "es",
+          "source": "notas/planes-bucle/M3-trasladar.md",
+          "confidence": "opinion"
+        },
+        "currency": {
+          "value": "ARS",
+          "source": "notas/planes-bucle/M3-trasladar.md",
+          "confidence": "opinion"
+        },
+        "voseo": {
+          "value": true,
+          "source": "notas/planes-bucle/M3-trasladar.md: Translated.com",
+          "confidence": "C"
+        },
+        "cpm_usd": {
+          "value": null,
+          "source": "notas/planes-bucle/M3-trasladar.md: sin dato",
+          "confidence": "opinion"
+        },
+        "paper": {
+          "value": "A4",
+          "source": "notas/planes-bucle/M4-crear-producto.md paper_by_country; notas/investigacion-bucle/03-crear-guias-plantillas.md",
+          "confidence": "C"
+        },
+        "payment_notes": {
+          "value": "cuotas",
+          "source": "notas/planes-bucle/M3-trasladar.md: Adyen y PCMI",
+          "confidence": "B"
+        }
+      },
+      "CL": {
+        "language": {
+          "value": "es",
+          "source": "notas/planes-bucle/M3-trasladar.md",
+          "confidence": "opinion"
+        },
+        "currency": {
+          "value": "CLP",
+          "source": "notas/planes-bucle/M3-trasladar.md",
+          "confidence": "opinion"
+        },
+        "voseo": {
+          "value": false,
+          "source": "notas/planes-bucle/M3-trasladar.md: Translated.com",
+          "confidence": "C"
+        },
+        "cpm_usd": {
+          "value": 2.44,
+          "source": "notas/planes-bucle/M3-trasladar.md: CPM de Lebesgue, julio de 2026",
+          "confidence": "C"
+        },
+        "paper": {
+          "value": "A4",
+          "source": "notas/planes-bucle/M4-crear-producto.md paper_by_country; notas/investigacion-bucle/03-crear-guias-plantillas.md",
+          "confidence": "C"
+        },
+        "payment_notes": {
+          "value": null,
+          "source": "notas/planes-bucle/M3-trasladar.md: sin dato",
+          "confidence": "opinion"
+        }
+      },
+      "UY": {
+        "language": {
+          "value": "es",
+          "source": "notas/planes-bucle/M3-trasladar.md",
+          "confidence": "opinion"
+        },
+        "currency": {
+          "value": "UYU",
+          "source": "notas/planes-bucle/M3-trasladar.md",
+          "confidence": "opinion"
+        },
+        "voseo": {
+          "value": true,
+          "source": "notas/planes-bucle/M3-trasladar.md: Translated.com",
+          "confidence": "C"
+        },
+        "cpm_usd": {
+          "value": null,
+          "source": "notas/planes-bucle/M3-trasladar.md: sin dato",
+          "confidence": "opinion"
+        },
+        "paper": {
+          "value": "A4",
+          "source": "notas/planes-bucle/M4-crear-producto.md paper_by_country; notas/investigacion-bucle/03-crear-guias-plantillas.md",
+          "confidence": "C"
+        },
+        "payment_notes": {
+          "value": null,
+          "source": "notas/planes-bucle/M3-trasladar.md: sin dato",
+          "confidence": "opinion"
+        }
+      },
+      "ES": {
+        "language": {
+          "value": "es",
+          "source": "notas/planes-bucle/M3-trasladar.md",
+          "confidence": "opinion"
+        },
+        "currency": {
+          "value": "EUR",
+          "source": "notas/planes-bucle/M3-trasladar.md",
+          "confidence": "opinion"
+        },
+        "voseo": {
+          "value": false,
+          "source": "notas/planes-bucle/M3-trasladar.md: Translated.com",
+          "confidence": "C"
+        },
+        "cpm_usd": {
+          "value": 6.65,
+          "source": "notas/planes-bucle/M3-trasladar.md: CPM de Lebesgue, julio de 2026",
+          "confidence": "C"
+        },
+        "paper": {
+          "value": "A4",
+          "source": "notas/planes-bucle/M4-crear-producto.md paper_by_country; notas/investigacion-bucle/03-crear-guias-plantillas.md",
+          "confidence": "C"
+        },
+        "payment_notes": {
+          "value": null,
+          "source": "notas/planes-bucle/M3-trasladar.md: sin dato",
+          "confidence": "opinion"
+        }
+      }
+    },
+    "region_pairs": {
+      "value": {
+        "en": [
+          "MX",
+          "CO",
+          "AR",
+          "CL",
+          "UY",
+          "ES"
+        ],
+        "pt": [
+          "MX",
+          "CO",
+          "AR",
+          "CL",
+          "UY",
+          "ES"
+        ]
+      },
+      "source": "notas/planes-bucle/M3-trasladar.md",
+      "confidence": "dueño"
+    },
+    "min_dest_days": {
+      "value": 30,
+      "source": "notas/planes-bucle/M3-trasladar.md",
+      "confidence": "C"
+    },
+    "max_competitors_space": {
+      "value": 10,
+      "source": "notas/planes-bucle/M3-trasladar.md; notas/investigacion-bucle/02-trasladar-mercados.md",
+      "confidence": "opinion"
+    },
+    "saturated_min_advertisers": {
+      "value": 20,
+      "source": "notas/planes-bucle/M3-trasladar.md: 'decenas'",
+      "confidence": "opinion"
+    },
+    "price_factor_default": {
+      "value": 0.6,
+      "source": "notas/planes-bucle/M3-trasladar.md: sin fuente",
+      "confidence": "opinion"
+    },
+    "price_band_usd": {
+      "value": [
+        7,
+        47
+      ],
+      "source": "notas/planes-bucle/M3-trasladar.md",
+      "confidence": "B"
+    },
+    "charm_endings": {
+      "value": [
+        7,
+        9
+      ],
+      "source": "notas/planes-bucle/M3-trasladar.md",
+      "confidence": "opinion"
+    },
+    "fixed_fee_alert_pct": {
+      "value": 0.05,
+      "source": "notas/planes-bucle/M3-trasladar.md: HeroSpark",
+      "confidence": "B"
+    },
+    "max_to_request": {
+      "value": 3,
+      "source": "notas/planes-bucle/M3-trasladar.md",
+      "confidence": "opinion"
+    },
+    "format_terms": {
+      "es": {
+        "value": {
+          "plantilla": [
+            "plantilla",
+            "planilla",
+            "excel",
+            "organizador",
+            "kit"
+          ],
+          "guia": [
+            "guía",
+            "ebook",
+            "manual"
+          ],
+          "checklist": [
+            "checklist",
+            "lista"
+          ]
+        },
+        "source": "notas/planes-bucle/M3-trasladar.md",
+        "confidence": "opinion"
+      }
+    },
+    "format_labels": {
+      "es": {
+        "value": {
+          "plantilla": "Plantilla",
+          "guia": "Guía",
+          "checklist": "Checklist"
+        },
+        "source": "transfer.py: etiquetas del formato en el idioma del destino (texto, no umbral)",
+        "confidence": "opinion"
+      }
+    },
+    "promise_max_chars": {
+      "value": 90,
+      "source": "notas/planes-bucle/M3-trasladar.md: largo máximo de la promesa adaptada",
+      "confidence": "opinion"
+    },
+    "capture_pause_s": {
+      "value": 5,
+      "source": "notas/planes-bucle/M3-trasladar.md: pausa entre consultas de la captura en vivo",
+      "confidence": "opinion"
+    },
+    "capture_timeout_s": {
+      "value": 900,
+      "source": "notas/planes-bucle/M3-trasladar.md: tiempo máximo de la captura en vivo",
+      "confidence": "opinion"
+    },
+    "capture_max_ads": {
+      "value": 25,
+      "source": "notas/planes-bucle/M3-trasladar.md: anuncios máximos por captura en vivo",
+      "confidence": "opinion"
+    }
+  },
+  "create": {
+    "originality_ngram": {
+      "value": 8,
+      "source": "notas/planes-bucle/M4-crear-producto.md; notas/investigacion-bucle/03-crear-guias-plantillas.md",
+      "confidence": "C"
+    },
+    "max_shared_runs": {
+      "value": 0,
+      "source": "notas/planes-bucle/M4-crear-producto.md",
+      "confidence": "C"
+    },
+    "max_title_jaccard": {
+      "value": 0.5,
+      "source": "notas/planes-bucle/M4-crear-producto.md",
+      "confidence": "opinion"
+    },
+    "paper_by_country": {
+      "value": {
+        "US": "Letter",
+        "MX": "Letter",
+        "default": "A4"
+      },
+      "source": "notas/planes-bucle/M4-crear-producto.md; notas/investigacion-bucle/03-crear-guias-plantillas.md",
+      "confidence": "C"
+    },
+    "deliverables_by_format": {
+      "value": {
+        "plantilla": [
+          "guia",
+          "planilla"
+        ],
+        "guia": [
+          "guia",
+          "checklist"
+        ],
+        "checklist": [
+          "guia",
+          "checklist"
+        ],
+        "pack": [
+          "guia",
+          "planilla",
+          "checklist"
+        ]
+      },
+      "source": "notas/planes-bucle/M4-crear-producto.md",
+      "confidence": "dueño"
+    },
+    "first_result_minutes": {
+      "value": 15,
+      "source": "notas/planes-bucle/M4-crear-producto.md",
+      "confidence": "opinion"
+    },
+    "support_email": {
+      "value": "",
+      "source": "notas/planes-bucle/M4-crear-producto.md",
+      "confidence": "dueño"
+    },
+    "libreoffice_recalc": {
+      "value": false,
+      "source": "notas/planes-bucle/M4-crear-producto.md",
+      "confidence": "opinion"
+    },
+    "bump_deliverable": {
+      "value": "checklist",
+      "source": "notas/planes-bucle/M4-crear-producto.md: entregable complementario que se vende como bump; '' = sin bump",
+      "confidence": "dueño"
+    },
+    "ai_timeout_s": {
+      "value": 240,
+      "source": "notas/planes-bucle/M4-crear-producto.md",
+      "confidence": "opinion"
+    },
+    "min_html_text_chars": {
+      "value": 40,
+      "source": "notas/planes-bucle/M4-crear-producto.md: texto mínimo visible para dar por buena una página exportada",
+      "confidence": "opinion"
+    },
+    "recalc_timeout_s": {
+      "value": 60,
+      "source": "notas/planes-bucle/M4-crear-producto.md: tiempo máximo del recálculo con LibreOffice",
+      "confidence": "opinion"
+    },
+    "min_line_words": {
+      "value": 3,
+      "source": "originality.check: mínimo de palabras de una línea del producto para contarla como coincidencia con el material del competidor",
+      "confidence": "opinion"
+    }
+  },
+  "offer": {
+    "bump_ratio_range": {
+      "value": [
+        0.1,
+        0.4
+      ],
+      "source": "notas/planes-bucle/M5-oferta-activos.md: vendors",
+      "confidence": "B"
+    },
+    "bump_ratio_default": {
+      "value": 0.3,
+      "source": "notas/planes-bucle/M5-oferta-activos.md",
+      "confidence": "opinion"
+    },
+    "bump_enabled": {
+      "value": true,
+      "source": "notas/planes-bucle/M5-oferta-activos.md",
+      "confidence": "dueño"
+    },
+    "upsell_enabled": {
+      "value": false,
+      "source": "notas/planes-bucle/M5-oferta-activos.md",
+      "confidence": "dueño"
+    },
+    "guarantee_days_default": {
+      "value": 30,
+      "source": "notas/planes-bucle/M5-oferta-activos.md",
+      "confidence": "dueño"
+    },
+    "platform_guarantee_options": {
+      "value": {
+        "hotmart": [
+          7,
+          15,
+          21,
+          30
+        ],
+        "gumroad": [
+          0,
+          30
+        ]
+      },
+      "source": "notas/planes-bucle/M5-oferta-activos.md; notas/investigacion-bucle/05-plataformas-cobro.md",
+      "confidence": "C"
+    },
+    "legal_withdrawal_days": {
+      "value": {
+        "BR": 7,
+        "AR": 10,
+        "CL": 10,
+        "UY": 10,
+        "MX": 5,
+        "CO": 5,
+        "ES": null
+      },
+      "source": "notas/planes-bucle/M5-oferta-activos.md: BR B (CDC art. 49); AR y CL A por resumen; UY A con vigencia sin confirmar; MX y CO C sin confirmar",
+      "confidence": "C"
+    },
+    "ad_primary_text_chars": {
+      "value": [
+        50,
+        150
+      ],
+      "source": "notas/planes-bucle/M5-oferta-activos.md: Ads Guide; notas/investigacion-bucle/04-oferta-y-creativos.md",
+      "confidence": "A"
+    },
+    "ad_headline_max": {
+      "value": 27,
+      "source": "notas/planes-bucle/M5-oferta-activos.md; notas/investigacion-bucle/04-oferta-y-creativos.md",
+      "confidence": "A"
+    },
+    "copies_per_offer": {
+      "value": 3,
+      "source": "notas/planes-bucle/M5-oferta-activos.md",
+      "confidence": "opinion"
+    },
+    "angles": {
+      "value": [
+        "dolor",
+        "resultado",
+        "mecanismo"
+      ],
+      "source": "notas/planes-bucle/M5-oferta-activos.md",
+      "confidence": "opinion"
+    },
+    "image_sizes": {
+      "value": [
+        [
+          1440,
+          1800
+        ],
+        [
+          1440,
+          1440
+        ],
+        [
+          1440,
+          2560
+        ]
+      ],
+      "source": "notas/planes-bucle/M5-oferta-activos.md: 4:5 A; resto C; notas/investigacion-bucle/04-oferta-y-creativos.md",
+      "confidence": "C"
+    },
+    "safe_zone_top_px": {
+      "value": 250,
+      "source": "notas/planes-bucle/M5-oferta-activos.md; notas/investigacion-bucle/04-oferta-y-creativos.md",
+      "confidence": "C"
+    },
+    "safe_zone_bottom_px": {
+      "value": 340,
+      "source": "notas/planes-bucle/M5-oferta-activos.md; notas/investigacion-bucle/04-oferta-y-creativos.md",
+      "confidence": "C"
+    },
+    "price_in_image": {
+      "value": false,
+      "source": "notas/planes-bucle/M5-oferta-activos.md",
+      "confidence": "opinion"
+    },
+    "uy_withdrawal_button": {
+      "value": true,
+      "source": "notas/planes-bucle/M5-oferta-activos.md: vigencia por verificar",
+      "confidence": "A"
+    },
+    "placeholder_email_domains": {
+      "value": [
+        "example.com",
+        "example.org",
+        "example.net",
+        "example.edu"
+      ],
+      "source": "RFC 2606: dominios reservados para ejemplos; info_kit bloquea un correo de soporte de estos dominios",
+      "confidence": "A"
+    },
+    "legal_confirmed_confidences": {
+      "value": [
+        "dueño",
+        "A"
+      ],
+      "source": "info_kit: la hoja offer.legal_withdrawal_days debe tener una de estas confianzas para publicar el plazo legal como hecho",
+      "confidence": "opinion"
+    }
+  },
+  "platforms": {
+    "hotmart": {
+      "fee_pct": {
+        "value": 0.099,
+        "source": "notas/planes-bucle/M6-cobro-medicion.md; notas/investigacion-bucle/05-plataformas-cobro.md: las páginas se contradicen, verificar",
+        "confidence": "A"
+      },
+      "fee_fixed_usd": {
+        "value": 0.5,
+        "source": "notas/planes-bucle/M6-cobro-medicion.md; notas/investigacion-bucle/05-plataformas-cobro.md: las páginas se contradicen, verificar",
+        "confidence": "A"
+      },
+      "chargeback_ceiling": {
+        "value": 0.009,
+        "source": "notas/planes-bucle/M6-cobro-medicion.md; notas/investigacion-bucle/05-plataformas-cobro.md (por resumen)",
+        "confidence": "A"
+      },
+      "fee_refunded_on_refund": {
+        "value": null,
+        "source": "notas/planes-bucle/M6-cobro-medicion.md; notas/investigacion-bucle/05-plataformas-cobro.md: sin dato",
+        "confidence": "opinion"
+      }
+    },
+    "gumroad": {
+      "fee_pct": {
+        "value": 0.1,
+        "source": "notas/planes-bucle/M6-cobro-medicion.md; notas/investigacion-bucle/05-plataformas-cobro.md",
+        "confidence": "A"
+      },
+      "fee_fixed_usd": {
+        "value": 0.5,
+        "source": "notas/planes-bucle/M6-cobro-medicion.md; notas/investigacion-bucle/05-plataformas-cobro.md",
+        "confidence": "A"
+      },
+      "discover_fee_pct": {
+        "value": 0.3,
+        "source": "notas/planes-bucle/M6-cobro-medicion.md; notas/investigacion-bucle/05-plataformas-cobro.md",
+        "confidence": "A"
+      },
+      "paypal_extra_pct": {
+        "value": 0.02,
+        "source": "notas/planes-bucle/M6-cobro-medicion.md; notas/investigacion-bucle/05-plataformas-cobro.md",
+        "confidence": "C"
+      },
+      "fee_refunded_on_refund": {
+        "value": false,
+        "source": "notas/planes-bucle/M6-cobro-medicion.md; notas/investigacion-bucle/05-plataformas-cobro.md",
+        "confidence": "A"
+      }
+    }
+  },
+  "sales": {
+    "platform": {
+      "value": "hotmart",
+      "source": "notas/planes-bucle/M6-cobro-medicion.md",
+      "confidence": "dueño"
+    },
+    "pii_keys": {
+      "value": [
+        "email",
+        "name",
+        "first_name",
+        "last_name",
+        "phone",
+        "document",
+        "doc",
+        "cpf",
+        "address",
+        "ip"
+      ],
+      "source": "notas/planes-bucle/M6-cobro-medicion.md",
+      "confidence": "opinion"
+    },
+    "hotmart": {
+      "token_header": {
+        "value": "X-HOTMART-HOTTOK",
+        "source": "notas/planes-bucle/M6-cobro-medicion.md; notas/investigacion-bucle/05-plataformas-cobro.md: verificar",
+        "confidence": "C"
+      },
+      "tracking_param": {
+        "value": "sck",
+        "source": "notas/planes-bucle/M6-cobro-medicion.md; notas/investigacion-bucle/05-plataformas-cobro.md",
+        "confidence": "C"
+      },
+      "csv_columns": {
+        "value": {},
+        "source": "notas/planes-bucle/M6-cobro-medicion.md",
+        "confidence": "dueño"
+      },
+      "field_map": {
+        "value": {
+          "event": "event",
+          "event_id": "id",
+          "transaction": "data.purchase.transaction",
+          "product_id": "data.product.id",
+          "amount": "data.purchase.price.value",
+          "currency": "data.purchase.price.currency_value",
+          "email": "data.buyer.email",
+          "occurred_at": "data.purchase.approved_date",
+          "tracking": "data.purchase.origin.sck"
+        },
+        "source": "notas/planes-bucle/M6-cobro-medicion.md; notas/investigacion-bucle/05-plataformas-cobro.md: verificar; occurred_at en ms",
+        "confidence": "C"
+      },
+      "event_map": {
+        "value": {
+          "PURCHASE_APPROVED": "compra_aprobada",
+          "PURCHASE_REFUNDED": "reembolso",
+          "PURCHASE_CHARGEBACK": "contracargo",
+          "PURCHASE_CANCELED": "cancelada",
+          "PURCHASE_BILLET_PRINTED": "pendiente",
+          "PURCHASE_DELAYED": "pendiente"
+        },
+        "source": "notas/planes-bucle/M6-cobro-medicion.md; notas/investigacion-bucle/05-plataformas-cobro.md (terceros)",
+        "confidence": "C"
+      },
+      "occurred_at_unit": {
+        "value": "ms",
+        "source": "notas/planes-bucle/M6-cobro-medicion.md; sin confirmar contra una cuenta real (unidad de la fecha del webhook: ms o s)",
+        "confidence": "C"
+      },
+      "csv_event_map": {
+        "value": {},
+        "source": "notas/planes-bucle/M6-cobro-medicion.md; sin confirmar contra una cuenta real (estado del CSV de Hotmart -> tipo de evento; se suma a los valores por defecto)",
+        "confidence": "C"
+      },
+      "csv_decimal": {
+        "value": ".",
+        "source": "notas/planes-bucle/M6-cobro-medicion.md; sin confirmar contra una cuenta real (el CSV de Hotmart puede usar coma decimal)",
+        "confidence": "C"
+      },
+      "csv_delimiter": {
+        "value": ",",
+        "source": "notas/planes-bucle/M6-cobro-medicion.md; sin confirmar contra una cuenta real (el CSV de Hotmart puede usar punto y coma)",
+        "confidence": "C"
+      }
+    },
+    "gumroad": {
+      "auth": {
+        "value": "query_secret",
+        "source": "notas/planes-bucle/M6-cobro-medicion.md: verificar",
+        "confidence": "opinion"
+      },
+      "field_map": {
+        "value": {
+          "sale_id": "sale_id",
+          "product_id": "product_id",
+          "price": "price",
+          "currency": "currency",
+          "email": "email",
+          "refunded": "refunded",
+          "disputed": "disputed",
+          "sale_timestamp": "sale_timestamp",
+          "utm_content": "url_params[utm_content]"
+        },
+        "source": "notas/planes-bucle/M6-cobro-medicion.md; notas/investigacion-bucle/05-plataformas-cobro.md; price en centavos",
+        "confidence": "C"
+      },
+      "csv_columns": {
+        "value": {},
+        "source": "notas/planes-bucle/M6-cobro-medicion.md",
+        "confidence": "dueño"
+      },
+      "csv_price_in_cents": {
+        "value": false,
+        "source": "notas/planes-bucle/M6-cobro-medicion.md; sin confirmar contra una cuenta real (si el CSV trae el precio en centavos)",
+        "confidence": "C"
+      }
+    },
+    "capi": {
+      "mode": {
+        "value": "platform_native",
+        "source": "notas/planes-bucle/M6-cobro-medicion.md: evita el doble conteo hasta confirmar la deduplicación",
+        "confidence": "opinion"
+      },
+      "dry_run": {
+        "value": true,
+        "source": "notas/planes-bucle/M6-cobro-medicion.md",
+        "confidence": "opinion"
+      },
+      "timeout_s": {
+        "value": 10,
+        "source": "notas/planes-bucle/M6-cobro-medicion.md",
+        "confidence": "opinion"
+      },
+      "test_event_code": {
+        "value": null,
+        "source": "notas/planes-bucle/M6-cobro-medicion.md: código de prueba del Administrador de eventos de Meta; vacío = envío real",
+        "confidence": "dueño"
+      }
+    },
+    "webhook": {
+      "host": {
+        "value": "127.0.0.1",
+        "source": "notas/planes-bucle/M6-cobro-medicion.md",
+        "confidence": "opinion"
+      },
+      "port": {
+        "value": 8091,
+        "source": "notas/planes-bucle/M6-cobro-medicion.md",
+        "confidence": "opinion"
+      },
+      "max_body_bytes": {
+        "value": 1000000,
+        "source": "notas/planes-bucle/M6-cobro-medicion.md",
+        "confidence": "opinion"
+      },
+      "log_invalid": {
+        "value": false,
+        "source": "notas/planes-bucle/M6-cobro-medicion.md: un evento sin firma valida no se guarda; si se activa solo queda plataforma, hora y tamaño",
+        "confidence": "opinion"
+      }
+    }
+  },
+  "validate": {
+    "kill_spend_multiple": {
+      "value": 3,
+      "source": "notas/planes-bucle/M7-validar.md; notas/investigacion-bucle/06-test-y-auditoria-meta.md; notas/investigacion-bucle/07-tablero-y-economia.md",
+      "confidence": "B"
+    },
+    "look_spend_multiple": {
+      "value": 1.5,
+      "source": "notas/planes-bucle/M7-validar.md; notas/investigacion-bucle/06-test-y-auditoria-meta.md; notas/investigacion-bucle/07-tablero-y-economia.md",
+      "confidence": "B"
+    },
+    "min_days_decide": {
+      "value": 5,
+      "source": "notas/planes-bucle/M7-validar.md (Coinis)",
+      "confidence": "B"
+    },
+    "min_days_validate": {
+      "value": 7,
+      "source": "notas/planes-bucle/M7-validar.md",
+      "confidence": "B"
+    },
+    "min_purchases_validate": {
+      "value": 10,
+      "source": "notas/planes-bucle/M7-validar.md: la fuente habla de 10 a 15 por variante; se aplica como mínimo por producto",
+      "confidence": "B"
+    },
+    "pass_prob": {
+      "value": 0.8,
+      "source": "notas/planes-bucle/M7-validar.md: propuesta del informe 07; notas/investigacion-bucle/07-tablero-y-economia.md",
+      "confidence": "C"
+    },
+    "cpa_over_target_kill": {
+      "value": {
+        "ratio": 0.5,
+        "from_day": 10
+      },
+      "source": "notas/planes-bucle/M7-validar.md: 0,5 desde el día 10",
+      "confidence": "B"
+    },
+    "product_kill_creatives": {
+      "value": 3,
+      "source": "notas/planes-bucle/M7-validar.md",
+      "confidence": "dueño"
+    },
+    "budget_cap_usd": {
+      "value": 300,
+      "source": "notas/planes-bucle/M7-validar.md; se convierte con fx.rates",
+      "confidence": "dueño"
+    },
+    "refund_rate_max": {
+      "value": 0.1,
+      "source": "notas/planes-bucle/M7-validar.md",
+      "confidence": "dueño"
+    },
+    "refund_min_orders": {
+      "value": 10,
+      "source": "notas/planes-bucle/M7-validar.md",
+      "confidence": "opinion"
+    },
+    "daily_budget_multiple": {
+      "value": 2,
+      "source": "notas/planes-bucle/M7-validar.md: las fuentes se contradicen (2-3x, 5x, 10x el CPA objetivo, o 20 USD/día)",
+      "confidence": "C"
+    },
+    "learning_events_week": {
+      "value": 50,
+      "source": "notas/planes-bucle/M7-validar.md: consenso",
+      "confidence": "B"
+    }
+  },
+  "audit": {
+    "graph_api_version": {
+      "value": "v27.0",
+      "source": "notas/planes-bucle/M8-auditar.md; verificar (ítem 7)",
+      "confidence": "B"
+    },
+    "attribution_windows": {
+      "value": [
+        "7d_click",
+        "1d_view"
+      ],
+      "source": "notas/planes-bucle/M8-auditar.md: 7d_view y 28d_view ya no existen",
+      "confidence": "A"
+    },
+    "action_types": {
+      "link_click": {
+        "value": [
+          "link_click"
+        ],
+        "source": "notas/planes-bucle/M8-auditar.md; verificar",
+        "confidence": "C"
+      },
+      "landing_page_view": {
+        "value": [
+          "landing_page_view",
+          "omni_landing_page_view"
+        ],
+        "source": "notas/planes-bucle/M8-auditar.md; verificar",
+        "confidence": "C"
+      },
+      "initiate_checkout": {
+        "value": [
+          "offsite_conversion.fb_pixel_initiate_checkout",
+          "initiate_checkout",
+          "omni_initiated_checkout"
+        ],
+        "source": "notas/planes-bucle/M8-auditar.md; verificar",
+        "confidence": "C"
+      },
+      "purchase": {
+        "value": [
+          "offsite_conversion.fb_pixel_purchase",
+          "purchase",
+          "omni_purchase"
+        ],
+        "source": "notas/planes-bucle/M8-auditar.md; verificar",
+        "confidence": "C"
+      },
+      "video_3s": {
+        "value": [
+          "video_view"
+        ],
+        "source": "nombre exacto del action_type de vistas de 3 s sin confirmar contra la API real de Meta (Graph insights); verificar con una cuenta real",
+        "confidence": "C"
+      }
+    },
+    "lookback_days": {
+      "value": 14,
+      "source": "notas/planes-bucle/M8-auditar.md",
+      "confidence": "opinion"
+    },
+    "exclude_today": {
+      "value": true,
+      "source": "notas/planes-bucle/M8-auditar.md: el día en curso es parcial",
+      "confidence": "opinion"
+    },
+    "cpa_over_target_day": {
+      "value": 10,
+      "source": "notas/planes-bucle/M8-auditar.md",
+      "confidence": "B"
+    },
+    "fatigue_frequency": {
+      "value": 3,
+      "source": "notas/planes-bucle/M8-auditar.md",
+      "confidence": "B"
+    },
+    "fatigue_ctr_drop": {
+      "value": 0.3,
+      "source": "notas/planes-bucle/M8-auditar.md",
+      "confidence": "B"
+    },
+    "ctr_link_min_pct": {
+      "value": 1.0,
+      "source": "notas/planes-bucle/M8-auditar.md (1,0-1,2)",
+      "confidence": "B"
+    },
+    "min_impressions_ctr": {
+      "value": 2000,
+      "source": "notas/planes-bucle/M8-auditar.md",
+      "confidence": "opinion"
+    },
+    "lpv_rate_min": {
+      "value": 0.7,
+      "source": "notas/planes-bucle/M8-auditar.md",
+      "confidence": "B"
+    },
+    "ic_rate_min": {
+      "value": 0.05,
+      "source": "notas/planes-bucle/M8-auditar.md",
+      "confidence": "C"
+    },
+    "meta_vs_real_alert": {
+      "value": 1.4,
+      "source": "notas/planes-bucle/M8-auditar.md",
+      "confidence": "C"
+    },
+    "scale_min_days": {
+      "value": 3,
+      "source": "notas/planes-bucle/M8-auditar.md (3-5)",
+      "confidence": "B"
+    },
+    "scale_max_frequency": {
+      "value": 2,
+      "source": "notas/planes-bucle/M8-auditar.md",
+      "confidence": "B"
+    },
+    "scale_step_pct": {
+      "value": [
+        20,
+        30
+      ],
+      "source": "notas/planes-bucle/M8-auditar.md",
+      "confidence": "B"
+    },
+    "scale_min_purchases": {
+      "value": 10,
+      "source": "notas/planes-bucle/M8-auditar.md",
+      "confidence": "B"
+    },
+    "checkout_rate_min": {
+      "value": 0.2,
+      "source": "notas/planes-bucle/M8-auditar.md",
+      "confidence": "opinion"
+    },
+    "chargeback_warn": {
+      "value": 0.005,
+      "source": "notas/planes-bucle/M8-auditar.md",
+      "confidence": "B"
+    },
+    "page_limit": {
+      "value": 500,
+      "source": "notas/planes-bucle/M8-auditar.md",
+      "confidence": "opinion"
+    },
+    "max_retries": {
+      "value": 5,
+      "source": "notas/planes-bucle/M8-auditar.md",
+      "confidence": "opinion"
+    },
+    "backoff_base_s": {
+      "value": 2,
+      "source": "notas/planes-bucle/M8-auditar.md",
+      "confidence": "opinion"
+    },
+    "max_pages": {
+      "value": 200,
+      "source": "notas/planes-bucle/M8-auditar.md: tope de páginas por consulta de insights",
+      "confidence": "opinion"
+    },
+    "adset_ads_range": {
+      "value": [
+        3,
+        5
+      ],
+      "source": "notas/planes-bucle/M5-oferta-activos.md; notas/investigacion-bucle/04-oferta-y-creativos.md: anuncios por conjunto en la guía de subida",
+      "confidence": "B"
+    },
+    "fatigue_window_days": {
+      "value": 3,
+      "source": "ad_audit R6: días de cada ventana (primeros y últimos) para comparar el CTR de enlace",
+      "confidence": "opinion"
+    },
+    "min_clicks_lpv": {
+      "value": 100,
+      "source": "ad_audit R8: con menos clics la tasa de carga de la página no es confiable y no se evalúa",
+      "confidence": "opinion"
+    },
+    "scale_min_total_days": {
+      "value": 7,
+      "source": "ad_audit R11: días totales con gasto antes de proponer escalar",
+      "confidence": "opinion"
+    }
+  },
+  "board": {
+    "host": {
+      "value": "127.0.0.1",
+      "source": "notas/planes-bucle/M9-tablero.md: solo local",
+      "confidence": "opinion"
+    },
+    "port": {
+      "value": 8092,
+      "source": "notas/planes-bucle/M9-tablero.md",
+      "confidence": "opinion"
+    },
+    "stale_days": {
+      "value": 3,
+      "source": "notas/planes-bucle/M9-tablero.md: auditoría vieja -> aviso",
+      "confidence": "opinion"
+    },
+    "learning_match_min_tokens": {
+      "value": 2,
+      "source": "notas/planes-bucle/M9-tablero.md",
+      "confidence": "opinion"
+    },
+    "decisions_require_why": {
+      "value": true,
+      "source": "notas/planes-bucle/M9-tablero.md",
+      "confidence": "dueño"
+    },
+    "serve_field_max": {
+      "value": 2000,
+      "source": "board: largo máximo de un campo de formulario del servidor local",
+      "confidence": "opinion"
+    },
+    "serve_max_body": {
+      "value": 65536,
+      "source": "board: tamaño máximo del cuerpo de una petición (bytes) del servidor local",
+      "confidence": "opinion"
+    },
+    "serve_port": {
+      "value": 8765,
+      "source": "board: puerto del servidor local de decisiones (solo 127.0.0.1)",
+      "confidence": "opinion"
+    },
+    "learning_stopwords": {
+      "value": [
+        "de",
+        "del",
+        "la",
+        "las",
+        "el",
+        "los",
+        "en",
+        "y",
+        "o",
+        "a",
+        "al",
+        "un",
+        "una",
+        "unos",
+        "unas",
+        "por",
+        "para",
+        "con",
+        "sin",
+        "que",
+        "se",
+        "su",
+        "sus",
+        "es",
+        "lo",
+        "como",
+        "the",
+        "of",
+        "and",
+        "for",
+        "to",
+        "in"
+      ],
+      "source": "notas/planes-bucle/M9-tablero.md: palabras vacías ignoradas al comparar una lección con un candidato",
+      "confidence": "opinion"
+    },
+    "learning_text_max_chars": {
+      "value": 300,
+      "source": "notas/planes-bucle/M9-tablero.md: largo máximo del texto de una lección que se muestra",
+      "confidence": "opinion"
+    }
+  }
+}

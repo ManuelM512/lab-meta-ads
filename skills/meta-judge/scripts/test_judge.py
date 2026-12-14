@@ -11,10 +11,15 @@ Tests unitarios para Build 06 — El Juez v2 Bayesiano (judge.py):
 from __future__ import annotations
 
 import argparse
+import contextlib
+import io
 import json
+import sys
+import tempfile
 from pathlib import Path
 
-from judge import _extract_meta_creative_copy, evaluate_ad, render_html_report
+import judge
+from judge import _extract_meta_creative_copy, append_memory, evaluate_ad, render_html_report
 
 HERE = Path(__file__).resolve().parent
 
@@ -33,7 +38,76 @@ def make_cfg() -> argparse.Namespace:
     )
 
 
+def run_main(argv: list[str]) -> tuple[int, str, str]:
+    old = sys.argv
+    sys.argv = ["judge.py", *argv]
+    out, err = io.StringIO(), io.StringIO()
+    try:
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = judge.main()
+    finally:
+        sys.argv = old
+    return code, out.getvalue(), err.getvalue()
+
+
+def check_m0_p5() -> None:
+    peso_ad = {
+        "ad_id": "ARS1", "ad_name": "AD_PESOS", "spend": 4000.0, "impressions": 20000,
+        "clicks": 400, "purchases": 8, "revenue": 15200.0,
+    }
+    with tempfile.TemporaryDirectory() as tmp:
+        tmpd = Path(tmp)
+        inp = tmpd / "ars.json"
+        inp.write_text(json.dumps({"account_name": "Cuenta ARS", "currency": "ARS", "ads": [peso_ad]}), encoding="utf-8")
+        mem = tmpd / "mem.jsonl"
+        out_html = tmpd / "r.html"
+        base = ["--input", str(inp), "--memory-file", str(mem), "--output", str(out_html), "--dry-run"]
+
+        # Moneda no USD sin objetivo -> exit 2 con mensaje claro, sin escribir nada
+        code, _, err = run_main(base)
+        assert code == 2 and "--target-cpa" in err and "ARS" in err
+        assert not mem.exists() and not out_html.exists()
+
+        # Con objetivo 1000: no APAGAR, montos con codigo de moneda
+        code, out, _ = run_main(base + ["--target-cpa", "1000"])
+        assert code == 0
+        assert "APAGAR" not in out and "ARS 4,000.00" in out, out
+        assert "ARS 4,000.00" in out_html.read_text(encoding="utf-8")
+
+        # Tres corridas el mismo dia -> una sola fila por anuncio y dia
+        inp2 = tmpd / "usd.json"
+        inp2.write_text(json.dumps({"currency": "USD", "ads": [
+            {"ad_id": "X1", "ad_name": "AD_X1", "spend": 300.0, "impressions": 9000, "clicks": 200, "purchases": 0},
+            {"ad_id": "X2", "ad_name": "AD_X2", "spend": 90.0, "impressions": 9000, "clicks": 200, "purchases": 0, "video_3s_plays": 3000, "thruplays": 300},
+        ]}), encoding="utf-8")
+        for _ in range(3):
+            code, _, _ = run_main(["--input", str(inp2), "--memory-file", str(mem), "--output", str(out_html), "--dry-run"])
+            assert code == 0
+        rows = [json.loads(x) for x in mem.read_text(encoding="utf-8").splitlines() if x.strip()]
+        keys = [(r["date"], r["ad_id"]) for r in rows]
+        assert len(keys) == len(set(keys)) and {k[1] for k in keys} == {"X1", "X2"}, keys
+
+    # 2 compras ya no escalan por defecto (--scale-min-purchases = 10)
+    old = sys.argv
+    sys.argv = ["judge.py", "--input", "x"]
+    try:
+        default_cfg = judge.parse_args()
+    finally:
+        sys.argv = old
+    assert default_cfg.scale_min_purchases == 10
+    default_cfg.currency = "USD"
+    two = evaluate_ad(
+        {"ad_id": "T", "ad_name": "AD_DOS", "spend": 35.0, "impressions": 3000, "clicks": 80, "purchases": 2, "revenue": 200.0},
+        default_cfg,
+    )
+    assert two["verdict"] != "ESCALAR", two["verdict"]
+
+    # Version de Graph API unica y configurable
+    assert judge.GRAPH_API_VERSION and "v21.0" not in Path(judge.__file__).read_text(encoding="utf-8").split("GRAPH_API_VERSION =", 1)[1]
+
+
 def main() -> int:
+    check_m0_p5()
     cfg = make_cfg()
     claims_rules = json.loads((HERE / "sample_claims.json").read_text(encoding="utf-8"))["forbidden_patterns"]
     offers_map = {"OFFER_HIGH_TICKET": {"ltv_usd": 1800.0, "margin_pct": 0.80}}  # max_cpa = 480
@@ -193,7 +267,40 @@ def main() -> int:
     assert "IC90:" in html_out and "Pérd. esp.:" in html_out and "CLAIM_BLOQUEADO" in html_out
     assert "REDUCIR" in html_out and "SIN COPY CLAIMS" in html_out and "Timeout simulado" in html_out
 
-    print("[PASS] judge.py v2 checks passed (Bayes CI90/loss, n_min lock, offer max_cpa, Graph API object_story_spec claims, no_copy warning & REDUCIR overshoot)!")
+    # 8. --live delega en meta_insights (solo GET, sin red real): suma los dias por anuncio y usa la moneda de la cuenta
+    import datetime as _dt
+    import httpx
+    from urllib.parse import urlparse as _up
+
+    seen: list[str] = []
+
+    def _handler(request: "httpx.Request") -> "httpx.Response":
+        seen.append(request.method)
+        path = _up(str(request.url)).path
+        if path.endswith("/insights"):
+            day = lambda d, sp, pu: {"ad_id": "9", "ad_name": "Kit [A1]", "campaign_name": "C", "spend": sp, "impressions": "1000",
+                                     "clicks": "40", "date_start": d,
+                                     "actions": [{"action_type": "offsite_conversion.fb_pixel_purchase", "value": str(pu)}],
+                                     "action_values": [{"action_type": "offsite_conversion.fb_pixel_purchase", "value": str(pu * 300)}]}
+            return httpx.Response(200, json={"data": [day("2026-12-01", "50.5", 1), day("2026-12-02", "20", 2)]})
+        if path.endswith("/ads"):
+            return httpx.Response(200, json={"data": [{"id": "9", "creative": {"body": "Texto", "title": "Titulo"}}]})
+        return httpx.Response(200, json={"id": "act_1", "name": "Cuenta MX", "currency": "MXN", "timezone_name": "America/Mexico_City"})
+
+    real_client = httpx.Client
+    httpx.Client = lambda **kw: real_client(**{**kw, "transport": httpx.MockTransport(_handler)})
+    try:
+        live = judge.fetch_meta_insights("1", "TOKEN_FALSO_XYZ", "last_7d")
+    finally:
+        httpx.Client = real_client
+    assert set(seen) == {"GET"} and len(live["ads"]) == 1
+    assert live["currency"] == "MXN" and live["account_name"] == "Cuenta MX"
+    ad0 = live["ads"][0]
+    assert abs(ad0["spend"] - 70.5) < 1e-9 and ad0["purchases"] == 3 and ad0["clicks"] == 80 and ad0["revenue"] == 900.0
+    assert ad0["body"] == "Texto"
+    assert judge._preset_range("last_7d", _dt.date(2026, 12, 14)) == ("2026-12-07", "2026-12-13")
+
+    print("[PASS] judge.py v2 checks passed (moneda/target-cpa, escalar>=10 compras, memoria sin duplicados, Bayes CI90/loss, n_min lock, offer max_cpa, Graph API object_story_spec claims, no_copy warning & REDUCIR overshoot)!")
     return 0
 
 

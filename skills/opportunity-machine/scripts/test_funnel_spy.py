@@ -632,6 +632,12 @@ def main() -> int:
                 fs._resolve_host, fs._ip_blocked = real_res, real_blocked
                 srv_b.shutdown()
 
+        # --- contrato (M10-P1): "One-time payment" es el equivalente en ingles de "pago unico" como contexto de precio
+        en_prices = fs.extract_prices(fs.visible_text("<h1>The Kit</h1><p>USD 27</p><p>One-time payment. Instant download.</p>"))
+        assert fs.promote_price(en_prices) and fs.promote_price(en_prices)["amount"] == 27.0, en_prices
+        assert fs.promote_price(fs.extract_prices("Contact us at USD 27 for details")) is None  # sin contexto no se promueve
+        print("OK precio en ingles con 'one-time'")
+
         # --- reporte (a directorio temporal)
         rp = fs.write_funnel_report(conn, "demo", s3, reports_dir=TMP / "reports")
         assert rp.exists() and rp.name == "funnel-demo.html"

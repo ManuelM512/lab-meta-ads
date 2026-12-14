@@ -23,11 +23,14 @@ Decisiones documentadas:
   * headroom = 1 - cuota de anuncios activos del top 3 de anunciantes. Con menos de 4 anunciantes con
     anuncios activos el top 3 abarca (casi) todo el mercado por construccion: valor no informativo,
     se marca no_data (no se imputa 0 ni 1).
-  * pain: evidencias = pains con cita + citas de objeciones; satura en 10.
+  * pain: evidencias DISTINTAS = pains con cita + citas de objeciones, texto normalizado (intel_db._norm), sin
+    repetir y con >= pain_min_words (6) palabras; satura en 10. Gate: >= pain_gate_min (3) evidencias distintas
+    (1-2 = no_cumplido, 0 = sin_datos).
   * offer_gap: media de las sub-senales disponibles (dispersion de precios [CV/0.5, necesita >=2
-    precios], proporcion sin garantia, proporcion sin precio visible, brecha de idioma). Sin
+    precios], proporcion sin garantia, brecha de idioma; media simple = 1/3 c/u). 'Sin precio visible' NO puntua y las
+    ofertas sin precio ni garantia extraidos se ignoran: una extraccion fallida no suma). Sin
     observed_offers solo queda el idioma; si tampoco hay idioma comparable -> no_data.
-  * confidence: 0.35 cobertura de landings con oferta extraida, 0.25 data_quality utilizable (ok + not_applicable;
+  * confidence: 0.35 cobertura de landings con precio o garantia efectivamente extraidos, 0.25 data_quality utilizable (ok + not_applicable;
     solo 'missing'/vacio penaliza: 'not_applicable' = anuncio que no alcanzo la UE, no hay reach que capturar), 0.25 tamano de
     muestra (anuncios/20), 0.15 historial de snapshots; luego se multiplica por la fraccion de los otros
     5 componentes que tienen datos.
@@ -50,7 +53,7 @@ Decisiones documentadas:
     grupos -> sub-senal ausente. ``destinations`` (informativo, no puntua): web propia / whatsapp / redes / sin destino
     de los persistentes contados.
 Claves de config opcionales leidas con cfg.get: demand_saturation_n (8), scaling_min_variants (3),
-scaling_min_active_ads (3), pain_saturation_n (10), headroom_min_advertisers (4), price_cv_full (0.5),
+scaling_min_active_ads (3), pain_saturation_n (10), pain_min_words (6), pain_gate_min (3), headroom_min_advertisers (4), price_cv_full (0.5),
 sample_full_ads (20).
 """
 
@@ -183,8 +186,22 @@ def _latest_offers(conn: sqlite3.Connection, slug: str) -> list[sqlite3.Row]:
         (slug,)).fetchall()
 
 
-def _pain_count(conn: sqlite3.Connection, slug: str) -> tuple[int, int]:
-    pains = conn.execute("SELECT COUNT(*) FROM pains WHERE niche_slug=? AND TRIM(COALESCE(quote,''))<>''", (slug,)).fetchone()[0]
+def _pain_count(conn: sqlite3.Connection, slug: str, cfg: dict[str, Any] | None = None) -> tuple[int, int]:
+    """Dolores DISTINTOS: texto normalizado (intel_db._norm), >= pain_min_words palabras, sin repetir entre
+    pains y citas de objeciones. Diez filas iguales o un titulo de una palabra cuentan 1 y 0."""
+    minw = int((cfg or {}).get("pain_min_words", 6))
+    seen: set[str] = set()
+
+    def _take(text: Any) -> bool:
+        if not isinstance(text, str):
+            return False
+        t = intel_db._norm(text)
+        if len(t.split()) < minw or t in seen:
+            return False
+        seen.add(t)
+        return True
+
+    pains = sum(1 for r in conn.execute("SELECT quote FROM pains WHERE niche_slug=?", (slug,)) if _take(r["quote"]))
     obj = 0
     for r in conn.execute("SELECT quotes_json FROM objections WHERE niche_slug=?", (slug,)):
         try:
@@ -193,7 +210,7 @@ def _pain_count(conn: sqlite3.Connection, slug: str) -> tuple[int, int]:
             qs = []
         for q in qs:
             t = q.get("text") if isinstance(q, dict) else q
-            if isinstance(t, str) and t.strip():
+            if _take(t):
                 obj += 1
     return pains, obj
 
@@ -267,7 +284,14 @@ def _c_pain(pains: int, obj: int, wmax: float, cfg: dict[str, Any]) -> dict[str,
         return _comp(0, wmax, None, "Sin dolores ni objeciones con cita.", True)
     sat = float(cfg.get("pain_saturation_n", 10))
     return _comp(wmax * min(n, sat) / sat, wmax, {"pains": pains, "objection_quotes": obj, "saturation_n": sat},
-                 f"{pains} dolores y {obj} citas de objeciones ({n} evidencias; satura en {sat:g}).")
+                 f"{pains} dolores y {obj} citas de objeciones, distintas y de >= {int(cfg.get('pain_min_words', 6))} palabras "
+                 f"({n} evidencias; satura en {sat:g}).")
+
+
+def _offer_extracted(o: Any) -> bool:
+    """Oferta con precio o garantia efectivamente extraidos ('not_found'/vacio = extraccion fallida)."""
+    g = (o["guarantee_type"] or "").strip().lower()
+    return o["price_amount"] is not None or (g != "" and g != "not_found")
 
 
 def _price_dispersion(offers: list, cfg: dict[str, Any]) -> tuple[float, str] | None:
@@ -300,12 +324,14 @@ def _c_offer_gap(offers: list, pers: list, niche_lang: str, wmax: float, cfg: di
         if pdisp:
             subs["price_dispersion"] = pdisp[0]
             notes.append(pdisp[1])
-        noguar = sum(1 for o in offers if not (o["guarantee_type"] or "").strip() or (o["guarantee_type"] or "").lower() in ("none", "not_found", "ninguna"))
-        subs["no_guarantee"] = noguar / len(offers)
-        notes.append(f"{noguar}/{len(offers)} sin garantia")
-        noprice = sum(1 for o in offers if o["price_amount"] is None)
-        subs["no_price"] = noprice / len(offers)
-        notes.append(f"{noprice}/{len(offers)} sin precio visible")
+        # Una extraccion fallida (sin precio ni garantia efectivos) no es senal: se excluye en vez de premiarla.
+        # 'sin precio visible' ya no es sub-senal. Peso: media simple de las sub-senales disponibles
+        # (price_dispersion, no_guarantee, language_gap = 1/3 c/u; antes 1/4 con no_price).
+        eff = [o for o in offers if _offer_extracted(o)]
+        if eff:
+            noguar = sum(1 for o in eff if not (o["guarantee_type"] or "").strip() or (o["guarantee_type"] or "").lower() in ("none", "not_found", "ninguna"))
+            subs["no_guarantee"] = noguar / len(eff)
+            notes.append(f"{noguar}/{len(eff)} sin garantia (de {len(offers)} ofertas, {len(offers) - len(eff)} sin extraccion efectiva ignoradas)")
     langs = [p["language"] for p in pers if p["language"]]
     if niche_lang and langs:
         other = sum(1 for lg in langs if lg != niche_lang)
@@ -328,7 +354,8 @@ def _c_confidence(conn: sqlite3.Connection, slug: str, ads: list, others: dict[s
     landings = conn.execute("SELECT COUNT(*) FROM landings WHERE niche_slug=?", (slug,)).fetchone()[0]
     with_offer = conn.execute(
         """SELECT COUNT(DISTINCT l.id) FROM landings l JOIN observed_offers o ON o.landing_id=l.id
-           WHERE l.niche_slug=?""", (slug,)).fetchone()[0]
+           WHERE l.niche_slug=? AND (o.price_amount IS NOT NULL
+                 OR (TRIM(COALESCE(o.guarantee_type,''))<>'' AND LOWER(TRIM(o.guarantee_type))<>'not_found'))""", (slug,)).fetchone()[0]
     cov = with_offer / landings if landings else 0.0
     # 'not_applicable' (anuncio fuera de la UE: no hay dato de reach) no es un defecto de calidad: solo 'missing'/vacio penaliza.
     dq_strict = sum(1 for r in ads if (r["data_quality"] or "") == "ok") / len(ads)
@@ -418,7 +445,7 @@ def score_niche(conn: sqlite3.Connection, niche_slug: str, cfg: dict[str, Any], 
     else:
         pers, n_eff, ads_f = pers_all, len(pers_all), ads
         rc["pers_relevant"], rc["pers_unknown"] = 0, len(pers_all)
-    pains, obj = _pain_count(conn, niche_slug)
+    pains, obj = _pain_count(conn, niche_slug, cfg)
     row = conn.execute("SELECT language FROM niches WHERE slug=?", (niche_slug,)).fetchone()
     niche_lang = ((row["language"] if row else "") or "").strip().lower()[:2]
     offers_all = _latest_offers(conn, niche_slug)
@@ -443,11 +470,17 @@ def score_niche(conn: sqlite3.Connection, niche_slug: str, cfg: dict[str, Any], 
     else:
         g1 = {"status": "no_cumplido", "required": minc, "actual": _num(n_eff),
               "explanation": f"Solo {_num(n_eff)} persistentes{' relevantes (sin clasificar a la mitad)' if filtered else ''} (< {minc})."}
-    if pains + obj >= 1:
-        g2 = {"status": "cumplido", "required": 1, "actual": pains + obj, "explanation": f"{pains + obj} evidencias de dolor/objecion."}
+    pmin = int(cfg.get("pain_gate_min", 3))
+    pw = int(cfg.get("pain_min_words", 6))
+    if pains + obj >= pmin:
+        g2 = {"status": "cumplido", "required": pmin, "actual": pains + obj,
+              "explanation": f"{pains + obj} evidencias distintas de dolor/objecion (>= {pmin})."}
+    elif pains + obj >= 1:
+        g2 = {"status": "no_cumplido", "required": pmin, "actual": pains + obj,
+              "explanation": f"Solo {pains + obj} evidencia(s) distinta(s) de dolor/objecion de >= {pw} palabras (< {pmin})."}
     else:
-        g2 = {"status": "sin_datos", "required": 1, "actual": 0,
-              "explanation": "Cero evidencias de dolor u objecion (no ingestadas o no encontradas)."}
+        g2 = {"status": "sin_datos", "required": pmin, "actual": 0,
+              "explanation": f"Cero evidencias distintas de dolor u objecion de >= {pw} palabras (no ingestadas o no encontradas)."}
     gates = {"persistent_competitors": g1, "pain_evidence": g2}
     statuses = [g["status"] for g in gates.values()]
     att, inv = float(cfg.get("score_attack", 65)), float(cfg.get("score_investigate", 45))

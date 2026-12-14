@@ -1,0 +1,20 @@
+[
+  {
+    "_synthetic": true,
+    "product_key": "https://pay.example.test/synthetic-a",
+    "platform": "hotmart",
+    "metric": "temperatura",
+    "value": 64,
+    "captured_at": "2026-12-14",
+    "captured_by": "Ejemplo sintético"
+  },
+  {
+    "_synthetic": true,
+    "product_key": "synthetic-vendor-b",
+    "platform": "clickbank",
+    "metric": "gravity",
+    "value": 120,
+    "captured_at": "2026-12-14",
+    "captured_by": "Ejemplo sintético"
+  }
+]

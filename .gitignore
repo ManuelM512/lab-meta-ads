@@ -38,4 +38,4 @@ memory/
 
 # Build 08 (opportunity machine)
 intel-data/
-skills/opportunity-machine/scripts/.tmp_test_*/
+skills/opportunity-machine/scripts/.tmp_*/
