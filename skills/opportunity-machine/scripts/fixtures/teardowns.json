@@ -1,0 +1,117 @@
+{
+ "slug": "fixture-yoga-reservas",
+ "items": [
+  {
+   "ad_archive_id": "990000000001",
+   "page_name": "Zenturno",
+   "days_active": 210,
+   "duration_s": 18.0,
+   "transcript": {
+    "language": "es",
+    "hook_0_3s": "Sigues contestando WhatsApps para cada reserva?",
+    "full_text": "Sigues contestando WhatsApps para cada reserva? Con Zenturno tus alumnos reservan solos y tu cobras al instante. Prueba catorce dias gratis.",
+    "segments": []
+   },
+   "ai_provider": "fixture",
+   "ai_breakdown": {
+    "hook_type": "Problem-Agitation",
+    "audio_hook_0_3s": "Sigues contestando WhatsApps para cada reserva?",
+    "core_angle": "Perdida de tiempo en reservas manuales",
+    "framework_structure": "Hook -> Agitacion -> Demo UI -> CTA",
+    "offer_detected": "Prueba gratis 14 dias",
+    "cta_text": "Sign Up",
+    "taxonomy": {
+     "format_class": "demo_ui",
+     "hook_archetype": "problem_question",
+     "offer_present": true,
+     "risk_reversal_present": false,
+     "cta_type": "demo"
+    }
+   }
+  },
+  {
+   "ad_archive_id": "990000000002",
+   "page_name": "Zenturno",
+   "days_active": 180,
+   "duration_s": 18.0,
+   "transcript": {
+    "language": "es",
+    "hook_0_3s": "Sigues contestando WhatsApps para cada reserva?",
+    "full_text": "Sigues contestando WhatsApps para cada reserva? Con Zenturno tus alumnos reservan solos y tu cobras al instante. Prueba catorce dias gratis.",
+    "segments": []
+   },
+   "ai_provider": "fixture",
+   "ai_breakdown": {
+    "hook_type": "Problem-Agitation",
+    "audio_hook_0_3s": "Sigues contestando WhatsApps para cada reserva?",
+    "core_angle": "Perdida de tiempo en reservas manuales",
+    "framework_structure": "Hook -> Agitacion -> Demo UI -> CTA",
+    "offer_detected": "Prueba gratis 14 dias",
+    "cta_text": "Sign Up",
+    "taxonomy": {
+     "format_class": "demo_ui",
+     "hook_archetype": "problem_question",
+     "offer_present": true,
+     "risk_reversal_present": false,
+     "cta_type": "demo"
+    }
+   }
+  },
+  {
+   "ad_archive_id": "990000000003",
+   "page_name": "Zenturno",
+   "days_active": 150,
+   "duration_s": 18.0,
+   "transcript": {
+    "language": "es",
+    "hook_0_3s": "Sigues contestando WhatsApps para cada reserva?",
+    "full_text": "Sigues contestando WhatsApps para cada reserva? Con Zenturno tus alumnos reservan solos y tu cobras al instante. Prueba catorce dias gratis.",
+    "segments": []
+   },
+   "ai_provider": "fixture",
+   "ai_breakdown": {
+    "hook_type": "Problem-Agitation",
+    "audio_hook_0_3s": "Sigues contestando WhatsApps para cada reserva?",
+    "core_angle": "Perdida de tiempo en reservas manuales",
+    "framework_structure": "Hook -> Agitacion -> Demo UI -> CTA",
+    "offer_detected": "Prueba gratis 14 dias",
+    "cta_text": "Sign Up",
+    "taxonomy": {
+     "format_class": "demo_ui",
+     "hook_archetype": "problem_question",
+     "offer_present": true,
+     "risk_reversal_present": false,
+     "cta_type": "demo"
+    }
+   }
+  },
+  {
+   "ad_archive_id": "990000000011",
+   "page_name": "AsanaPlan",
+   "days_active": 140,
+   "duration_s": 9.5,
+   "transcript": {
+    "language": "es",
+    "hook_0_3s": "",
+    "full_text": "",
+    "segments": []
+   },
+   "ai_provider": "none",
+   "ai_breakdown": null
+  },
+  {
+   "ad_archive_id": "990000000014",
+   "page_name": "MatReserva",
+   "days_active": 140,
+   "duration_s": 9.5,
+   "transcript": {
+    "language": "es",
+    "hook_0_3s": "",
+    "full_text": "",
+    "segments": []
+   },
+   "ai_provider": "none",
+   "ai_breakdown": null
+  }
+ ]
+}

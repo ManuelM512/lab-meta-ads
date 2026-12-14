@@ -3,8 +3,8 @@
 
 ## 1. Read Order for New Agents
 1. `AGENTS.md` / `CLAUDE.md` — Mandatory rules (Monograph HTML for humans, `.md` only in `notas/` for agents, zero private deals/secrets/`.ogg`, direct YouTube `watch?v=` links only).
-2. `README.md` — Architecture, 7-build inventory and copy-paste runbooks.
-3. `skills/*/SKILL.md` — Executable protocols (`pain-hunter`, `ad-spy`, `meta-judge`, `youtube-transcribe`).
+2. `README.md` — Architecture, 8-build inventory and copy-paste runbooks.
+3. `skills/*/SKILL.md` — Executable protocols (`pain-hunter`, `ad-spy`, `meta-judge`, `opportunity-machine`, `youtube-transcribe`).
 4. `notas/*.md` — Compressed domain knowledge (never show raw `.md` as final human deliverable).
 
 ## 2. Subscription-First AI Runtime Policy (Zero API Key by Default)
@@ -16,7 +16,7 @@ Whenever a script needs LLM analysis, ALWAYS prioritize local CLI agents already
   5. Deterministic offline fallback
 Reference implementation: `templates/operator-command-center/ai_runtime.py` and `skills/ad-spy/scripts/teardown_video.py`.
 
-## 3. Complete 7-Build Entrypoints & Contracts
+## 3. Complete 8-Build Entrypoints & Contracts
 
 ### Build 01 — Meta Ad Library Scraper (`skills/ad-spy/scripts/spy_meta.py`)
 - Tech: Python 3.13 + Playwright headless (GraphQL/SSR), `fingerprint` (exact dedupe) + `copy_fingerprint` (`copy_variant_count` across distinct media), longitudinal SQLite (`ad_snapshots.db`), optional `--fetch-eu-reach`, explicit `data_quality` (`ok` | `missing` | `not_applicable`).
@@ -54,12 +54,26 @@ Reference implementation: `templates/operator-command-center/ai_runtime.py` and 
 - Test: `cd templates/operator-command-center; python test_command_center.py`
 - Run: `cd templates/operator-command-center; uvicorn app:app --reload --port 8070`
 
+### Build 08 — Opportunity Machine (`skills/opportunity-machine/`)
+- Pattern: single resumable pipeline `niche -> competitor ads -> advertiser relevance -> landings/observed offers -> niche score -> memo -> offers + campaign kit -> validation scorecard`, all stored in `intel.db` (root, env `INTEL_DB`, gitignored) + `intel-data/<slug>/` (gitignored). Nothing invented: every extraction/offer cites a literal quote verified as a substring of the corpus (`not_found` otherwise). Score is an uncalibrated v0 heuristic that separates demand (persistent advertisers) from saturation (top-3 concentration).
+- Tech: Python 3.13 stdlib + `httpx` (+ optional `playwright` for JS landings). AI via `ai.py` (wraps `templates/operator-command-center/ai_runtime.py`; `claude` -> `agy` -> API -> deterministic fallback; `--provider none` / `MACHINE_AI_PROVIDER=none` = fully offline; models `MACHINE_MODEL_FAST|SMART|JUDGE`). Config: `skills/opportunity-machine/scripts/machine.config.json`.
+- Modules (`scripts/`): `common.py` (config + Monograph HTML helpers), `ai.py`, `intel_db.py`, `relevance.py` (classifies advertisers as `competidor_directo|adyacente|cliente_del_competidor|irrelevante`; without AI it can only mark `relevant`; manual override via `--set`), `funnel_spy.py` (blocks internal hosts, excludes `irrelevant` competitors), `niche_score.py`, `opportunity_memo.py`, `compliance_lint.py` (blocking copy linter + anti-copy n-grams), `offer_forge.py`, `validation_scorecard.py` (Beta-Binomial gates, pre-registered JSON kill criteria), `machine.py` (runner).
+- SQLite tables (`intel_db.py`): `niches`, `competitors` (+ `relevance`, `relevance_role`, `relevance_reason`, `relevance_source`), `ads`, `ad_teardowns`, `landings`, `landing_snapshots`, `observed_offers`, `change_events`, `pains`, `objections`, `niche_scores`, `offer_candidates` (status: `ganadora`/`candidata`/`rechazada_sin_evidencia`/`descartada_duplicada`/`bloqueada_lint`), `hooks`, `experiments` (status `PLANIFICADO`/`EN_CURSO`/`CERRADO`), `learnings`.
+- CLIs: `machine.py run|status|evaluate`; `intel_db.py ingest|summary`; `relevance.py --niche [--set "Nombre=irrelevant"] [--list]`; `funnel_spy.py`; `niche_score.py --niche|--all`; `opportunity_memo.py`; `offer_forge.py`; `compliance_lint.py`; `validation_scorecard.py plan|evaluate|list`.
+- Stages (`machine.py run`, 9): `pain` (radar.py, needs `--subreddits`) -> `spy` (spy_meta.py per `--queries`; exit 2 = `blocked`; some queries failed = `partial`) -> `ingest` -> `relevance` -> `funnel` -> `score` -> `memo` -> `forge` (needs `--product`; non-publishable winner = `blocked`) -> `plan`. State per stage in `intel-data/<slug>/run_state.json` (`ok|partial|skipped|blocked|error`); `--resume`, `--force`, `--stages`, `--from-stage`; exit code 1 only if a stage errored. `--margin` accepts 0–1 or 1–100 (normalized with a warning).
+- Outputs: `reportes/maquina-<slug>.html` (index), `funnel-`, `memo-`, `kit-`, `scorecard-<slug>.html`, `ranking-nichos.html`; kit in `intel-data/<slug>/kit/{offers.json,concepts.json,quiz.config.json}`.
+- Test (10 plain-assert scripts, no real network/CLIs): `cd skills/opportunity-machine/scripts; python test_intel_db.py; python test_ai.py; python test_relevance.py; python test_funnel_spy.py; python test_niche_score.py; python test_opportunity_memo.py; python test_compliance_lint.py; python test_offer_forge.py; python test_validation_scorecard.py; python test_machine.py`
+- Run: `cd skills/opportunity-machine/scripts; python machine.py run --niche "Yoga bookings" --queries "software reservas yoga" --subreddits yogateachers --product "..." --ltv 600 --margin 0.7`
+
 ## 4. End-to-End Wiring Diagram
 `radar.py` (Pain) -> `spy_meta.py` (Ads) -> `teardown_video.py` (Hooks via claude/agy CLI)
   -> `remote-mcp-starter` (Protected Product)
   -> `quiz-capi-starter` (QualifiedLead CAPI + POST /api/ingest/quiz-event)
   -> `judge.py` (Daily Audit + POST /api/ingest/judge-metrics)
   -> `operator-command-center` (:8070 Single Commercial Screen + CRM Cash ROAS)
+Pre-spend validation loop (Build 08): `machine.py` orchestrates `radar.py` + `spy_meta.py` -> `intel.db` (ads, objections/teardowns from Builds 02/02b)
+  -> `relevance` (drops advertisers outside the niche) -> `funnel_spy` (landings, observed offers) -> `niche_score` -> `opportunity_memo` -> `offer_forge` (offer + `quiz.config.json` for Build 05, optional `--push-command-center` offer to Build 07)
+  -> `validation_scorecard` (kill criteria, decision) -> real metrics from Build 06/07 close the loop (`machine.py evaluate`).
 
 ## 5. Human Visual Deliverables (`reportes/*.html` are gitignored / local-only; `reportes/theme.css` & `docs/screenshots/*.png` are tracked)
 - Generate human reports locally in `reportes/<name>.html` linking `theme.css` (Stripe Press / FT Monograph).
@@ -70,4 +84,4 @@ Reference implementation: `templates/operator-command-center/ai_runtime.py` and 
 - `Higgsfield / ElevenLabs` -> plug after Build 02 (`teardowns.json`) to auto-generate Lego System creative variants.
 - `PostHog (Free)` + `Stape sGTM` -> plug into Build 05 for session replays & higher CAPI Event Match Quality.
 - `Resend / WhatsApp Cloud API` -> plug into Build 05+07 for <60s automated follow-up on QualifiedLeads.
-- `Local OCR + Holdout/Geo-Test + Auto Experiment Evaluation` -> future extensions for Build 02/06/07 (Meta public comment extraction is implemented in Build 02b and Offline `Purchase` CAPI in Build 07).
+- `Local OCR + Holdout/Geo-Test` -> future extensions for Build 02/06/07 (Meta public comment extraction is implemented in Build 02b, Offline `Purchase` CAPI in Build 07, and automatic experiment evaluation with pre-registered JSON kill criteria in Build 08 `validation_scorecard.py`; Build 07 `experiments.kill_criterion` is still free text and not yet wired to it).

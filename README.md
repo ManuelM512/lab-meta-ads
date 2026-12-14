@@ -1,6 +1,6 @@
 # Meta Ads & AI Mini-Solutions Lab
 
-**Knowledge base y toolkit open-source** de investigación de mercado, inteligencia competitiva, productos MCP anti-copia y control operativo de pauta/embudos. Reúne playbooks, skills reutilizables para agentes de IA y 7 implementaciones listas para clonar, adaptar a cualquier vertical y extender.
+**Knowledge base y toolkit open-source** de investigación de mercado, inteligencia competitiva, productos MCP anti-copia y control operativo de pauta/embudos. Reúne playbooks, skills reutilizables para agentes de IA y 8 implementaciones listas para clonar, adaptar a cualquier vertical y extender.
 
 > **Privacidad por diseño:** Todos los reportes HTML generados por las skills y scripts viven **únicamente en local** (`reportes/*.html` está en `.gitignore`) usando la hoja de estilos compartida [`reportes/theme.css`](reportes/theme.css). En GitHub solo se versiona el código, las skills, las plantillas y las capturas demo mockeadas de abajo.  
 > **Para Agentes IA (Claude Code, Antigravity, Codex, Cursor):** Leé primero [`llms.txt`](llms.txt) y [`AGENTS.md`](AGENTS.md) para ver todos los entrypoints, esquemas SQLite, endpoints REST y comandos de test en menos de 30 segundos.
@@ -14,6 +14,7 @@
 3. **Empaqueta automatizaciones sin que te las copien (Build 04):** plantilla FastAPI de **Servidor MCP Remoto** (licencias, cuotas, rate-limit y webhooks Stripe) + *Puente Tonto Local* para que tus prompts y lógica nunca salgan de tu servidor.
 4. **Entrena a Meta solo con compradores calificados (Build 05):** Quiz interactivo con calculadora de ROI que dispara **Meta Conversions API (`QualifiedLead` con SHA-256)** únicamente si el lead supera el puntaje mínimo, reenviando automáticamente cada lead al CRM.
 5. **Controla cada dólar y atribuye ventas reales por creativo en una sola pantalla (Builds 06 + 07):** combina las reglas matemáticas de **El Juez v2** (Hook Rate vs. Hold Rate + memoria persistente) con el **Operator Command Center** (embudo completo Meta → Quiz → CRM, ficha del *"porqué"* de cada anuncio, cementerio de descartados con P&L y ROAS de caja real).
+6. **Valida un nicho antes de gastar un dólar (Build 08):** un solo runner reanudable (`machine.py`) encadena anuncios de competidores, landings y ofertas observadas con **citas verificadas por código**, un **score de oportunidad (heurística v0 sin calibrar)**, un memo de una página, ofertas + kit de campaña con **linter de compliance bloqueante** y un **scorecard con criterios de muerte pre-registrados** (`SIN_EVIDENCIA` es un resultado válido). Todo queda en `intel.db` y corre 100 % sin IA con `--provider none`.
 
 ---
 
@@ -107,6 +108,7 @@ Todos los módulos que usan análisis IA (`Build 02`, `Build 06 --ai-brief` y `B
 | **05 · Quiz + CAPI v2** | `templates/quiz-capi-starter/` | Quiz Node 24 con **resultado parcial antes del email**, cookies first-party `_fbp`/`_fbc`, drop-off (`/api/quiz-step`), teléfono E.164 por país y CAPI selectivo con **`value = LTV × close_rate`**. | `cd templates/quiz-capi-starter; node test_quiz.mjs` |
 | **06 · El Juez v2 (Bayes)** | `skills/meta-judge/scripts/judge.py` | Auditor diario con **Bayes Beta-Binomial (IC 90% + pérdida esperada)**, `n_min`, **`max_cpa` por oferta**, validador **`--claims-file`** (también en `--live`), Matriz 2×2 Hook/Hold, `--push-command-center` y `--ai-brief`. | `cd skills/meta-judge/scripts; python test_judge.py` |
 | **07 · Command Center v2** | `templates/operator-command-center/` | **Pantalla única comercial:** Embudo Meta→Quiz→CRM, ficha del *porqué*, Cementerio (P&L), **CRUD visual de `offers` y `experiments`**, CRM idempotente que dispara **Meta CAPI `Purchase` offline** al ganar y Brief IA vía `claude`/`agy` CLI. | `cd templates/operator-command-center; python test_command_center.py`<br>`uvicorn app:app --reload --port 8070` |
+| **08 · Opportunity Machine** | `skills/opportunity-machine/` | Runner reanudable de 9 etapas (`pain → spy → ingest → relevance → funnel → score → memo → forge → plan`) sobre `intel.db`: filtro de anunciantes ajenos al nicho, landings con evidencia verificada, score v0 (demanda ≠ saturación), memo, ofertas + `quiz.config.json`, linter de compliance y scorecard Beta-Binomial. `--provider none` = offline. | `cd skills/opportunity-machine/scripts; python test_machine.py` (+ 9 tests más, ver `SKILL.md`)<br>`python machine.py run --niche "Yoga reservas" --queries "software reservas yoga" --provider none` |
 
 ---
 
@@ -126,12 +128,34 @@ cd templates/quiz-capi-starter; node server.mjs
 python skills/meta-judge/scripts/judge.py --input skills/meta-judge/scripts/sample_ads.json --dry-run --push-command-center http://127.0.0.1:8070 --ai-brief
 ```
 
+### Runbook Build 08: de un nicho al scorecard (sin gastar en pauta)
+
+```powershell
+cd skills/opportunity-machine/scripts
+
+# 1. Todo junto (red + Playwright para Meta; --provider none evita cualquier IA)
+python machine.py run --niche "Reservas para estudios de yoga" --country ES `
+  --queries "software reservas yoga" --subreddits yogateachers `
+  --product "Agenda con cobro de bonos; cuña: migración hecha por nosotros" --ltv 600 --margin 0.7 --provider none
+
+# 2. Leer: reportes/maquina-<slug>.html (veredicto, etapas, próximas acciones) y memo-<slug>.html
+python machine.py status --niche reservas-para-estudios-de-yoga
+
+# 3. Si Meta bloquea o falta una etapa: reanudar sin repetir lo que ya salió bien
+python machine.py run --niche "Reservas para estudios de yoga" --resume --ads-json ../../../ad-spy-data/mi-captura/ads.json
+
+# 4. Tras el test de USD 100-300: cargar métricas y obtener la decisión pre-registrada
+python machine.py evaluate --niche reservas-para-estudios-de-yoga --metrics-json metricas.json
+```
+
+El score es una heurística v0 sin calibrar: sirve para ordenar nichos y ver qué falta, no para predecir ventas. Detalles, límites legales y tablas en [`skills/opportunity-machine/SKILL.md`](skills/opportunity-machine/SKILL.md).
+
 ---
 
 ## Estructura del Repositorio
 
 - `llms.txt` — Índice ultra-compacto para agentes IA (contratos, puertos, esquemas SQLite y comandos).
-- `skills/` — Skills reutilizables ([ver guía](skills/README.md)): `youtube-transcribe`, `pain-hunter`, `ad-spy`, `meta-judge`.
+- `skills/` — Skills reutilizables ([ver guía](skills/README.md)): `youtube-transcribe`, `pain-hunter`, `ad-spy`, `meta-judge`, `opportunity-machine`.
 - `templates/` — Plantillas desplegables: `remote-mcp-starter/`, `quiz-capi-starter/`, `operator-command-center/`.
 - `reportes/theme.css` — Hoja de estilos Monograph compartida (los `reportes/*.html` se generan **solo en local**, ignorados en `.gitignore`).
 - `docs/screenshots/` — Capturas sanitizadas de la demo y del mapa funcional para documentación.
@@ -142,7 +166,7 @@ python skills/meta-judge/scripts/judge.py --input skills/meta-judge/scripts/samp
 
 ## Next Steps de Desarrollo (Roadmap Técnico del Repositorio)
 
-> **Estado actual:** Los 7 Builds base están completos y funcionan a **$0 en APIs externas** priorizando suscripciones locales (`claude` / `agy` CLI) + Playwright + Arctic Shift + SQLite. Las siguientes iteraciones son mejoras técnicas abiertas para extender la plataforma y combinar integraciones pagas/freemium de forma modular.
+> **Estado actual:** Los 8 Builds base están completos y funcionan a **$0 en APIs externas** priorizando suscripciones locales (`claude` / `agy` CLI) + Playwright + Arctic Shift + SQLite. Las siguientes iteraciones son mejoras técnicas abiertas para extender la plataforma y combinar integraciones pagas/freemium de forma modular.
 
 ### 1. Integraciones Técnicas Planificadas (APIs & Conectores Modulares)
 

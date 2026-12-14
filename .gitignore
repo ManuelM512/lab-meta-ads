@@ -35,3 +35,7 @@ reportes/*.html
 ad-spy-data/
 pain-radar-data/
 memory/
+
+# Build 08 (opportunity machine)
+intel-data/
+skills/opportunity-machine/scripts/.tmp_test_*/

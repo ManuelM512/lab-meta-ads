@@ -1,0 +1,51 @@
+{
+ "industry": "Reservas para estudios de yoga (ficticio)",
+ "posts": [
+  {
+   "id": "fx1",
+   "subreddit": "r/yogateachers",
+   "title": "Cuadrar horarios y reservas me come las tardes",
+   "quote": "Cada semana pierdo tres horas cuadrando reservas por mensaje y luego alguien cancela a ultima hora.",
+   "score": 14,
+   "comments": 31,
+   "debate_ratio": 2.2,
+   "date": "2026-09-10",
+   "url": "https://forum.example/r/yogateachers/fx1"
+  },
+  {
+   "id": "fx2",
+   "subreddit": "r/yogateachers",
+   "title": "Que usais para cobrar bonos de clases?",
+   "quote": "Llevo los bonos en una libreta y siempre se me olvida descontar una clase.",
+   "score": 6,
+   "comments": 18,
+   "debate_ratio": 3.0,
+   "date": "2026-10-02",
+   "url": "https://forum.example/r/yogateachers/fx2"
+  },
+  {
+   "id": "fx3",
+   "subreddit": "r/smallbusiness",
+   "title": "Software de reservas barato para un estudio",
+   "quote": "",
+   "score": 3,
+   "comments": 9,
+   "debate_ratio": 3.0,
+   "date": "2026-11-15",
+   "url": "https://forum.example/r/smallbusiness/fx3"
+  },
+  {
+   "id": "fx4",
+   "subreddit": "r/yogateachers",
+   "title": "Ningun programa me deja cobrar en efectivo y por tarjeta a la vez",
+   "quote": "Los programas que he probado no admiten pagos mixtos y acabo apuntandolo todo a mano.",
+   "score": 22,
+   "comments": 27,
+   "debate_ratio": 1.2,
+   "date": "2026-11-28",
+   "url": "https://forum.example/r/yogateachers/fx4"
+  }
+ ],
+ "videos": [],
+ "audit_links": []
+}

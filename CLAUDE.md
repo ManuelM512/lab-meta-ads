@@ -1,6 +1,6 @@
 # Reglas del Proyecto (CLAUDE.md)
 
-> **Mapa rápido para agentes IA:** Ver [`llms.txt`](llms.txt) para el inventario técnico completo de los 7 Builds, esquemas SQLite, endpoints REST y comandos de prueba.
+> **Mapa rápido para agentes IA:** Ver [`llms.txt`](llms.txt) para el inventario técnico completo de los 8 Builds, esquemas SQLite, endpoints REST y comandos de prueba.
 
 ## 1. Regla de Salidas Visuales vs. Base de Conocimiento (OBLIGATORIA)
 - **Para el usuario humano (siempre visual):** NO entregar reportes, investigaciones, catálogos, guías o análisis únicamente como archivos `.md` crudos.
@@ -27,6 +27,7 @@
 - `templates/remote-mcp-starter/` — Build 04: Servidor MCP remoto anti-copia (FastAPI + SQLite + Stripe + Puente Local).
 - `templates/quiz-capi-starter/` — Build 05: Quiz Funnel + Meta CAPI selectivo SHA-256 en Node 24.
 - `templates/operator-command-center/` — Build 07: Pantalla única comercial/marketing (Embudo + Porqué + Descartados P&L + CRM Caja Real).
+- `skills/opportunity-machine/SKILL.md` + `scripts/machine.py` — Build 08: Runner reanudable nicho → anuncios → landings/ofertas → score → memo → kit → scorecard sobre `intel.db` (`--provider none` = 100 % offline).
 
 ## 5. Filosofía de Producto
 - Priorizar la **"Fórmula AutoCAD"**: conectar Claude al software que el trabajador ya usa todos los días (MCP, scripting embebido o formatos abiertos), validando el dolor antes de escribir código.

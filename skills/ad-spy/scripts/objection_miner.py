@@ -473,7 +473,8 @@ def cluster_with_cli(comments: list[dict[str, str]], provider: str) -> list[dict
         + sample_txt
     )
     if provider == "claude-cli":
-        proc = subprocess.run([exe, "-p", "--output-format", "text"], input=prompt, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=90)
+        # Comentarios scrapeados = texto no confiable: sin herramientas ni conectores MCP.
+        proc = subprocess.run([exe, "-p", "--output-format", "text", "--tools", "", "--strict-mcp-config"], input=prompt, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=90)
     else:
         proc = subprocess.run([exe, "-p", prompt, "--output-format", "text", "--disable-slash-commands", "--print-timeout", "90s"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=100)
     if proc.returncode != 0:

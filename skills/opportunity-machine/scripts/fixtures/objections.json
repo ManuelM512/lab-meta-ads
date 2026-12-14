@@ -1,0 +1,57 @@
+{
+ "slug": "fixture-yoga-reservas",
+ "source": "Comentarios sinteticos de prueba",
+ "provider": "fixture",
+ "total_comments": 6,
+ "objections": [
+  {
+   "category": "precio_roi",
+   "objection_label": "Cuesta mas que mi hoja de calculo",
+   "count": 2,
+   "quotes": [
+    {
+     "text": "Por 49 euros al mes prefiero seguir con mi hoja de calculo.",
+     "url": "https://forum.example/yoga/1",
+     "author": "u_a"
+    },
+    {
+     "text": "No se si me compensa pagar otra suscripcion mas.",
+     "url": "https://forum.example/yoga/2",
+     "author": "u_b"
+    }
+   ],
+   "suggested_ad_angle": "Comparar coste mensual con las horas de agenda manual."
+  },
+  {
+   "category": "migracion_tiempo",
+   "objection_label": "Miedo a migrar la lista de alumnos",
+   "count": 2,
+   "quotes": [
+    {
+     "text": "Tengo trescientos alumnos en un Excel y no quiero pasarlos a mano.",
+     "url": "https://forum.example/yoga/3",
+     "author": "u_c"
+    },
+    {
+     "text": "Cambiar de sistema en plena temporada me da pereza.",
+     "url": "https://forum.example/yoga/4",
+     "author": "u_d"
+    }
+   ],
+   "suggested_ad_angle": "Importacion de lista incluida."
+  },
+  {
+   "category": "adopcion_equipo",
+   "objection_label": "Los alumnos no quieren apps",
+   "count": 1,
+   "quotes": [
+    {
+     "text": "Mis alumnos mayores solo quieren llamar por telefono.",
+     "url": "https://forum.example/yoga/5",
+     "author": "u_e"
+    }
+   ],
+   "suggested_ad_angle": "Reserva por enlace, sin descargar app."
+  }
+ ]
+}

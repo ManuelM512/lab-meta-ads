@@ -321,6 +321,9 @@ def call_cli_agent_teardown(
             exe,
             "-p",
             "--output-format", "text",
+            # Solo Read (para los keyframes) y sin conectores MCP: el transcript es texto ajeno.
+            "--tools", "Read",
+            "--strict-mcp-config",
             "--allowedTools", "Read",
             "--add-dir", frames_dir,
         ]
