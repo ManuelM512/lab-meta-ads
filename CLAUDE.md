@@ -18,6 +18,8 @@
 ## 3. Privacidad del Repositorio
 - Este repositorio es compartido con el equipo.
 - **Nunca** incluir acuerdos privados entre socios, repartos de equity/capital, credenciales, tokens (`.env`), bases SQLite locales (`*.db`) ni audios crudos (`.ogg`).
+- **Nunca** incluir contexto de negocio de otros proyectos o empresas del equipo ni de sus clientes: nombres de empresas, pilotos, clientes, precios, planes comerciales o cifras. Esas notas viven fuera del control de versiones (ignoradas en local). Si una nota de trabajo necesita referirse a ellas, lo hace de forma genérica, sin nombres ni rutas.
+- Antes de cualquier commit, revisar lo que entra con `git status` y `git diff --cached --stat`; no usar `git add` sobre carpetas enteras de `notas/` sin mirar.
 
 ## 4. Skills y Plantillas disponibles en el repo
 - `skills/youtube-transcribe/SKILL.md` — Transcripción de videos de YouTube y extracción de capturas (`--frames`) a `./transcripts/`.
@@ -27,8 +29,16 @@
 - `templates/remote-mcp-starter/` — Build 04: Servidor MCP remoto anti-copia (FastAPI + SQLite + Stripe + Puente Local).
 - `templates/quiz-capi-starter/` — Build 05: Quiz Funnel + Meta CAPI selectivo SHA-256 en Node 24.
 - `templates/operator-command-center/` — Build 07: Pantalla única comercial/marketing (Embudo + Porqué + Descartados P&L + CRM Caja Real).
-- `skills/opportunity-machine/SKILL.md` + `scripts/machine.py` — Build 08: Runner reanudable nicho → anuncios → landings/ofertas → score → memo → kit → scorecard sobre `intel.db` (`--provider none` = 100 % offline).
+- `skills/opportunity-machine/SKILL.md` + `scripts/machine.py` — Build 08: Runner reanudable sobre `intel.db` (`--provider none` = 100 % offline) con dos perfiles:
+  - `--profile b2b` (por defecto): nicho → anuncios → landings/ofertas → score → memo → kit → scorecard.
+  - `--profile infoproducto`: capturar → detectar → estimar → trasladar → crear producto → oferta y piezas → plan de test → ventas → auditoría → tablero. Configuración en `scripts/infoproduct.config.json`; aceptación con `scripts/run_all_info_tests.py` y `scripts/cycle_sim.py --report`.
 
 ## 5. Filosofía de Producto
-- Priorizar la **"Fórmula AutoCAD"**: conectar Claude al software que el trabajador ya usa todos los días (MCP, scripting embebido o formatos abiertos), validando el dolor antes de escribir código.
-- Al diseñar soluciones vendibles, aplicar siempre la arquitectura **Puente Tonto Local + Cerebro en la Nube (MCP Remoto/API)** para dificultar copias.
+- **Foco actual: el bucle completo de infoproductos en Meta Ads.** El repo es la infraestructura para detectar un infoproducto que ya se vende, trasladarlo a otro mercado u otra industria, crear el producto, validarlo con pauta, auditar las campañas y mostrar en un tablero qué pasa para que una persona decida. Cada pieza nueva se evalúa contra ese ciclo (pago único, ticket bajo, compra directa), no contra supuestos de suscripción B2B. Metas, investigación y planes: `notas/metas-bucle-infoproductos-2026-12-14.md`, `notas/investigacion-bucle/`, `notas/planes-bucle/`.
+- **Se traslada el modelo, nunca el contenido.** Del competidor se toma el formato, la estructura de la oferta y la señal de demanda; el contenido es original. No se copia ni se traduce material ajeno, y si el control de originalidad no está disponible el producto no se firma.
+- **Meta es solo lectura.** Nada en el repo crea, edita, pausa ni escala campañas, conjuntos o anuncios: la máquina lee métricas, audita y recomienda; los anuncios los sube una persona.
+- **Decide una persona.** Elegir el traslado, firmar el producto, aprobar cada promesa y cada pieza, y aprobar el plan de test son decisiones humanas, atadas al contenido exacto que se aprobó. Una aprobación simulada nunca hace publicable un kit.
+- **Nada de umbrales como constantes.** Todo número de negocio vive en `infoproduct.config.json` con su fuente y su nivel de confianza; lo que no está confirmado contra una cuenta real se declara sin confirmar. Una estimación se muestra como rango con su fuente o como "sin dato", nunca como cifra única.
+- **Un número, una cuenta.** Ingresos netos, pedidos y costo por compra se calculan en un solo lugar y el resto los consume; toda conversión de moneda pasa por el mismo módulo.
+- **Verificar abriendo las salidas.** Los tests en verde no alcanzan: antes de dar algo por bueno se corre el ciclo simulado y se miran el tablero, la página de venta y la base generados.
+- **Modo secundario (software B2B vendible).** Cuando el pedido sea de ese tipo, siguen valiendo la **"Fórmula AutoCAD"** (conectar Claude al software que el trabajador ya usa, validando el dolor antes de escribir código) y la arquitectura **Puente Tonto Local + Cerebro en la Nube (MCP Remoto/API)** para dificultar copias.

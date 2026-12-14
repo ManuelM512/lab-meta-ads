@@ -97,3 +97,47 @@ Limitación abierta: `budget_extensions` y `retargets` viven dentro de `posterio
 | SSRF por DNS rebinding en `funnel_spy.py` | Corregido en httpx: cada request resuelve, valida todas las IPs y conecta a la IP validada con `Host` y SNI originales; sin cache de veredictos. En Playwright (segunda pasada de la revisión automática, sobre `d30bac7`): prevención. Chromium se lanza sin resolución DNS propia y todo http/https lo sirve el cliente de IP fijada vía `route` + `fulfill`; solo GET/HEAD, WebSockets cerrados, TURN/TCP a puerto interno con cero conexiones. Costo medido en una landing real: 14–18 s contra 3 s de httpx; por eso `--funnel-render auto` solo recurre a Playwright cuando el texto de httpx es escaso. No verificado: STUN por UDP y proxy de entorno. |
 
 Sin cambio, a sabiendas: el brief del command center puede seguir usando `agy` (datos propios), y la ruta `agy` de `teardown_video.py` procesa transcripciones ajenas con herramientas activas (solo se usa si no hay `claude` instalado).
+
+## Revisión v2 post-fix (2026-12-14)
+
+Build 08 ya está commiteado (`51d8884`), seguridad en `d30bac7`/`24230df`, 10/10 tests. Los tres hallazgos
+fuertes de la v1 están corregidos:
+- Scorecard: tope solo mata con gate `FALLA`; 2 preventas + G1/G2 PASA → `SEGUIR_MIDIENDO` con
+  `budget_exhausted`. Probe confirmado.
+- Urgencia sin base: `urgency_false_in_kit` block; probe con oferta sin base → kit `ok=False`.
+- `data_quality`: `dq = ok + not_applicable`; `missing` es el único que penaliza.
+- También: gate de veredicto en `forge/plan`, CTA placeholder no publicable, reapuntado con
+  `hypothesis/variable/control` + `retargets`, `--close-rate` normalizado, DNS rebinding prevenido con IP
+  fijada + Playwright route, `agy` rechazado con `untrusted`.
+
+**Dos bypasses de compliance abiertos:**
+1. **Urgencia con base inventada:** `lint_kit` solo exige que `real_basis` no esté vacío. Probe:
+   `urgency.type=capacity`, `real_basis="cupo real de 10 personas"`, hook “Quedan solo 3 lugares” →
+   `ok=True`, 0 bloqueados, 1 warning. No se verifica contra el corpus.
+2. **Prueba social sin fuente:** `proof_unsourced` es `warn` y su regex es estrecha.
+   - “Más de 200 estudios ya confían en nosotros.” → warn, kit publicable.
+   - “El 87% de los estudios mejora su agenda.” → sin violaciones.
+   - “Nuestro cliente Juan Pérez pasó de 10 a 30 reservas por semana.” → sin violaciones.
+   - “María… duplicó sus reservas en 2 meses” → block, pero por `timed_result`, no por prueba social.
+
+Fix recomendado: `real_basis` debe ser cita verificada o dato con fuente del operador; `proof_unsourced` debe
+bloquear en copy publicable o marcar `publishable=False`; ampliar la regla a porcentajes y casos con nombre.
+`competitor_brand` sigue en warn a propósito (publicidad comparativa veraz). CTA placeholder no bloquea `plan`
+por diseño, pero el kit queda no publicable y `next_actions` pide `--cta-url`.
+
+## Revisión v2 (`reportes/revision-build08-2026-12-14-v2.html`) — decisión y resolución
+
+Los dos bypasses se reprodujeron. Al probarlos aparecieron dos más.
+
+| Agujero | Origen | Regla que quedó |
+|---|---|---|
+| Base de urgencia inventada por el modelo (`real_basis` con formato plausible) | Revisión v2 | La urgencia solo la declara el operador (`--urgency-type` + `--urgency-basis`, `source=operator`). Lo que devuelve el modelo se descarta siempre. |
+| Fecha o "porque…" dentro del copy exime la urgencia | Encontrado al reproducir | Sin base del operador, toda escasez en el copy es `urgency_false_in_kit` (block). |
+| Prueba social estrecha y solo `warn` (porcentajes, "N de cada M", casos con nombre, citas atribuidas) | Revisión v2 | En el kit: `proof_unverified_in_kit` (block), detección ampliada. |
+| "Según…" exime cualquier prueba | Encontrado al reproducir | En el kit la fuente de palabra no exime. Única excepción: `--approved-claims` (texto literal + fuente, aportado por el operador). |
+
+No implementado: verificar `real_basis` contra el corpus. El corpus son textos de competidores y foros; no puede probar un cupo ni una fecha de cierre propios.
+
+Verificación: 10/10 tests; sondas propias de los cuatro casos y de seis falsos positivos (descuento de preventa, fecha de entrega, reembolso a 30 días, integraciones, pregunta de dolor, "sin testimonios inventados"); corrida real de `forge` con `claude-cli` sobre `flotas-talleres` (copia de la DB): urgencia `none` en todas las candidatas, cero violaciones de prueba, único bloqueo de publicación el CTA de ejemplo.
+
+Límite que sigue: el linter es léxico. Una prueba social parafraseada sin cifras ("todos nuestros clientes están felices") no se detecta. `lint_kit` sobre un JSON editado a mano confía en `source: operator`.
