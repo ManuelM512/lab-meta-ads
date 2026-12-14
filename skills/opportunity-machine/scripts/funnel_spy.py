@@ -28,7 +28,8 @@ bloquean loopback, privados, link-local y reservados con motivo "internal").
 
 Anti SSRF / DNS rebinding: por cada request httpx (landing, cada salto de redirect, robots.txt) se resuelve el
 host una vez, se validan TODAS las IPs y se conecta a esa IP exacta (Host original + SNI/certificado del nombre).
-Sin cache de veredictos. En Playwright la proteccion es solo de deteccion posterior (ver _render_playwright).
+Sin cache de veredictos. En Playwright Chromium no resuelve DNS ni conecta (host-resolver-rules NOTFOUND): todo
+http/https pasa por ese mismo cliente de IP fijada via context.route + fulfill (ver _render_playwright).
 
 Reglas: sin login, sin formularios, respeta robots.txt, pausa por dominio. Los redirects se siguen a mano
 (max 5) validando esquema, host interno, dominio social y robots en cada salto. Nada inventado: toda cita
@@ -782,6 +783,25 @@ class _DeadlineExceeded(Exception):
 _REDIRECT_CODES = (301, 302, 303, 307, 308)
 
 
+def _pin_target(url: str, host: str, ip: str) -> tuple[str, str, dict[str, Any]]:
+    """(url_con_IP, cabecera Host, extensions) para conectar a la IP exacta ``ip`` conservando el nombre
+    original en Host y, en https, en ``sni_hostname`` (SNI + verificacion del certificado). IPv6 con corchetes."""
+    p = urlsplit(url)
+    ip_netloc = f"[{ip}]" if ":" in ip else ip
+    if p.port:
+        ip_netloc += f":{p.port}"
+    host_hdr = f"[{host}]" if ":" in host else host
+    if p.port:
+        host_hdr += f":{p.port}"
+    ext: dict[str, Any] = {}
+    if p.scheme.lower() == "https":
+        ext["sni_hostname"] = host
+    return p._replace(netloc=ip_netloc).geturl(), host_hdr, ext
+
+
+_STRIP_RESP_HEADERS = {"content-encoding", "content-length", "transfer-encoding", "connection", "keep-alive"}
+
+
 class _Session:
     def __init__(self, cfg: dict[str, Any], provider: str, render: str, delay_s: float, save_html: bool) -> None:
         import httpx  # noqa: PLC0415
@@ -805,6 +825,8 @@ class _Session:
         self._robots: dict[str, urllib.robotparser.RobotFileParser | None] = {}
         self._last: dict[str, float] = {}
         self.notes: list[str] = []
+        self.max_subresources = int(cfg.get("funnel_max_subresources", 150))
+        self.pw_stats: dict[str, Any] = {}
 
     def close(self) -> None:
         self.client.close()
@@ -832,17 +854,7 @@ class _Session:
         """Una conexion a la IP exacta ``ip`` (ya validada): URL con la IP en el netloc, cabecera Host con el
         nombre original y, en https, ``sni_hostname`` (SNI + verificacion del certificado contra el nombre).
         Devuelve ("redirect", url_nueva) o ("done", status, bytes, encoding, ctype)."""
-        p = urlsplit(url)
-        ip_netloc = f"[{ip}]" if ":" in ip else ip
-        if p.port:
-            ip_netloc += f":{p.port}"
-        pinned = p._replace(netloc=ip_netloc).geturl()
-        host_hdr = f"[{host}]" if ":" in host else host
-        if p.port:
-            host_hdr += f":{p.port}"
-        ext: dict[str, Any] = {}
-        if p.scheme.lower() == "https":
-            ext["sni_hostname"] = host
+        pinned, host_hdr, ext = _pin_target(url, host, ip)
         with self.client.stream("GET", pinned, headers={"Host": host_hdr}, extensions=ext) as r:
             loc = r.headers.get("location")
             if r.status_code in _REDIRECT_CODES and loc:
@@ -896,6 +908,38 @@ class _Session:
                 continue
             return res[1], res[2], url, res[3], res[4]
 
+    def fetch_pinned(self, url: str, method: str, req_headers: dict[str, str],
+                     max_bytes: int) -> tuple[int, dict[str, str], bytes]:
+        """Una peticion GET/HEAD SIN seguir redirects, con la misma resolucion unica + validacion de todas las
+        IPs + conexion a IP fijada que ``_request``. La usa el handler de Playwright. Devuelve (status,
+        cabeceras sin las que dependen de la codificacion del cuerpo, cuerpo). Un cuerpo que supera
+        ``max_bytes`` lanza ``_Blocked("too_large")`` (se aborta, no se trunca)."""
+        import httpx  # noqa: PLC0415
+
+        self.check_deadline()
+        sp = urlsplit(url)
+        if sp.scheme.lower() not in ("http", "https") or not sp.hostname:
+            raise _Blocked("scheme")
+        host = sp.hostname.lower()
+        last_exc: Exception | None = None
+        for ip in resolve_public_ips(host, self.allow_private):
+            pinned, host_hdr, ext = _pin_target(url, host, ip)
+            try:
+                with self.client.stream(method, pinned, headers={**req_headers, "Host": host_hdr},
+                                        extensions=ext) as r:
+                    buf = bytearray()
+                    if method != "HEAD":
+                        for chunk in r.iter_bytes():
+                            buf.extend(chunk)
+                            if len(buf) > max_bytes:
+                                raise _Blocked("too_large")
+                            self.check_deadline()
+                    hdrs = {k: v for k, v in r.headers.items() if k.lower() not in _STRIP_RESP_HEADERS}
+                    return r.status_code, hdrs, bytes(buf)
+            except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
+                last_exc = exc
+        raise last_exc or RuntimeError("sin conexion")
+
     def robots_allowed(self, url: str) -> bool:
         p = urlsplit(url)
         origin = f"{p.scheme}://{p.netloc}"
@@ -928,75 +972,103 @@ class _Session:
         return status, html, final_url
 
 
-def _server_ip_internal(addr: Any) -> bool:
-    """True si la direccion de servidor de Playwright (``{"ipAddress", "port"}``) es interna/no global."""
-    ip = (addr or {}).get("ipAddress") if isinstance(addr, dict) else None
-    if not ip:
-        return False  # sin dato (cache, service worker, data:): no se puede juzgar
-    try:
-        return _ip_blocked(ipaddress.ip_address(str(ip).strip("[]").split("%")[0]))
-    except ValueError:
-        return True
+_PW_ARGS = ["--host-resolver-rules=MAP * ~NOTFOUND", "--force-webrtc-ip-handling-policy=disable_non_proxied_udp"]
 
 
-def _render_playwright(url: str, shot_path: Path, ua: str, timeout_s: float, allow_private: bool = False) -> str:
-    """Renderiza con Chromium. LIMITE CONOCIDO: aqui la IP NO se puede fijar desde fuera (el navegador resuelve
-    el DNS por su cuenta), asi que la proteccion anti DNS rebinding es de DETECCION POSTERIOR, no de prevencion:
-    (1) ``route`` aborta peticiones cuyo host no pase la validacion previa (ventana TOCTOU residual) y
-    (2) tras cada respuesta (navegacion y subrecursos) se lee la IP real con ``response.server_addr()``; si
-    alguna es interna se descarta la captura completa (``_Blocked("internal")``: ni HTML ni screenshot).
-    Una peticion rebindeada ya pudo ejecutarse (el servidor interno la recibio), solo se evita guardar su
-    contenido. Por eso ``--funnel-render auto`` solo usa Playwright cuando httpx (con IP fijada) ya trajo la
-    pagina y el texto es escaso."""
+def _render_playwright(url: str, shot_path: Path, ua: str, timeout_s: float, allow_private: bool = False,
+                       sess: "_Session | None" = None) -> str:
+    """Renderiza con Chromium SIN que el navegador resuelva DNS ni abra conexiones: prevencion, no deteccion.
+    (1) ``--host-resolver-rules=MAP * ~NOTFOUND``: ningun nombre resuelve dentro de Chromium; (2) service
+    workers bloqueados; (3) ``context.route("**/*")`` atiende TODA peticion http/https con el cliente httpx
+    de IP fijada (``_Session.fetch_pinned``: resuelve una vez, valida todas las IPs, Host + SNI originales,
+    certificado verificado) y responde con ``route.fulfill``; los redirects se siguen DENTRO del handler (max 5, cada salto
+    resuelve y valida de nuevo): Chromium 'fulfill' de un 3xx lo sigue por red real, que esta bloqueada, asi que no
+    se puede delegar; consecuencia: ``page.url`` conserva la URL original; solo GET/HEAD (otros metodos se abortan: nunca se
+    envian formularios); tope de bytes por respuesta, de subrecursos por landing y deadline total (lo que
+    exceda se aborta); (4) WebSockets bloqueados con ``route_web_socket`` y URLs con IP literal interna
+    abortadas en el handler. Estadisticas en ``sess.pw_stats`` ({"served", "aborted": {motivo: n}}).
+    WebRTC: con ``_PW_ARGS`` un TURN/TCP a un puerto interno abre cero conexiones (test con control sin flags);
+    STUN por UDP no se midio. No verificado: comportamiento con un proxy de entorno. ``allow_private`` es solo para tests."""
     from playwright.sync_api import sync_playwright  # noqa: PLC0415  (import perezoso)
 
-    if skip_reason(url, allow_private=allow_private):
-        raise _Blocked(skip_reason(url, allow_private=allow_private) or "blocked")
-    with sync_playwright() as pw:
-        browser = pw.chromium.launch(headless=True)
+    own = sess is None
+    if sess is None:
+        sess = _Session({"funnel_allow_private_hosts": allow_private, "funnel_user_agent": ua,
+                         "funnel_timeout_s": timeout_s}, "none", "httpx", 0, False)
+        sess.begin_landing()
+    stats: dict[str, Any] = {"served": 0, "aborted": {}}
+    sess.pw_stats = stats
+    allow = sess.allow_private
+
+    def _abort(route: Any, reason: str) -> None:
+        stats["aborted"][reason] = stats["aborted"].get(reason, 0) + 1
         try:
-            ctx = browser.new_context(user_agent=ua, viewport={"width": 1280, "height": 900})
-            tainted: list[str] = []
+            route.abort("blockedbyclient")
+        except Exception:  # noqa: BLE001
+            pass
 
-            def _guard(route: Any) -> None:  # valida cada peticion/salto del navegador
-                try:
-                    bad = skip_reason(route.request.url, allow_private=allow_private) == "internal"
-                except Exception:  # noqa: BLE001
-                    bad = True
-                if bad:
-                    route.abort()
-                else:
-                    route.continue_()
+    def _handler(route: Any) -> None:
+        req = route.request
+        try:
+            u = req.url
+            scheme = urlsplit(u).scheme.lower()
+            if scheme in ("data", "blob", "about"):
+                route.continue_()  # sin red
+                return
+            if scheme not in ("http", "https"):
+                return _abort(route, "scheme")
+            if req.method.upper() not in ("GET", "HEAD"):
+                return _abort(route, "method")
+            if stats["served"] >= sess.max_subresources:
+                return _abort(route, "max_subresources")
+            hdrs = {k: v for k, v in req.headers.items() if k.lower() in ("accept", "accept-language", "referer")}
+            for hop in range(sess.max_redirects + 1):  # redirects seguidos aqui, cada salto re-valida (ver docstring)
+                status, rh, body = sess.fetch_pinned(u, req.method.upper(), hdrs, sess.max_bytes)
+                loc = next((v for k, v in rh.items() if k.lower() == "location"), None)
+                if status in _REDIRECT_CODES and loc:
+                    u = urljoin(u, loc)
+                    continue
+                break
+            else:
+                return _abort(route, "redirects")
+            stats["served"] += 1
+            route.fulfill(status=status, headers=rh, body=body)
+        except _Blocked as blk:
+            _abort(route, blk.reason)
+        except _DeadlineExceeded:
+            _abort(route, "deadline")
+        except Exception as exc:  # noqa: BLE001  (DNS, conexion, TLS...)
+            _abort(route, f"error:{type(exc).__name__}")
 
-            def _on_response(resp: Any) -> None:  # deteccion posterior de la IP real del servidor
-                if allow_private:
-                    return
+    def _ws(ws: Any) -> None:
+        stats["aborted"]["websocket"] = stats["aborted"].get("websocket", 0) + 1
+        try:
+            ws.close()
+        except Exception:  # noqa: BLE001
+            pass
+
+    try:
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(headless=True, args=_PW_ARGS)
+            try:
+                ctx = browser.new_context(user_agent=ua, viewport={"width": 1280, "height": 900},
+                                          service_workers="block")
+                ctx.route("**/*", _handler)
+                ctx.route_web_socket("**/*", _ws)
+                page = ctx.new_page()
+                page.goto(url, wait_until="load", timeout=int(timeout_s * 1000))
+                page.wait_for_timeout(1500)
+                html = page.content()
                 try:
-                    if _server_ip_internal(resp.server_addr()):
-                        tainted.append(resp.url)
+                    page.screenshot(path=str(shot_path), full_page=True)
                 except Exception:  # noqa: BLE001
                     pass
-
-            ctx.route("**/*", _guard)
-            page = ctx.new_page()
-            page.on("response", _on_response)
-            page.goto(url, wait_until="load", timeout=int(timeout_s * 1000))
-            if skip_reason(page.url, allow_private=allow_private) == "internal" or tainted:
-                raise _Blocked("internal")
-            page.wait_for_timeout(1500)
-            if tainted:
-                raise _Blocked("internal")
-            html = page.content()
-            try:
-                page.screenshot(path=str(shot_path), full_page=True)
-            except Exception:  # noqa: BLE001
-                pass
-            if tainted:
-                shot_path.unlink(missing_ok=True)
-                raise _Blocked("internal")
-            return html
-        finally:
-            browser.close()
+                return html
+            finally:
+                browser.close()
+    finally:
+        if own:
+            sess.close()
 
 
 # ----------------------------------------------------------------------------- persistencia
@@ -1145,10 +1217,12 @@ def _process_landing(conn: sqlite3.Connection, sess: _Session, niche: str, landi
             sess.check_deadline()
             ldir = _landing_dir(niche, cfg)
             shot_tmp = ldir / f"_pending-{lid}.png"
-            rendered = _render_playwright(final_url, shot_tmp, sess.ua, sess.timeout, sess.allow_private)
+            rendered = _render_playwright(final_url, shot_tmp, sess.ua, sess.timeout, sess.allow_private, sess)
             if len(visible_text(rendered)) >= len(text):
                 html, text = rendered, visible_text(rendered)
                 notes.append("render=playwright")
+                st_ = sess.pw_stats
+                notes.append(f"playwright: {st_.get('served', 0)} servidas, abortadas {st_.get('aborted', {})}")
             else:
                 notes.append("playwright no mejoro el texto")
         except _Blocked as blk:  # IP real interna / host interno: se descarta TODA la landing

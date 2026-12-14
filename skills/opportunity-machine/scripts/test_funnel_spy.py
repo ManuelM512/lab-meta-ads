@@ -10,6 +10,7 @@ import shutil
 import socketserver
 import sys
 import threading
+import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -25,7 +26,7 @@ import intel_db  # noqa: E402
 FIX = HERE / "fixtures" / "landings"
 TMP = HERE / ".tmp_test_funnel"
 
-STATE = {"es_version": "v1", "hits": [], "hosts": []}
+STATE = {"es_version": "v1", "hits": [], "hosts": [], "posts": [], "leak_port": 0}
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
@@ -38,6 +39,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
+
+    def do_POST(self) -> None:  # noqa: N802
+        STATE["posts"].append(self.path)
+        self._send(200, b"ok", "text/plain")
 
     def do_GET(self) -> None:  # noqa: N802
         path = self.path.split("?")[0]
@@ -66,6 +71,22 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.send_response(302); self.send_header("Location", "/redir-loop"); self.end_headers(); return
         if path == "/bigfile":
             return self._send(200, b"x" * 3_000_000, "text/plain")
+        if path == "/pw-leak":
+            body = ('<html><body><h1>Pagina con fuga</h1><p>%s</p><img src="http://127.0.0.2:%d/secret.png">'
+                    '<script>fetch("http://127.0.0.2:%d/secret-js").catch(function(){});</script></body></html>'
+                    % ("texto relleno " * 60, STATE["leak_port"], STATE["leak_port"]))
+            return self._send(200, body.encode())
+        if path == "/pw-js":
+            body = ('<html><body><div id="x"></div><script>document.getElementById("x").innerHTML='
+                    '"<h1>Renderizado por JS</h1><p>Plan Pro USD 77 al mes</p>";</script></body></html>')
+            return self._send(200, body.encode())
+        if path == "/pw-post":
+            body = ('<html><body><div id="x">inicio</div><script>fetch("/post-target",{method:"POST",body:"a=1"})'
+                    '.then(function(){document.getElementById("x").textContent="post-enviado"})'
+                    '.catch(function(){document.getElementById("x").textContent="post-bloqueado"});</script></body></html>')
+            return self._send(200, body.encode())
+        if path == "/pw-redir":
+            self.send_response(302); self.send_header("Location", "/pw-js"); self.end_headers(); return
         if path == "/privado":
             return self._send(200, (FIX / "privado.html").read_bytes())
         self._send(404, b"nope", "text/plain")
@@ -486,12 +507,130 @@ def main() -> int:
                 sess.close()
         finally:
             fs._resolve_host = real_res
-        # Playwright: la IP real interna se detecta a posteriori
-        assert fs._server_ip_internal({"ipAddress": "127.0.0.1", "port": 80}) is True
-        assert fs._server_ip_internal({"ipAddress": "169.254.169.254", "port": 80}) is True
-        assert fs._server_ip_internal({"ipAddress": "93.184.216.34", "port": 443}) is False
-        assert fs._server_ip_internal(None) is False
         print("OK anti DNS rebinding / IP fijada")
+
+        # --- (4) Playwright: Chromium sin DNS propio, todo http/https via cliente de IP fijada
+        pw_ok = True
+        try:
+            from playwright.sync_api import sync_playwright
+            with sync_playwright() as _pw:
+                _pw.chromium.launch(headless=True).close()
+        except Exception as exc:  # noqa: BLE001
+            pw_ok = False
+            print(f"[SKIP] playwright/chromium no disponible: {type(exc).__name__}")
+        if pw_ok:
+            shot = TMP / "shot.png"
+            real_res, real_blocked = fs._resolve_host, fs._ip_blocked
+            srv_b = Server(("127.0.0.2", 0), Handler)
+            threading.Thread(target=srv_b.serve_forever, daemon=True).start()
+            STATE["leak_port"] = srv_b.server_address[1]
+            try:
+                # (0) la regla de resolucion se aplica: sin interceptar, un nombre resoluble por el SO falla
+                with sync_playwright() as pw:
+                    for args, should_work in (([], True), (fs._PW_ARGS, False)):
+                        br = pw.chromium.launch(headless=True, args=args)
+                        pg = br.new_context(service_workers="block").new_page()
+                        try:
+                            pg.goto(f"http://localhost:{port}/ok1", timeout=8000)
+                            worked = True
+                        except Exception:  # noqa: BLE001
+                            worked = False
+                        br.close()
+                        assert worked == should_work, (args, worked)
+                # (0b) lo que no pasa por route: IP literal sin interceptar y WebRTC (TURN/TCP) a un puerto
+                # interno. El control sin flags demuestra que la medicion detecta la conexion.
+                import socket as _socket  # noqa: PLC0415
+                lst = _socket.socket()
+                lst.bind(("127.0.0.1", 0))
+                lst.listen(8)
+                raw_port, raw_conns = lst.getsockname()[1], []
+
+                def _accept() -> None:
+                    while True:
+                        try:
+                            c, addr = lst.accept()
+                        except OSError:
+                            return
+                        raw_conns.append(addr)
+                        c.close()
+
+                threading.Thread(target=_accept, daemon=True).start()
+                rtc_js = ("async () => { const pc = new RTCPeerConnection({iceServers: [{urls: "
+                          f"'turn:127.0.0.1:{raw_port}?transport=tcp', username: 'u', credential: 'p'}}]}}); "
+                          "pc.createDataChannel('x'); await pc.setLocalDescription(await pc.createOffer()); "
+                          "await new Promise(r => setTimeout(r, 2500)); return 'ok'; }")
+                try:
+                    with sync_playwright() as pw:
+                        for args, expect_conn in (([], True), (fs._PW_ARGS, False)):
+                            raw_conns.clear()
+                            br = pw.chromium.launch(headless=True, args=args)
+                            pg = br.new_context(service_workers="block").new_page()
+                            pg.evaluate(rtc_js)
+                            if not expect_conn:
+                                try:
+                                    pg.goto(f"http://127.0.0.1:{raw_port}/", timeout=5000)
+                                except Exception:  # noqa: BLE001
+                                    pass
+                            br.close()
+                            time.sleep(0.3)
+                            assert bool(raw_conns) == expect_conn, (args, raw_conns)
+                finally:
+                    lst.close()
+                # (a) rebinding: el nombre resuelve a loopback en el momento de conectar -> cero peticiones
+                fs._resolve_host = lambda h: ["127.0.0.1"]
+                STATE["hits"].clear()
+                sess = fs._Session(dict(cfg, funnel_allow_private_hosts=False), "none", "httpx", 0, False)
+                try:
+                    sess.begin_landing()
+                    try:
+                        fs._render_playwright(f"http://rebind.test:{port}/oferta-es", shot, "ua", 8, False, sess)
+                        raise AssertionError("debia fallar")
+                    except AssertionError:
+                        raise
+                    except Exception:  # noqa: BLE001
+                        pass
+                    assert not STATE["hits"], STATE["hits"]
+                    assert sess.pw_stats["served"] == 0 and sess.pw_stats["aborted"].get("internal", 0) >= 1, sess.pw_stats
+                finally:
+                    sess.close()
+                fs._resolve_host = real_res
+                # (b) subrecurso a host interno abortado; la pagina (127.0.0.1) se permite solo a ese host
+                fs._ip_blocked = lambda ip: str(ip) == "127.0.0.2"
+                STATE["hits"].clear()
+                sess = fs._Session(dict(cfg, funnel_allow_private_hosts=False), "none", "httpx", 0, False)
+                try:
+                    sess.begin_landing()
+                    html = fs._render_playwright(f"http://127.0.0.1:{port}/pw-leak", shot, "ua", 10, False, sess)
+                    assert "Pagina con fuga" in html
+                    assert STATE["hits"] == ["/pw-leak"], STATE["hits"]  # nada llego a 127.0.0.2 ni a favicon
+                    assert sess.pw_stats["aborted"].get("internal", 0) >= 2, sess.pw_stats
+                finally:
+                    sess.close()
+                    fs._ip_blocked = real_blocked
+                # (c) con allow_private: pagina armada por JS -> texto renderizado; redirect via handler
+                cfg_pw = dict(cfg, funnel_allow_private_hosts=True)
+                sess = fs._Session(cfg_pw, "none", "httpx", 0, False)
+                try:
+                    sess.begin_landing()
+                    html = fs._render_playwright(f"http://127.0.0.1:{port}/pw-redir", shot, "ua", 10, True, sess)
+                    assert "Renderizado por JS" in html and "USD 77" in html, html
+                    assert shot.exists()
+                finally:
+                    sess.close()
+                # (d) POST desde la pagina abortado
+                STATE["posts"].clear()
+                sess = fs._Session(cfg_pw, "none", "httpx", 0, False)
+                try:
+                    sess.begin_landing()
+                    html = fs._render_playwright(f"http://127.0.0.1:{port}/pw-post", shot, "ua", 10, True, sess)
+                    assert "post-bloqueado" in html and not STATE["posts"], (html, STATE["posts"])
+                    assert sess.pw_stats["aborted"].get("method") == 1, sess.pw_stats
+                finally:
+                    sess.close()
+                print("OK playwright sin DNS propio / route+fulfill")
+            finally:
+                fs._resolve_host, fs._ip_blocked = real_res, real_blocked
+                srv_b.shutdown()
 
         # --- reporte (a directorio temporal)
         rp = fs.write_funnel_report(conn, "demo", s3, reports_dir=TMP / "reports")

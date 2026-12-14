@@ -51,7 +51,7 @@
 
 - Score heurístico v0 sin calibrar.
 - Linter léxico (no detecta paráfrasis).
-- DNS rebinding: resuelto en httpx el 2026-12-14 (ver abajo); en Playwright, solo detección posterior.
+- DNS rebinding: resuelto el 2026-12-14 en httpx y en Playwright (ver abajo).
 - Quiz con `innerHTML`; `validate_quiz_config` rechaza `<`, `>`, entidades y `javascript:`.
 - `spy` real contra Meta y `teardown_video` con banderas nuevas no E2E.
 - Sin datos reales de campañas.
@@ -94,6 +94,6 @@ Limitación abierta: `budget_extensions` y `retargets` viven dentro de `posterio
 | Hallazgo | Estado |
 |---|---|
 | `agy -p` corre con herramientas mientras procesa texto scrapeado (`ai_runtime.py`) | Corregido. `agy` no ofrece bandera para desactivar herramientas ni MCP, así que `run_ai_prompt(..., untrusted=True)` no lo usa: en `auto` pasa a una API key o devuelve error; pedido explícito, lo rechaza. `ai.py` marca todos sus prompts como no confiables; `objection_miner.py` cae al clustering heurístico. Opt-in: `AI_RUNTIME_ALLOW_UNSAFE_AGY=1`. |
-| SSRF por DNS rebinding en `funnel_spy.py` | Corregido en httpx: cada request resuelve, valida todas las IPs y conecta a la IP validada con `Host` y SNI originales; sin cache de veredictos. En Playwright es detección posterior (`server_addr()`), no prevención. |
+| SSRF por DNS rebinding en `funnel_spy.py` | Corregido en httpx: cada request resuelve, valida todas las IPs y conecta a la IP validada con `Host` y SNI originales; sin cache de veredictos. En Playwright (segunda pasada de la revisión automática, sobre `d30bac7`): prevención. Chromium se lanza sin resolución DNS propia y todo http/https lo sirve el cliente de IP fijada vía `route` + `fulfill`; solo GET/HEAD, WebSockets cerrados, TURN/TCP a puerto interno con cero conexiones. Costo medido en una landing real: 14–18 s contra 3 s de httpx; por eso `--funnel-render auto` solo recurre a Playwright cuando el texto de httpx es escaso. No verificado: STUN por UDP y proxy de entorno. |
 
 Sin cambio, a sabiendas: el brief del command center puede seguir usando `agy` (datos propios), y la ruta `agy` de `teardown_video.py` procesa transcripciones ajenas con herramientas activas (solo se usa si no hay `claude` instalado).
