@@ -23,6 +23,7 @@ import argparse
 import datetime as dt
 import html as html_lib
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -622,14 +623,21 @@ def main() -> int:
     else:
         p.error("Proporcioná --input-json, --input-txt, --ad-url, --ads-json o --subreddits.")
 
+    # Los comentarios son texto de terceros. `agy -p` no permite desactivar herramientas
+    # ni MCP, así que solo se usa con opt-in explícito (AI_RUNTIME_ALLOW_UNSAFE_AGY=1).
+    agy_ok = os.getenv("AI_RUNTIME_ALLOW_UNSAFE_AGY", "").strip().lower() in {"1", "true", "yes"}
     provider = args.provider
     if provider == "auto":
         if shutil.which("claude"):
             provider = "claude-cli"
-        elif shutil.which("agy"):
+        elif shutil.which("agy") and agy_ok:
             provider = "agy-cli"
         else:
             provider = "heuristic"
+    elif provider == "agy-cli" and not agy_ok:
+        print("[AVISO] agy-cli no puede aislar herramientas para texto scrapeado: se usa el clustering "
+              "heurístico. Para forzarlo: AI_RUNTIME_ALLOW_UNSAFE_AGY=1.")
+        provider = "heuristic"
 
     objections = None
     if provider in {"claude-cli", "agy-cli"} and comments:

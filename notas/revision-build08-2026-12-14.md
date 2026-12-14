@@ -51,7 +51,7 @@
 
 - Score heurístico v0 sin calibrar.
 - Linter léxico (no detecta paráfrasis).
-- DNS rebinding: no fija IP resuelta.
+- DNS rebinding: resuelto en httpx el 2026-12-14 (ver abajo); en Playwright, solo detección posterior.
 - Quiz con `innerHTML`; `validate_quiz_config` rechaza `<`, `>`, entidades y `javascript:`.
 - `spy` real contra Meta y `teardown_video` con banderas nuevas no E2E.
 - Sin datos reales de campañas.
@@ -88,3 +88,12 @@ Hallazgos nuevos de las pruebas que pedía la prioridad 3:
 
 Pendiente, decisión del dueño del repo: commitear Build 08 y docs (prioridad 2). Antes de hacerlo, revisar las notas privadas de contexto de negocio contra la regla 3 de `CLAUDE.md` (datos privados).
 Limitación abierta: `budget_extensions` y `retargets` viven dentro de `posterior_json`, no en columnas propias.
+
+## Revisión de seguridad automática del commit `51d8884` (2026-12-14)
+
+| Hallazgo | Estado |
+|---|---|
+| `agy -p` corre con herramientas mientras procesa texto scrapeado (`ai_runtime.py`) | Corregido. `agy` no ofrece bandera para desactivar herramientas ni MCP, así que `run_ai_prompt(..., untrusted=True)` no lo usa: en `auto` pasa a una API key o devuelve error; pedido explícito, lo rechaza. `ai.py` marca todos sus prompts como no confiables; `objection_miner.py` cae al clustering heurístico. Opt-in: `AI_RUNTIME_ALLOW_UNSAFE_AGY=1`. |
+| SSRF por DNS rebinding en `funnel_spy.py` | Corregido en httpx: cada request resuelve, valida todas las IPs y conecta a la IP validada con `Host` y SNI originales; sin cache de veredictos. En Playwright es detección posterior (`server_addr()`), no prevención. |
+
+Sin cambio, a sabiendas: el brief del command center puede seguir usando `agy` (datos propios), y la ruta `agy` de `teardown_video.py` procesa transcripciones ajenas con herramientas activas (solo se usa si no hay `claude` instalado).

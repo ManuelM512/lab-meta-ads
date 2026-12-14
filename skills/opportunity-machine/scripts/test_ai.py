@@ -41,6 +41,7 @@ def main() -> None:
     # runtime falso: modelo solo con claude-cli, excepciones capturadas
     class FakeRT:
         calls = []
+        untrusted = []
         mode = "ok"
 
         @staticmethod
@@ -48,7 +49,8 @@ def main() -> None:
             return {"preferred": FakeRT.preferred}
 
         @staticmethod
-        def run_ai_prompt(prompt, provider="auto", timeout_s=90, model=""):
+        def run_ai_prompt(prompt, provider="auto", timeout_s=90, model="", untrusted=False):
+            FakeRT.untrusted.append(untrusted)
             FakeRT.calls.append((provider, model))
             if FakeRT.mode == "timeout":
                 raise subprocess.TimeoutExpired("claude", timeout_s)
@@ -79,12 +81,14 @@ def main() -> None:
         assert FakeRT.calls[-1] == ("claude-cli", "modelo-y")
         ai.run_text("p", tier="fast", model="")
         assert FakeRT.calls[-1] == ("claude-cli", "haiku")
+        assert FakeRT.untrusted and all(FakeRT.untrusted)  # todo prompt de Build 08 es texto no confiable
         FakeRT.preferred = "agy-cli"
         ai.run_text("p", tier="fast", model="modelo-x")
-        assert FakeRT.calls[-1] == ("agy-cli", "")  # el modelo solo aplica a claude-cli
-        ai.run_text("p", tier="fast")
-        ai.run_text("p", tier="fast")
-        assert FakeRT.calls[-1] == ("agy-cli", ""), FakeRT.calls[-1]
+        # con agy preferido en auto se delega al runtime ("auto") para que elija un motor seguro;
+        # el modelo solo aplica a claude-cli
+        assert FakeRT.calls[-1] == ("auto", ""), FakeRT.calls[-1]
+        ai.run_text("p", tier="fast", provider="agy-cli")
+        assert FakeRT.calls[-1] == ("agy-cli", ""), FakeRT.calls[-1]  # pedido explícito: lo rechaza el runtime
         ai.run_text("p", tier="fast", provider="anthropic-api")
         assert FakeRT.calls[-1] == ("anthropic-api", "")
         FakeRT.preferred = "none"
@@ -113,6 +117,36 @@ def main() -> None:
 
     d = ai.detect()
     assert "preferred" in d
+
+    # runtime real: agy-cli no puede aislar herramientas, así que no se usa con texto no confiable
+    rt = ai._runtime()
+    orig_which, orig_run = rt.shutil.which, rt.subprocess.run
+    saved_env = {k: os.environ.pop(k, None) for k in ("GEMINI_API_KEY", "ANTHROPIC_API_KEY", rt.UNSAFE_AGY_ENV)}
+    spawned = []
+    rt.shutil.which = lambda name: "C:/fake/agy.exe" if name == "agy" else None
+    rt.subprocess.run = lambda *a, **k: spawned.append(a) or (_ for _ in ()).throw(AssertionError("no debe invocarse"))
+    try:
+        assert rt.detect_ai_runtime()["preferred"] == "agy-cli"
+        r = rt.run_ai_prompt("texto scrapeado", untrusted=True)
+        assert r["ok"] is False and r["provider"] == "none" and "agy" in r["error"], r
+        r = rt.run_ai_prompt("texto scrapeado", provider="agy-cli", untrusted=True)
+        assert r["ok"] is False and r["provider"] == "agy-cli" and rt.UNSAFE_AGY_ENV in r["error"], r
+        r = ai.run_text("texto scrapeado")  # el envoltorio de Build 08 siempre marca untrusted
+        assert r["ok"] is False, r
+        assert not spawned, "agy no debe ejecutarse con texto no confiable"
+        # opt-in explícito: recién ahí se intenta invocar agy
+        os.environ[rt.UNSAFE_AGY_ENV] = "1"
+        try:
+            rt.run_ai_prompt("texto scrapeado", untrusted=True)
+        except AssertionError:
+            pass
+        assert len(spawned) == 1
+    finally:
+        rt.shutil.which, rt.subprocess.run = orig_which, orig_run
+        os.environ.pop(rt.UNSAFE_AGY_ENV, None)
+        for k, v in saved_env.items():
+            if v is not None:
+                os.environ[k] = v
     print("test_ai OK")
 
 

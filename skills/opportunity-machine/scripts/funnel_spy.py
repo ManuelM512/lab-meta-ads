@@ -26,6 +26,10 @@ funnel_deadline_s (60: tope total por landing), funnel_robots_max_bytes (500000)
 funnel_allow_private_hosts (False: SOLO PARA TESTS; permite hosts loopback/privados. Por defecto se
 bloquean loopback, privados, link-local y reservados con motivo "internal").
 
+Anti SSRF / DNS rebinding: por cada request httpx (landing, cada salto de redirect, robots.txt) se resuelve el
+host una vez, se validan TODAS las IPs y se conecta a esa IP exacta (Host original + SNI/certificado del nombre).
+Sin cache de veredictos. En Playwright la proteccion es solo de deteccion posterior (ver _render_playwright).
+
 Reglas: sin login, sin formularios, respeta robots.txt, pausa por dominio. Los redirects se siguen a mano
 (max 5) validando esquema, host interno, dominio social y robots en cada salto. Nada inventado: toda cita
 del LLM debe ser substring del texto de la pagina Y ligar el valor (texto: tokens del valor dentro de la
@@ -80,43 +84,64 @@ _SKIP_DOMAINS = {
 }
 
 
-_DNS_CACHE: dict[str, bool] = {}
-
-
 def _ip_blocked(ip: Any) -> bool:
     if getattr(ip, "ipv4_mapped", None) is not None:
         ip = ip.ipv4_mapped
     return not ip.is_global or ip.is_multicast
 
 
-def is_internal_host(host: str) -> bool:
-    """True si ``host`` es o resuelve a una IP loopback/privada/link-local/reservada. Host que no resuelve
-    -> False (el fetch fallara por su cuenta). Resultado cacheado por host."""
+def _resolve_host(host: str) -> list[str]:
+    """Resuelve ``host`` a sus IPs (sin duplicados, en orden). Unico punto de DNS del modulo (los tests lo
+    monkeypatchean para simular rebinding). Lanza OSError/UnicodeError si no resuelve."""
+    out: list[str] = []
+    for info in socket.getaddrinfo(host, None, type=socket.SOCK_STREAM):
+        ip = str(info[4][0]).split("%")[0]
+        if ip not in out:
+            out.append(ip)
+    return out
+
+
+def _is_local_name(host: str) -> bool:
+    return host == "localhost" or host.endswith((".localhost", ".local", ".internal", ".localdomain"))
+
+
+def resolve_public_ips(host: str, allow_private: bool = False) -> list[str]:
+    """Resuelve ``host`` UNA vez y devuelve sus IPs validadas. Si alguna IP es loopback/privada/link-local/
+    reservada/multicast/no especificada (o el nombre es local) lanza ``_Blocked("internal")``, salvo
+    ``allow_private`` (solo tests). El llamador debe conectar UNICAMENTE a estas IPs: nunca se guarda un
+    veredicto "host permitido" sin IP, asi un rebinding DNS posterior no puede cambiar el destino."""
     host = (host or "").strip().strip("[]").lower().rstrip(".")
     if not host:
-        return False
-    if host in _DNS_CACHE:
-        return _DNS_CACHE[host]
-    res = False
-    if host == "localhost" or host.endswith((".localhost", ".local", ".internal", ".localdomain")):
-        res = True
-    else:
-        try:
-            res = _ip_blocked(ipaddress.ip_address(host.split("%")[0]))
-        except ValueError:
+        raise _Blocked("invalid_url")
+    if _is_local_name(host) and not allow_private:
+        raise _Blocked("internal")
+    try:
+        ips = [str(ipaddress.ip_address(host.split("%")[0]))]
+    except ValueError:
+        ips = _resolve_host(host)
+    if not ips:
+        raise OSError(f"sin direcciones para {host}")
+    if not allow_private:
+        for ip in ips:
             try:
-                infos = socket.getaddrinfo(host, None)
-                for info in infos:
-                    try:
-                        if _ip_blocked(ipaddress.ip_address(info[4][0].split("%")[0])):
-                            res = True
-                            break
-                    except ValueError:
-                        continue
-            except (OSError, UnicodeError):
-                res = False
-    _DNS_CACHE[host] = res
-    return res
+                if _ip_blocked(ipaddress.ip_address(ip)):
+                    raise _Blocked("internal")
+            except ValueError:
+                raise _Blocked("internal") from None
+    return ips
+
+
+def is_internal_host(host: str) -> bool:
+    """True si ``host`` es o resuelve (alguna de sus IPs) a loopback/privada/link-local/reservada. Host que no
+    resuelve -> False (el fetch fallara por su cuenta). Sin cache: cada llamada resuelve de nuevo. Es solo un
+    filtro rapido; la proteccion real es ``resolve_public_ips`` + conexion a la IP fijada en ``_Session``."""
+    try:
+        resolve_public_ips(host)
+        return False
+    except _Blocked as blk:
+        return blk.reason == "internal"
+    except (OSError, UnicodeError):
+        return False
 
 
 def skip_reason(url: str, allow_private: bool = False) -> str | None:
@@ -803,39 +828,73 @@ class _Session:
                 time.sleep(wait)
         self._last[netloc] = time.monotonic()
 
+    def _attempt(self, url: str, host: str, ip: str, max_bytes: int, kind: str) -> tuple[Any, ...]:
+        """Una conexion a la IP exacta ``ip`` (ya validada): URL con la IP en el netloc, cabecera Host con el
+        nombre original y, en https, ``sni_hostname`` (SNI + verificacion del certificado contra el nombre).
+        Devuelve ("redirect", url_nueva) o ("done", status, bytes, encoding, ctype)."""
+        p = urlsplit(url)
+        ip_netloc = f"[{ip}]" if ":" in ip else ip
+        if p.port:
+            ip_netloc += f":{p.port}"
+        pinned = p._replace(netloc=ip_netloc).geturl()
+        host_hdr = f"[{host}]" if ":" in host else host
+        if p.port:
+            host_hdr += f":{p.port}"
+        ext: dict[str, Any] = {}
+        if p.scheme.lower() == "https":
+            ext["sni_hostname"] = host
+        with self.client.stream("GET", pinned, headers={"Host": host_hdr}, extensions=ext) as r:
+            loc = r.headers.get("location")
+            if r.status_code in _REDIRECT_CODES and loc:
+                return ("redirect", urljoin(url, loc))
+            ctype = r.headers.get("content-type", "").lower()
+            if kind == "page" and ctype and not any(t in ctype for t in ("html", "xml", "text/plain")):
+                return ("done", r.status_code, b"", r.encoding, ctype)
+            buf = bytearray()
+            for chunk in r.iter_bytes():
+                buf.extend(chunk)
+                if len(buf) >= max_bytes:
+                    break
+                self.check_deadline()
+            return ("done", r.status_code, bytes(buf[:max_bytes]), r.encoding, ctype)
+
     def _request(self, url: str, max_bytes: int, kind: str) -> tuple[int, bytes, str, str | None, str]:
-        """GET con redirects a mano (max 5). Cada salto valida esquema/host interno (y, para paginas, dominio
-        social y robots). Devuelve (status, bytes, url_final, encoding, content_type)."""
+        """GET con redirects a mano (max 5). Cada salto valida esquema/dominio social (y, para paginas, robots),
+        resuelve el host UNA vez, valida TODAS sus IPs y conecta a esa IP exacta (anti DNS rebinding); si el
+        host tiene varias IPs validas se prueban en orden. Devuelve (status, bytes, url_final, encoding, ctype)."""
+        import httpx  # noqa: PLC0415
+
         hops = 0
         while True:
             self.check_deadline()
-            r0 = self.skip_reason(url)
+            r0 = skip_reason(url, allow_private=True)  # esquema/dominios sociales; la red interna va por IP fijada
             if kind == "page":
                 if r0:
-                    raise _Blocked(r0 if hops == 0 or r0 == "internal" else f"redirect_{r0}")
+                    raise _Blocked(r0 if hops == 0 else f"redirect_{r0}")
                 if not self.robots_allowed(url):
                     raise _Blocked("robots")
-            elif r0 in ("scheme", "invalid_url", "internal"):
+            elif r0 in ("scheme", "invalid_url"):
                 raise _Blocked(r0)
+            host = (urlsplit(url).hostname or "").lower()
+            ips = resolve_public_ips(host, self.allow_private)
             self.throttle(urlsplit(url).netloc)
-            with self.client.stream("GET", url) as r:
-                loc = r.headers.get("location")
-                if r.status_code in _REDIRECT_CODES and loc:
-                    hops += 1
-                    if hops > self.max_redirects:
-                        raise RuntimeError("demasiados redirects")
-                    url = urljoin(url, loc)
-                    continue
-                ctype = r.headers.get("content-type", "").lower()
-                if kind == "page" and ctype and not any(t in ctype for t in ("html", "xml", "text/plain")):
-                    return r.status_code, b"", url, r.encoding, ctype
-                buf = bytearray()
-                for chunk in r.iter_bytes():
-                    buf.extend(chunk)
-                    if len(buf) >= max_bytes:
-                        break
-                    self.check_deadline()
-                return r.status_code, bytes(buf[:max_bytes]), url, r.encoding, ctype
+            last_exc: Exception | None = None
+            res: tuple[Any, ...] | None = None
+            for ip in ips:
+                try:
+                    res = self._attempt(url, host, ip, max_bytes, kind)
+                    break
+                except (httpx.ConnectError, httpx.ConnectTimeout) as exc:  # probar la siguiente IP validada
+                    last_exc = exc
+            if res is None:
+                raise last_exc or RuntimeError("sin conexion")
+            if res[0] == "redirect":
+                hops += 1
+                if hops > self.max_redirects:
+                    raise RuntimeError("demasiados redirects")
+                url = res[1]
+                continue
+            return res[1], res[2], url, res[3], res[4]
 
     def robots_allowed(self, url: str) -> bool:
         p = urlsplit(url)
@@ -869,7 +928,26 @@ class _Session:
         return status, html, final_url
 
 
+def _server_ip_internal(addr: Any) -> bool:
+    """True si la direccion de servidor de Playwright (``{"ipAddress", "port"}``) es interna/no global."""
+    ip = (addr or {}).get("ipAddress") if isinstance(addr, dict) else None
+    if not ip:
+        return False  # sin dato (cache, service worker, data:): no se puede juzgar
+    try:
+        return _ip_blocked(ipaddress.ip_address(str(ip).strip("[]").split("%")[0]))
+    except ValueError:
+        return True
+
+
 def _render_playwright(url: str, shot_path: Path, ua: str, timeout_s: float, allow_private: bool = False) -> str:
+    """Renderiza con Chromium. LIMITE CONOCIDO: aqui la IP NO se puede fijar desde fuera (el navegador resuelve
+    el DNS por su cuenta), asi que la proteccion anti DNS rebinding es de DETECCION POSTERIOR, no de prevencion:
+    (1) ``route`` aborta peticiones cuyo host no pase la validacion previa (ventana TOCTOU residual) y
+    (2) tras cada respuesta (navegacion y subrecursos) se lee la IP real con ``response.server_addr()``; si
+    alguna es interna se descarta la captura completa (``_Blocked("internal")``: ni HTML ni screenshot).
+    Una peticion rebindeada ya pudo ejecutarse (el servidor interno la recibio), solo se evita guardar su
+    contenido. Por eso ``--funnel-render auto`` solo usa Playwright cuando httpx (con IP fijada) ya trajo la
+    pagina y el texto es escaso."""
     from playwright.sync_api import sync_playwright  # noqa: PLC0415  (import perezoso)
 
     if skip_reason(url, allow_private=allow_private):
@@ -878,6 +956,7 @@ def _render_playwright(url: str, shot_path: Path, ua: str, timeout_s: float, all
         browser = pw.chromium.launch(headless=True)
         try:
             ctx = browser.new_context(user_agent=ua, viewport={"width": 1280, "height": 900})
+            tainted: list[str] = []
 
             def _guard(route: Any) -> None:  # valida cada peticion/salto del navegador
                 try:
@@ -889,17 +968,32 @@ def _render_playwright(url: str, shot_path: Path, ua: str, timeout_s: float, all
                 else:
                     route.continue_()
 
+            def _on_response(resp: Any) -> None:  # deteccion posterior de la IP real del servidor
+                if allow_private:
+                    return
+                try:
+                    if _server_ip_internal(resp.server_addr()):
+                        tainted.append(resp.url)
+                except Exception:  # noqa: BLE001
+                    pass
+
             ctx.route("**/*", _guard)
             page = ctx.new_page()
+            page.on("response", _on_response)
             page.goto(url, wait_until="load", timeout=int(timeout_s * 1000))
-            if skip_reason(page.url, allow_private=allow_private) == "internal":
+            if skip_reason(page.url, allow_private=allow_private) == "internal" or tainted:
                 raise _Blocked("internal")
             page.wait_for_timeout(1500)
+            if tainted:
+                raise _Blocked("internal")
             html = page.content()
             try:
                 page.screenshot(path=str(shot_path), full_page=True)
             except Exception:  # noqa: BLE001
                 pass
+            if tainted:
+                shot_path.unlink(missing_ok=True)
+                raise _Blocked("internal")
             return html
         finally:
             browser.close()
@@ -1057,6 +1151,10 @@ def _process_landing(conn: sqlite3.Connection, sess: _Session, niche: str, landi
                 notes.append("render=playwright")
             else:
                 notes.append("playwright no mejoro el texto")
+        except _Blocked as blk:  # IP real interna / host interno: se descarta TODA la landing
+            if shot_tmp is not None:
+                shot_tmp.unlink(missing_ok=True)
+            return {**item, "status": "skipped", "reason": blk.reason}
         except Exception as exc:  # noqa: BLE001  (no instalado / sin chromium / timeout)
             notes.append(f"playwright no disponible: {type(exc).__name__}: {str(exc)[:120]}")
             shot_tmp = None

@@ -82,7 +82,16 @@ def run_text(
         if chosen == "none":
             return _none("Sin motor IA configurado (instala claude/agy CLI o configura API key).")
         model_name = ((model or "").strip() or model_for(tier)) if chosen == "claude-cli" else ""
-        res = rt.run_ai_prompt(prompt, provider=chosen, timeout_s=timeout_s, model=model_name)
+        # Todos los prompts de Build 08 llevan texto scrapeado: untrusted=True hace que el
+        # runtime no use agy-cli (no puede desactivar herramientas). En "auto" se le deja
+        # elegir el siguiente motor seguro; pedido explícito de agy-cli se rechaza.
+        res = rt.run_ai_prompt(
+            prompt,
+            provider="auto" if (prov == "auto" and chosen == "agy-cli") else chosen,
+            timeout_s=timeout_s,
+            model=model_name,
+            untrusted=True,
+        )
         out: dict[str, Any] = {"ok": bool(res.get("ok")), "provider": res.get("provider", chosen)}
         if out["ok"]:
             out["text"] = str(res.get("text") or "")

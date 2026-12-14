@@ -25,7 +25,7 @@ import intel_db  # noqa: E402
 FIX = HERE / "fixtures" / "landings"
 TMP = HERE / ".tmp_test_funnel"
 
-STATE = {"es_version": "v1", "hits": []}
+STATE = {"es_version": "v1", "hits": [], "hosts": []}
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
@@ -42,6 +42,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self) -> None:  # noqa: N802
         path = self.path.split("?")[0]
         STATE["hits"].append(path)
+        STATE["hosts"].append(self.headers.get("Host"))
         if path == "/robots.txt":
             return self._send(200, b"User-agent: *\nDisallow: /privado\n", "text/plain")
         if path == "/oferta-es":
@@ -423,6 +424,74 @@ def main() -> int:
         finally:
             ai.detect = orig_det
         print("OK proveedores")
+
+        # --- (3) DNS rebinding: la IP validada es la IP a la que se conecta
+        port = srv.server_address[1]
+        real_res = fs._resolve_host
+        cfg_strict = dict(cfg, funnel_allow_private_hosts=False)
+        try:
+            # 3a) publica la 1a vez, loopback despues -> nunca llega una peticion al servidor local
+            calls = {"n": 0}
+
+            def rebind(host: str) -> list[str]:
+                calls["n"] += 1
+                return ["93.184.216.34"] if calls["n"] == 1 else ["127.0.0.1"]
+
+            fs._resolve_host = rebind
+            STATE["hits"].clear()
+            sr1 = fs.spy_url(conn, "rebind", f"http://rebind.test:{port}/oferta-es", cfg=cfg_strict,
+                             provider="none", render="httpx", delay_s=0)
+            assert not STATE["hits"], STATE["hits"]
+            assert sr1["fetched"] == 0 and (sr1["skipped"] == {"internal": 1} or sr1["errors"] == 1), sr1
+            assert calls["n"] >= 2, calls
+
+            # 3b) resolucion directa: dos IPs, una publica y una interna -> rechazada
+            fs._resolve_host = lambda h: ["93.184.216.34", "10.0.0.5"]
+            for allow in (False,):
+                try:
+                    fs.resolve_public_ips("mixed.test", allow)
+                    raise AssertionError("debia bloquear")
+                except fs._Blocked as blk:
+                    assert blk.reason == "internal"
+            STATE["hits"].clear()
+            sr2 = fs.spy_url(conn, "rebind", f"http://mixed.test:{port}/oferta-es", cfg=cfg_strict,
+                             provider="none", render="httpx", delay_s=0)
+            assert sr2["skipped"] == {"internal": 1} and not STATE["hits"], (sr2, STATE["hits"])
+            assert fs.is_internal_host("mixed.test") is True
+            for ip in ("0.0.0.0", "169.254.169.254", "224.0.0.1", "::1", "fc00::1", "::ffff:127.0.0.1", "100.64.0.1"):
+                fs._resolve_host = lambda h, ip=ip: [ip]
+                assert fs.is_internal_host("x.test") is True, ip
+            # sin cache: el veredicto cambia con la resolucion siguiente
+            fs._resolve_host = lambda h: ["93.184.216.34"]
+            assert fs.is_internal_host("x.test") is False
+            fs._resolve_host = lambda h: ["127.0.0.1"]
+            assert fs.is_internal_host("x.test") is True
+
+            # 3c) con allow_private: se conecta a la IP fijada (el nombre NO existe en DNS real) y viaja en Host
+            fs._resolve_host = lambda h: ["127.0.0.1"] if h == "pinned.test" else (_ for _ in ()).throw(OSError("dns"))
+            STATE["hits"].clear()
+            STATE["hosts"].clear()
+            sp = fs.spy_url(conn, "rebind", f"http://pinned.test:{port}/oferta-es", **kw)
+            assert sp["fetched"] == 1, sp
+            assert STATE["hosts"] and all(h == f"pinned.test:{port}" for h in STATE["hosts"]), STATE["hosts"]
+
+            # 3d) varias IPs: si la primera no conecta, prueba la siguiente validada
+            fs._resolve_host = lambda h: ["127.0.0.2", "127.0.0.1"]  # 127.0.0.2 rechaza la conexion (server en .1)
+            sess = fs._Session(cfg, "none", "httpx", 0, False)
+            try:
+                sess.begin_landing()
+                st, data, _u, _e, _c = sess._request(f"http://multi.test:{port}/oferta-es", 100000, "robots")
+                assert st == 200 and data
+            finally:
+                sess.close()
+        finally:
+            fs._resolve_host = real_res
+        # Playwright: la IP real interna se detecta a posteriori
+        assert fs._server_ip_internal({"ipAddress": "127.0.0.1", "port": 80}) is True
+        assert fs._server_ip_internal({"ipAddress": "169.254.169.254", "port": 80}) is True
+        assert fs._server_ip_internal({"ipAddress": "93.184.216.34", "port": 443}) is False
+        assert fs._server_ip_internal(None) is False
+        print("OK anti DNS rebinding / IP fijada")
 
         # --- reporte (a directorio temporal)
         rp = fs.write_funnel_report(conn, "demo", s3, reports_dir=TMP / "reports")

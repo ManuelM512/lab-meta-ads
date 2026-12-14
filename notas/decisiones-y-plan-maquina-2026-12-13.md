@@ -177,7 +177,7 @@ Corrige defectos confirmados en `notas/revision-build08-2026-12-14.md`; spec de 
 ### Limitaciones conocidas
 - El score es heurística v0 sin calibrar: pesos y umbrales no están validados contra resultados de campañas.
 - El linter de copy es léxico: no detecta paráfrasis del copy de competidores.
-- La validación de host interno no fija la IP resuelta para la conexión (riesgo de DNS rebinding).
+- DNS rebinding: en httpx ya se fija la IP validada por request (Host + SNI originales, sin cache de veredictos). En la ruta Playwright no se puede fijar la IP: solo hay detección posterior (`response.server_addr()`; si es interna se descarta la landing con motivo `internal`), la petición rebindeada aún puede llegar al servidor interno. Con proxy de entorno (`HTTP(S)_PROXY`) el proxy resuelve el DNS y la fijación no aplica.
 - `templates/quiz-capi-starter/public/index.html` sigue insertando la config con `innerHTML`; la defensa hoy está en `validate_quiz_config`.
 - La ruta `spy` del runner contra Meta real y `teardown_video.py` con las banderas nuevas no se ejecutaron de punta a punta.
 - No hay datos de campañas reales: el scorecard solo se probó con métricas de ejemplo.

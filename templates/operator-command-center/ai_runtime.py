@@ -64,14 +64,57 @@ SAFE_SYSTEM_PROMPT = (
 )
 
 
+UNSAFE_AGY_ENV = "AI_RUNTIME_ALLOW_UNSAFE_AGY"
+
+
+def _agy_allowed_for_untrusted() -> bool:
+    return os.getenv(UNSAFE_AGY_ENV, "").strip().lower() in {"1", "true", "yes"}
+
+
 def run_ai_prompt(
     prompt: str,
     provider: str = "auto",
     timeout_s: int = 90,
     model: str = "",
+    untrusted: bool = False,
 ) -> dict[str, Any]:
+    """Ejecuta un prompt en el motor IA disponible.
+
+    ``untrusted=True`` declara que el prompt incluye texto de terceros (landings,
+    anuncios, comentarios scrapeados). `claude -p` se invoca siempre sin herramientas
+    ni MCP. `agy -p` no ofrece ninguna bandera para desactivarlas (verificado en
+    `agy --help`, 2026-12-14), así que con texto no confiable NO se usa: en `auto`
+    se pasa al siguiente motor disponible y, pedido de forma explícita, se rechaza.
+    Para forzarlo bajo tu propio riesgo: variable de entorno
+    ``AI_RUNTIME_ALLOW_UNSAFE_AGY=1``.
+    """
     runtime = detect_ai_runtime()
     chosen = runtime["preferred"] if provider == "auto" else provider
+
+    if untrusted and chosen == "agy-cli" and not _agy_allowed_for_untrusted():
+        avail = runtime["available"]
+        if provider != "auto":
+            return {
+                "ok": False,
+                "provider": chosen,
+                "error": (
+                    "agy-cli no permite desactivar herramientas ni MCP: no se usa con texto no confiable. "
+                    f"Usá claude-cli o una API key, o definí {UNSAFE_AGY_ENV}=1 bajo tu propio riesgo."
+                ),
+            }
+        if avail["gemini_api"]["configured"]:
+            chosen = "gemini-api"
+        elif avail["anthropic_api"]["configured"]:
+            chosen = "anthropic-api"
+        else:
+            return {
+                "ok": False,
+                "provider": "none",
+                "error": (
+                    "Solo hay agy-cli y no puede aislar herramientas para texto no confiable. "
+                    f"Instalá claude CLI, configurá una API key o definí {UNSAFE_AGY_ENV}=1."
+                ),
+            }
 
     if chosen == "claude-cli":
         exe = shutil.which("claude")
